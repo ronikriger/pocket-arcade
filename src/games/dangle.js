@@ -98,7 +98,7 @@ export default {
     }
     const api = {
       reset() {
-        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
+        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) { lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.36; lamps[0].x = lamps[0].x0 = W / 2; } fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },
@@ -121,7 +121,8 @@ export default {
         }
         for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
-        if (state === 'home' || waiting) return;
+        if (state === 'home') { const l = lamps[0], a = Math.sin(time * 1.5) * 0.3, r = k.slot.h * 0.58; l.lit = 1; p.x = l.x + Math.sin(a) * r; p.y = l.y + Math.cos(a) * r; p.vx = Math.cos(time * 1.5) * 260; return; } // dangles, as promised
+        if (waiting) return;
         dt *= 1 + Math.min(passed / 260, 0.7);
         if (early > 0) { early -= dt; if (!rope && stun <= 0 && target()) grab(); }
         stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
@@ -207,9 +208,10 @@ export default {
         for (const b of bats) { const w = Math.sin(time * 14 + b.s) * 9; c.fillStyle = '#0c0622'; c.beginPath(); c.moveTo(b.x, b.y - 5); c.quadraticCurveTo(b.x - 14, b.y - 16 - w, b.x - 27, b.y - w); c.quadraticCurveTo(b.x - 14, b.y - 2, b.x, b.y + 8); c.quadraticCurveTo(b.x + 14, b.y - 2, b.x + 27, b.y - w); c.quadraticCurveTo(b.x + 14, b.y - 16 - w, b.x, b.y - 5); c.fill(); c.strokeStyle = 'rgba(255,154,138,.8)'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#ff5a4a'; c.beginPath(); c.arc(b.x - 4, b.y, 2, 0, TAU); c.arc(b.x + 4, b.y, 2, 0, TAU); c.fill(); }
         trail.forEach(([x, y], i) => { c.globalAlpha = (i / trail.length) * 0.4; c.fillStyle = '#fff4dc'; c.beginPath(); c.arc(x, y, (i / trail.length) * 8, 0, TAU); c.fill(); });
         c.globalAlpha = 1;
+        if (k.home) { c.strokeStyle = k.look.thread; c.lineWidth = 3; c.beginPath(); c.moveTo(lamps[0].x, lamps[0].y + 16); c.lineTo(p.x, p.y); c.stroke(); }
         if (rope) { c.strokeStyle = k.look.thread; c.lineWidth = 2.5; c.beginPath(); c.moveTo(rope.l.x, rope.l.y); c.lineTo(p.x, p.y - 8); c.stroke(); }
         { // the spider: round, big-eyed, and leaning into its flight
-          c.save(); c.translate(p.x, p.y); c.rotate(clamp(p.vx / 1500, -0.4, 0.4)); c.strokeStyle = k.look.legs; c.lineWidth = 3.4; c.lineCap = 'round';
+          c.save(); c.translate(p.x, p.y); { const z = k.home ? clamp(k.slot.h / 120, 1, 2.7) : 1.2; c.scale(z, z); } c.rotate(clamp(p.vx / 1500, -0.4, 0.4)); c.strokeStyle = k.look.legs; c.lineWidth = 3.4; c.lineCap = 'round';
           for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const w = Math.sin(time * 12 + i) * 2; c.beginPath(); c.moveTo(s * 8, -4 + i * 4); c.quadraticCurveTo(s * 20, -14 + i * 7 + w, s * 24, -2 + i * 7 + w); c.stroke(); }
           c.fillStyle = k.look.body; c.beginPath(); c.arc(0, 0, 15, 0, TAU); c.fill(); if (k.look.stripes) { c.fillStyle = k.look.stripes; c.fillRect(-10, -10, 4, 20); c.fillRect(-3, 5, 4, 9); }
           c.fillStyle = '#fff'; c.beginPath(); c.arc(-1, -3, 5.5, 0, TAU); c.arc(9, -3, 5, 0, TAU); c.fill();
