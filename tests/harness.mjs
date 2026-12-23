@@ -13,7 +13,7 @@ export const { kit, games, progress, cut, gum, sheep, pile, dangle } = await imp
 rmSync(dir, { recursive: true });
 
 const none = () => {};
-export function start(id, seed, { mode = 'main', H = 800 } = {}) {
+export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 0 } = {}) {
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0,
     store: { get: (_, f) => f, set: none }, sfx: new Proxy({}, { get: () => none }),
@@ -21,11 +21,16 @@ export function start(id, seed, { mode = 'main', H = 800 } = {}) {
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);
-  Object.assign(k, { run: {}, stages: [], look: game.looks[0], dailyRand: () => kit.rng(4242), stage: (name) => k.stages.push([Math.round(k.time), name]),
+  Object.assign(k, { run: {}, stages: [], look: game.looks[0], dailyRand: () => kit.rng(4242), boosts: {}, has: (b) => k.boosts[b] || 0, up: () => upgrades,
+    stage(name, line, pick) {
+      k.stages.push([Math.round(k.time), name]);
+      const b = pick && k.playing && progress.offer(game.boosts, k.boosts, level, k.rand)[0];
+      if (b) { g.up?.(0, 0, true); k.boosts[b.id] = k.has(b.id) + 1; k.later = b.id; }
+    },
     count: (s, n = 1) => { k.run[s] = (k.run[s] || 0) + n; }, peak: (s, n) => { k.run[s] = Math.max(k.run[s] || 0, n); } });
   const g = game.create(k);
   g.reset(mode);
-  const step = (dt = 1 / 60) => { k.time += dt; g.update(dt, 'play'); };
+  const step = (dt = 1 / 60) => { k.time += dt; g.update(dt, 'play'); if (k.later) { const b = k.later; k.later = null; g.boosted?.(b); } };
   return { k, g, step };
 }
 export const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
@@ -36,6 +41,7 @@ export const bots = {
     let wait = 0, held = false;
     while (!k.ended && k.time < limit) {
       const m = g.me;
+      if (m.waiting) held = false; // let go while choosing a boost
       const want = m.rope ? !(m.vx > 0 && m.angle > 0.62) : m.waiting || (m.vy > -40 && !!g.target());
       if (want !== held) { wait += 1 / 60; if (wait > 0.02 + (1 - skill) * (0.05 + k.rand() * 0.28)) { held = want; wait = 0; held ? g.down(0, 0) : g.up(0, 0); } } else wait = 0;
       step();

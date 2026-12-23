@@ -3,7 +3,7 @@ import font from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2';
 import { TAU, W, clamp } from '../kit.js';
 
 const G = 1150, REACH = 330;
-export const burnTime = (i) => Math.max(1.2, 3 - i * 0.03); // seconds a lantern lasts
+export const burnTime = (i) => Math.max(0.62, 3 - Math.min(i, 60) * 0.03 - Math.max(0, i - 60) * 0.006); // seconds a lantern lasts
 const SKY = [['#1b1440', '#4b2a78'], ['#132a55', '#2b6a8f'], ['#3b1d4f', '#c2476b'], ['#5a2a4a', '#ff9e57'], ['#0d2f3f', '#2fa07f']];
 const mix = (a, b, t) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t))})`; };
 
@@ -30,6 +30,22 @@ export default {
     { stat: 'score', text: 'Score {n} in one round', steps: [25, 60, 120, 200, 350, 600] },
     { stat: 'combo', text: 'Skip {n} times in a row', steps: [2, 3, 4, 5, 6] },
   ],
+  boosts: [
+    { id: "net", name: "Safety net", text: "Catches you once", max: 3 },
+    { id: "burn", name: "Slow wicks", text: "Lanterns last 25% longer", max: 2 },
+    { id: "reach", name: "Long thread", text: "Reach lanterns further away", max: 2 },
+    { id: "lure", name: "Firefly lure", text: "They come to you", max: 2 },
+    { id: "skip", name: "Show-off", text: "One more point per skip", max: 3 },
+    { id: "light", name: "Feather", text: "You fall more slowly", max: 2, at: 2 },
+    { id: "bats", name: "Bat friend", text: "Bats leave you alone", max: 1, at: 3 },
+    { id: "oil", name: "Lamp oil", text: "See more in the dark", max: 1, at: 5 },
+    { id: "gold", name: "Golden flies", text: "Fireflies are worth 2", max: 1, at: 8 },
+  ],
+  upgrades: [
+    { id: "reach", name: "Silk glands", text: "A longer reach" },
+    { id: "burn", name: "Good wax", text: "Lanterns last longer" },
+    { id: "lure", name: "Sweet smell", text: "Fireflies come closer" },
+  ],
   looks: [
     { name: 'Coral', at: 1, dot: '#ff6f61', body: '#ff6f61', legs: '#ffd3c2', thread: '#fff4dc' },
     { name: 'Mint', at: 3, dot: '#5fe0b0', body: '#5fe0b0', legs: '#d4ffef', thread: '#b8ffe4' },
@@ -38,7 +54,7 @@ export default {
     { name: 'Neon', at: 15, dot: '#ff3df0', body: '#ff3df0', legs: '#3dfff0', thread: '#3dfff0', stripes: '#3dfff0' },
   ],
   create(k) {
-    let stage, here, flies, bats, wind, gust, combo, dark, stun;
+    let stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets;
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
     const floor = () => k.H + 30;
     function lamp(i) {
@@ -49,7 +65,7 @@ export default {
         if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });
         if (has.includes('bats') && k.rand() < 0.6) bats.push({ x: mid, y0: low + 40 + k.rand() * 90, y: -99, s: k.rand() * 6 });
       }
-      return { x, y, y0: y, bob: has.includes('bob') ? 26 + hard * 22 : 0, i, lit: 0, burn: 0, life: burnTime(i) };
+      return { x, y, y0: y, bob: has.includes('bob') ? 26 + hard * 22 : 0, i, lit: 0, burn: 0, life: burnTime(i) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
     }
     const fill = () => { while (lamps[lamps.length - 1].x < cam + W * 2.4) lamps.push(lamp(lamps.length ? lamps[lamps.length - 1].i + 1 : 0)); };
     function target() { // the lantern the next thread would reach
@@ -57,7 +73,7 @@ export default {
       for (const l of lamps) {
         if (l.burn >= l.life) continue;
         const dx = l.x - p.x, d = Math.hypot(dx, l.y - p.y);
-        if (d < REACH && dx > -30 && l.y < p.y + 20) { const v = d + (dx < 20 ? 160 : 0); if (v < bd) { bd = v; best = l; } }
+        if (d < REACH + k.has('reach') * 45 + k.up('reach') * 9 && dx > -30 && l.y < p.y + 20) { const v = d + (dx < 20 ? 160 : 0); if (v < bd) { bd = v; best = l; } }
       }
       return best;
     }
@@ -75,7 +91,7 @@ export default {
     }
     const api = {
       reset() {
-        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = 0; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
+        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = nets = 0; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },
@@ -83,6 +99,7 @@ export default {
         const l = lamps.find((q) => q.x > p.x - 60 && q.x > cam + 120) || lamps[lamps.length - 2];
         l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; waiting = true; trail = []; flight = 0; stun = combo = 0; bats = bats.filter((b) => Math.abs(b.x - p.x) > 260);
       },
+      boosted(id) { if (id === 'net') nets++; if (id === 'burn') for (const l of lamps) l.life *= 1.2; waiting = true; k.pop(W / 2, k.H * 0.6, 'Hold to go on', '#fff4dc', 24); },
       down() { waiting = false; grab(); },
       up() { drop(); },
       jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); k.sub(place(stage)[0]); },
@@ -93,11 +110,11 @@ export default {
         for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
         if (state === 'home' || waiting) return;
-        dt *= 1 + Math.min(passed / 160, 0.4);
+        dt *= 1 + Math.min(passed / 200, 1.1);
         stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
         for (let s = 0; s < 3; s++) {
           const h = dt / 3; p.vx += wind * h;
-          p.vy += G * h;
+          p.vy += G * (1 - k.has('light') * 0.1) * h;
           if (rope) {
             const v = Math.hypot(p.vx, p.vy) || 1, push = v < 620 ? 330 : 0;
             p.vx += (p.vx / v) * push * h; p.vy += (p.vy / v) * push * h;
@@ -122,21 +139,23 @@ export default {
           l.done = true; passed++; k.count('lamps');
           if (!l.lit) flight++;
           const skip = !l.lit && !rope; combo = skip ? combo + 1 : l.lit ? combo : 0;
-          const bonus = skip ? 1 + Math.min(combo, 5) : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
+          const bonus = skip ? 1 + Math.min(combo, 5) + k.has('skip') : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
           k.add(bonus);
           if (bonus > 1) { k.pop(l.x - cam, l.y - 36, `Skipped! +${bonus}`, '#fff', 26); k.sfx.note(passed % 10 + 4); k.shake(5); k.buzz('medium'); k.burst(l.x - cam, l.y, ['#ffc44d', '#fff'], 18); }
-          if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line); k.sub(name); k.peak('stage', stage + 1); }
+          if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line, true); offered = true; k.sub(name); k.peak('stage', stage + 1); }
         }
         flies = flies.filter((f) => {
-          if (Math.hypot(f.x - p.x, f.y - p.y) < 30) { k.add(1); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); k.burst(f.x - cam, f.y, '#d8ff7a', 5, 110, 4); return false; }
+          if (Math.hypot(f.x - p.x, f.y - p.y) < 30 + k.has('lure') * 24 + k.up('lure') * 5) { k.add(1 + k.has('gold')); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); k.burst(f.x - cam, f.y, '#d8ff7a', 5, 110, 4); return false; }
           return f.x > cam - 60;
         });
-        for (const b of bats) if (stun <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 27) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; k.pop(p.x - cam, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
+        for (const b of bats) if (stun <= 0 && !k.has('bats') && Math.hypot(b.x - p.x, b.y - p.y) < 27) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; k.pop(p.x - cam, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
         bats = bats.filter((b) => b.x > cam - 60);
         cam += (p.x - W * 0.3 - cam) * Math.min(1, dt * 9);
         lamps = lamps.filter((l) => l.x > cam - 120); fill();
         trail.push([p.x, p.y]); if (trail.length > 16) trail.shift();
         if (passed === 2) k.sub(place(0)[0]);
+        if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); k.pop(p.x - cam, k.H - 90, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
+        if (offered) { offered = false; if (k.playing === false) waiting = true; } // hang in the air until the next touch
         if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); k.over(); }
       },
       draw(c) {
@@ -182,7 +201,7 @@ export default {
         }
         c.restore();
         if (Math.abs(wind) > 60) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; for (let j = 0; j < 9; j++) { const x = ((((j * 71 + time * wind * 2.4) % 460) + 460) % 460) - 30, y = ((j * 137) % 100) / 100 * k.H * 0.8 + 60; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sign(wind) * 46, y); c.stroke(); } }
-        if (dark > 0.02) { const g = c.createRadialGradient(p.x - cam, p.y, 60, p.x - cam, p.y, 270); g.addColorStop(0, 'rgba(5,3,16,0)'); g.addColorStop(1, `rgba(5,3,16,${0.95 * dark})`); c.fillStyle = g; c.fillRect(-20, k.top - 10, W + 40, k.H); }
+        if (dark > 0.02) { const g = c.createRadialGradient(p.x - cam, p.y, 60 + k.has('oil') * 90, p.x - cam, p.y, 270 + k.has('oil') * 150); g.addColorStop(0, 'rgba(5,3,16,0)'); g.addColorStop(1, `rgba(5,3,16,${0.95 * dark})`); c.fillStyle = g; c.fillRect(-20, k.top - 10, W + 40, k.H); }
       },
     };
     return api;

@@ -60,6 +60,22 @@ export default {
     { stat: 'score', text: 'Score {n} in one round', steps: [1000, 2500, 5000, 8000, 12000] },
     { stat: 'melted', total: true, text: 'Melt {n} snowballs', steps: [3, 12, 30, 80] },
   ],
+  boosts: [
+    { id: "wide", name: "More room", text: "A wider ring", max: 3 },
+    { id: "wait", name: "Patience", text: "Half a second more at the edge", max: 2 },
+    { id: "warm", name: "Roaring fire", text: "Warmth reaches further", max: 2 },
+    { id: "tidy", name: "Tidy up", text: "Sends all chicks, mice and snowballs away now", max: 9 },
+    { id: "chain", name: "Chain reaction", text: "Chains pay double", max: 2 },
+    { id: "grown", name: "Bigger friends", text: "More big animals to send", max: 2, at: 2 },
+    { id: "shovel", name: "Snow shovel", text: "Half the snowballs", max: 1, at: 3 },
+    { id: "still", name: "Still air", text: "Half the wind", max: 1, at: 5 },
+    { id: "easy", name: "Small wish", text: "One animal less every night", max: 1, at: 8 },
+  ],
+  upgrades: [
+    { id: "wide", name: "Bigger clearing", text: "A wider ring" },
+    { id: "wait", name: "Thick fur", text: "More patience at the edge" },
+    { id: "warm", name: "Dry wood", text: "Warmth reaches further" },
+  ],
   looks: [
     { name: 'Snowy day', at: 1, dot: '#bfe3f2', sky: ['#a9d6ec', '#e6f5fa'], floor: '#f7fcfe', ring: '#7db8d3' },
     { name: 'Cherry', at: 3, dot: '#ffc2d4', sky: ['#ffb3c9', '#fff0f4'], floor: '#fffafb', ring: '#e8829f' },
@@ -69,23 +85,31 @@ export default {
   ],
   create(k) {
     let nightNo, now, got, ring, shots, heldIce, homes, balls, aim, held, next, cool, time, chain, chainT, danger, flakes;
-    const cx = W / 2, cy = () => (k.home ? k.slot.y : k.H * 0.53), roll = () => { const v = k.rand(); return v < 0.38 ? 0 : v < 0.68 ? 1 : v < 0.89 ? 2 : 3; };
+    const cx = W / 2, cy = () => (k.home ? k.slot.y : k.H * 0.53), roll = () => { const v = k.rand(); if (k.rand() < k.has('grown') * 0.2) return v < 0.6 ? 2 : 3; return v < 0.38 ? 0 : v < 0.68 ? 1 : v < 0.89 ? 2 : 3; };
     const ball = (t, x, y, vx = 0, vy = 0) => ({ t, x, y, vx, vy, a: 0, w: 0, age: 0, squash: 0.35, out: 0, ice: false });
     const label = () => k.sub(nightNo === 1 && k.newbie ? 'Drag to aim, let go to send' : `Night ${nightNo}`);
+    function tune() {
+      now = night(nightNo); now.ring += k.has('wide') * 7 + k.up('wide') * 1.5; now.patience += k.has('wait') * 0.5 + k.up('wait') * 0.08;
+      if (k.has('shovel')) now.snow *= 2; if (k.has('still')) now.spin /= 2; if (k.has('easy')) now.need = Math.max(1, now.need - 1);
+    }
     function begin(n) {
-      nightNo = n; now = night(n); got = 0; k.peak('night', n); label();
-      if (n > 1) k.stage(`Night ${n}`, NEWS[n] || 'Colder and smaller');
+      nightNo = n; tune(); got = 0; k.peak('night', n); label();
+      if (n > 1) k.stage(`Night ${n}`, NEWS[n] || 'Colder and smaller', true);
     }
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
       reset() {
-        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = false; homes = []; ring = RING; nightNo = 1; now = night(1); got = 0; chain = 0; chainT = 0; danger = 0;
+        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = false; homes = []; ring = RING; nightNo = 1; tune(); got = 0; chain = 0; chainT = 0; danger = 0;
         flakes = Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * 900, r: 1 + Math.random() * 2.6 }));
         if (!k.playing) [[4, 0, 6], [2, -62, 18], [3, 58, -34], [1, -30, -52], [0, 42, 42], [5, -52, 88]].forEach(([t, x, y]) => balls.push(ball(t, x, y)));
         else begin(1);
       },
       save: () => ({ b: balls.map((b) => [b.t, Math.round(b.x), Math.round(b.y), b.ice]), held, next, heldIce, nightNo, got, shots }),
-      load(d) { balls = d.b.map(([t, x, y, ice]) => ({ ...ball(t, x, y), ice })); ({ held, next, heldIce, nightNo, got, shots } = d); now = night(nightNo); ring = now.ring; label(); },
+      load(d) { balls = d.b.map(([t, x, y, ice]) => ({ ...ball(t, x, y), ice })); ({ held, next, heldIce, nightNo, got, shots } = d); tune(); ring = now.ring; label(); },
+      boosted(id) {
+        tune();
+        if (id === 'tidy') balls = balls.filter((b) => { if (b.t > 1) return true; k.burst(cx + b.x, cy() + b.y, '#fff', 6); return false; });
+      },
       revive() { balls.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)); for (const b of balls.splice(Math.ceil(balls.length * 0.45))) k.burst(cx + b.x, cy() + b.y, b.t < 0 ? '#fff' : KIND[b.t].c, 8); danger = 0; },
       down: point, move: point,
       up(x, y, cancelled) {
@@ -164,9 +188,9 @@ export default {
     function ice(c, x, y, r) { c.fillStyle = 'rgba(150,215,255,.5)'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.cos(i * 1.047 + 0.3) * r * 1.16, y + Math.sin(i * 1.047 + 0.3) * r * 1.16); c.closePath(); c.fill(); c.stroke(); }
     function merge(a, b) {
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, t = a.t + 1; chain++; chainT = 0.9; k.count('merges'); k.peak('chain', chain);
-      const pts = ((t * (t + 1)) / 2) * chain; k.add(pts);
+      const pts = ((t * (t + 1)) / 2) * (1 + (chain - 1) * (1 + k.has('chain'))); k.add(pts);
       for (const o of balls) { // warmth spreads: ice cracks, snowballs melt
-        if (o.gone || Math.hypot(o.x - x, o.y - y) > rad(o) + R[a.t] * 1.6 + 26) continue;
+        if (o.gone || Math.hypot(o.x - x, o.y - y) > rad(o) + R[a.t] * 1.6 + 26 + k.has('warm') * 30 + k.up('warm') * 5) continue;
         if (o.ice) { o.ice = false; o.squash = 0.35; k.burst(cx + o.x, cy() + o.y, ['#d4f1ff', '#fff'], 10, 160); }
         if (o.t === SNOW) { o.gone = true; k.add(5); k.count('melted'); k.burst(cx + o.x, cy() + o.y, ['#fff', '#c3dcec'], 14, 190); }
       }

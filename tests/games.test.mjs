@@ -84,6 +84,47 @@ test('goals: finished ones are replaced, others keep their count, experience add
   assert.equal(r.done, 0); assert.equal(r.state.have[0], 7);
 });
 
+test('something new comes often in the first weeks, and there is still something left after a hundred rounds', () => {
+  for (const { id, goals, boosts, looks } of games) {
+    let p = progress.fresh(), coins = 0, bought = [0, 0, 0]; const news = [];
+    for (let round = 1; round <= 400; round++) {
+      const skill = 0.6 + Math.min(round / 60, 1.6), was = p.level; // gets better with practice
+      const run = Object.fromEntries(goals.map((g) => [g.stat, g.total ? g.steps[0] * skill : g.steps[Math.min(g.steps.length - 1, Math.floor(skill * 1.5))]]));
+      p = progress.finish(p, goals, run, 100 * skill, 100).state;
+      coins += progress.coinsFor(100 * skill, 100, 1 + skill * 3);
+      let got = [...boosts, ...looks].some((x) => (x.at || 1) > was && (x.at || 1) <= p.level);
+      const cheap = bought.indexOf(Math.min(...bought)), price = progress.PRICES[bought[cheap]];
+      if (price && coins >= price) { coins -= price; bought[cheap]++; got = true; }
+      if (got) news.push(round);
+    }
+    const gaps = news.filter((r) => r <= 30).map((r, i, a) => r - (a[i - 1] || 0));
+    assert.ok(news[0] <= 3 && Math.max(...gaps) <= 5, `${id}: news in rounds ${news.join(' ')}`);
+    assert.ok(news.at(-1) >= 100, `${id}: everything is there after round ${news.at(-1)}`);
+    if (process.env.PACE) console.log(id, news.join(' '));
+  }
+});
+
+test('boosts: three different ones, only unlocked ones, never more than their maximum', () => {
+  for (const { boosts } of games) for (let i = 0; i < 200; i++) {
+    const have = { [boosts[0].id]: boosts[0].max }, got = progress.offer(boosts, have, 1, kit.rng(i));
+    assert.equal(new Set(got.map((b) => b.id)).size, 3);
+    assert.ok(got.every((b) => (b.at || 1) === 1 && b !== boosts[0]));
+  }
+});
+
+test('every boost does something: the game asks for it by name', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const { id, boosts, upgrades } of games) {
+    const code = readFileSync(`src/games/${id}.js`, 'utf8');
+    for (const b of boosts) assert.ok(code.includes(`k.has('${b.id}')`) || code.includes(`id === '${b.id}'`), `${id}: ${b.id}`);
+    for (const u of upgrades) assert.ok(code.includes(`k.up('${u.id}')`), `${id}: upgrade ${u.id}`);
+  }
+});
+
+test('every round still ends with everything unlocked and bought', () => {
+  for (const id of Object.keys(bots)) for (let i = 0; i < 4; i++) { const run = start(id, i * 13 + 1, { level: 20, upgrades: 5 }); bots[id](run, 0.5, 1500); assert.ok(run.k.ended, `${id} goes on for ever`); }
+});
+
 test('every goal uses a count that its game really makes', () => {
   for (const g of games) {
     const seen = new Set(['score']);

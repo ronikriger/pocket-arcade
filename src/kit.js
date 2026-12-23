@@ -1,9 +1,10 @@
 // The engine every game shares: canvas, loop, touch, sound, haptics, saving, menus, ads.
 // A game is an object: { id, name, tag, hint, font, theme, modes, par, goals, looks, create(k) }.
+// boosts are picked during a round, upgrades are bought for good: k.has(id) and k.up(id) say how many there are.
 // par is a normal score, goals are in progress.js, looks are colours that unlock with levels.
 // create(k) returns { reset(mode), update(dt), draw(ctx), down(x,y), move(x,y), up(x,y), revive?(), save?(), load?(data) }.
 import * as native from './native.js';
-import { finish, fresh, goalsNow, needed } from './progress.js';
+import { PRICES, coinsFor, finish, fresh, goalsNow, needed, offer } from './progress.js';
 
 export const W = 390;
 export const TAU = Math.PI * 2;
@@ -92,6 +93,7 @@ const CSS = `
 .pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center}
 .pa .panel.dim{background:var(--veil)}.pa .panel.solid{background:var(--bg)}
 .pa h1{font-size:min(76px,19vw);line-height:.92;font-weight:inherit;letter-spacing:-.01em}
+.pa .page h1,.pa .choose h1{font-size:min(50px,12.5vw)}
 .pa .tag{font-size:18px;margin-top:12px;max-width:17em;line-height:1.3;text-wrap:balance}
 .pa .gap{flex:1}
 .pa .notch{position:absolute;visibility:hidden;height:env(safe-area-inset-top,0px)}
@@ -101,11 +103,17 @@ const CSS = `
 .pa .goal.done{color:var(--good)}
 .pa .level{display:flex;align-items:center;gap:10px;margin-top:6px}
 .pa .bar{flex:1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.pa .bar i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);transition:width .7s ease-out}
-.pa .small{display:flex;justify-content:center;gap:4px;margin-top:8px}.pa .small button{min-height:44px;padding:0 11px;font:600 14px ui-rounded,system-ui,sans-serif;opacity:.9}
+.pa .small{display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;margin-top:8px}.pa .small button{min-height:44px;padding:0 11px;font:600 14px ui-rounded,system-ui,sans-serif;opacity:.9}
 .pa .looks{display:grid;gap:10px;width:100%;max-width:300px;margin-top:22px}
-.pa .looks button{display:flex;align-items:center;gap:14px;min-height:56px;border-radius:14px;background:var(--card);padding:0 14px;font-size:18px;text-align:left}
+.pa .looks button{display:flex;align-items:center;gap:14px;min-height:56px;border-radius:14px;background:var(--card);padding:10px 14px;font-size:18px;text-align:left}
 .pa .looks i{width:32px;height:32px;border-radius:50%;flex:none;border:3px solid var(--ink)}.pa .looks span{flex:1}.pa .looks small{font:600 13px system-ui}
 .pa .looks [aria-pressed=true]{outline:3px solid var(--accent)}.pa .looks :disabled{opacity:.55}
+.pa .picks{display:grid;gap:10px;width:100%;max-width:320px;margin-top:14px}
+.pa .picks button{min-height:78px;border-radius:16px;background:var(--accent);color:var(--accentInk);box-shadow:0 4px 0 var(--edge);padding:10px 18px;text-align:left}
+.pa .picks b{display:block;font-size:22px;font-weight:inherit}.pa .picks span{display:block;font:600 14px/1.3 ui-rounded,system-ui,sans-serif;margin-top:3px}
+.pa .looks .pips{display:block;letter-spacing:3px;font:700 12px system-ui;margin-top:3px}.pa .looks em{display:block;font:600 13px/1.3 system-ui}
+.pa .coins{display:flex;align-items:center;gap:8px;padding:6px 0 2px}.pa .coins span{flex:1}.pa .coins button{background:var(--accent);color:var(--accentInk);border-radius:10px;min-height:36px;padding:0 12px;font:700 13px system-ui}
+.pa .two{display:flex;gap:9px;width:100%;max-width:300px}
 .pa .long{font:400 15px/1.5 system-ui;text-align:left;max-width:310px;margin-top:18px}
 .pa .big{font-size:min(96px,13vh);line-height:1;font-variant-numeric:tabular-nums}
 .pa .note{font-size:18px;line-height:1.35;margin-top:8px;white-space:pre-line}
@@ -140,7 +148,7 @@ export function mount(game, { onExit } = {}) {
   root.innerHTML = `<div class="stage"><i class="notch"></i><canvas></canvas>
     <div class="hud"><div class="score"></div><div class="sub"></div></div>
     <button class="corner l back" aria-label="Back">${ICON.back}</button>
-    <div class="panel home in"></div><div class="panel over dim in" hidden></div><div class="panel page solid in" hidden></div>
+    <div class="panel home in"></div><div class="panel over dim in" hidden></div><div class="panel page solid in" hidden></div><div class="panel choose dim in" hidden></div>
     <div class="panel paused dim" hidden><div class="gap"></div><h1>Paused</h1><p class="tag">Tap to go on</p><div class="gap"></div></div>
     <button class="corner r mute" aria-label="Sound"></button></div>`;
   document.body.append(root);
@@ -148,7 +156,8 @@ export function mount(game, { onExit } = {}) {
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d');
 
   let state = 'home', mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, endedAt = 0, gone = false;
-  let parts = [], pops = [], run = {}, told = 0, slot = null;
+  let parts = [], pops = [], run = {}, told = 0, slot = null, boosts = {}, stageNo = 1;
+  let upgrades = store.get(key('upgrades'), {}), coins = store.get(key('coins'), 0);
   let prog = { ...fresh(), ...store.get(key('progress'), {}) };
 
   const k = {
@@ -167,7 +176,12 @@ export function mount(game, { onExit } = {}) {
     count(stat, n = 1) { run[stat] = (run[stat] || 0) + n; goalCheck(); },
     peak(stat, n) { if (n > (run[stat] || 0)) { run[stat] = n; goalCheck(); } },
     get look() { return looks.find((l) => l.name === chosen && l.at <= prog.level) || looks[0]; },
-    stage(name, line = '') { pops.push({ x: W / 2, y: k.H * 0.3, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: k.H * 0.3 + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
+    has: (id) => boosts[id] || 0,
+    up: (id) => (state === 'home' || modes.find((m) => m.id === mode)?.id === 'daily' ? 0 : upgrades[id] || 0), // the daily run is equal for everyone
+    // A new stage. With `pick`, the player chooses a boost first and the game waits.
+    stage(name, line = '', pick = false) {
+      stageNo++;
+      if (pick && state === 'play') { choose(name, line); return; } pops.push({ x: W / 2, y: k.H * 0.3, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: k.H * 0.3 + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
     add(n) { k.setScore(score + n); },
     sub(text) { const s = $('.sub'); if (s.textContent !== text) s.textContent = text; },
     shake(n) { if (!calm) shake = Math.max(shake, n); },
@@ -185,6 +199,31 @@ export function mount(game, { onExit } = {}) {
   };
   const looks = game.looks || [{ name: 'Classic', at: 1 }];
   let chosen = store.get(key('look'), looks[0].name);
+  function choose(name, line) {
+    const cards = offer(game.boosts, boosts, prog.level, k.rand, mode === 'daily');
+    if (!cards.length) return;
+    g.up?.(0, 0, true);
+    state = 'choose';
+    sfx.win(); native.haptic('success');
+    const list = text('picks', '', 'div'), from = performance.now();
+    for (const b of cards) {
+      const card = document.createElement('button'), n = boosts[b.id] || 0;
+      card.append(text('', b.name + (n ? ` ${'I'.repeat(n + 1)}` : ''), 'b'), text('', b.text, 'span'));
+      card.onclick = () => {
+        if (performance.now() - from < 380 || state !== 'choose') return; // a finger that was still playing
+        boosts[b.id] = n + 1;
+        sfx.note(7); native.haptic('medium');
+        state = 'play'; last = 0;
+        show(null);
+        $('.hud').hidden = false;
+        g.boosted?.(b.id);
+      };
+      list.append(card);
+    }
+    $('.choose').replaceChildren(text('', name, 'h1'), text('tag', line), gap(), text('tag', 'Pick a boost for this round'), list, gap());
+    show('choose');
+    $('.hud').hidden = true;
+  }
   function goalCheck() {
     if (state !== 'play') return;
     const now = goalsNow(prog, game.goals, run);
@@ -217,7 +256,7 @@ export function mount(game, { onExit } = {}) {
   const gap = () => text('gap', '', 'div');
   const best = (m = mode) => k.store.get(`best.${m}`, 0);
   const streakNow = () => { const s = k.store.get('streak', {}); return s.last >= dayNumber() - 1 ? s.count : 0; };
-  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page']) $(`.${p}`).hidden = p !== name; };
+  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name; };
 
   function home() {
     state = 'home';
@@ -250,7 +289,8 @@ export function mount(game, { onExit } = {}) {
     });
     const row = text('small', '', 'div');
     const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); };
-    if (looks.length > 1) link('Looks', looksPage);
+    link(`Upgrades: ${coins}`, upgradesPage);
+    link('Looks', looksPage);
     if (native.hasBoards()) link('Ranking', () => native.showBoards());
     if (native.isNative) link(k.store.get('remind', false) ? 'Reminder on' : 'Remind me', async (b) => {
       const on = !k.store.get('remind', false), ok = await native.remind(on, game.name);
@@ -279,6 +319,25 @@ export function mount(game, { onExit } = {}) {
     card.append(level);
     requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${(prog.xp / needed(prog.level)) * 100}%`; }));
     return card;
+  }
+
+  function upgradesPage() {
+    const list = text('looks', '', 'div');
+    for (const u of game.upgrades) {
+      const n = upgrades[u.id] || 0, price = PRICES[n], b = document.createElement('button'), name = text('', u.name, 'span');
+      name.append(text('', u.text, 'em'), text('pips', '●'.repeat(n) + '○'.repeat(PRICES.length - n), 'span'));
+      b.append(name, text('', price ? `${price} coins` : 'Full', 'small'));
+      b.disabled = !price || coins < price;
+      b.onclick = () => {
+        coins -= price; upgrades[u.id] = n + 1;
+        k.store.set('coins', coins); k.store.set('upgrades', upgrades);
+        sfx.win(); native.haptic('success'); upgradesPage();
+      };
+      list.append(b);
+    }
+    $('.page').replaceChildren(text('', 'Upgrades', 'h1'), text('tag', `You have ${coins} coins. Upgrades stay for good.`), list, gap(), button('Play', () => play('main')), button('Back', home, true));
+    $('.back').hidden = true; $('.mute').hidden = true; $('.hud').hidden = true;
+    show('page');
   }
 
   function looksPage() {
@@ -310,7 +369,7 @@ export function mount(game, { onExit } = {}) {
   function play(m, saved) {
     mode = m;
     revived = false;
-    parts = []; pops = []; run = saved?.run || {}; told = 0;
+    parts = []; pops = []; run = saved?.run || {}; told = 0; boosts = { ...saved?.boosts }; paid = 0; stageNo = saved?.stageNo || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = modes.find((x) => x.id === m)?.seeded ? rng(dayNumber() * 7919 + [...game.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7)) : Math.random;
     state = 'play'; // before reset: games set up a demo scene when nobody is playing
@@ -336,7 +395,7 @@ export function mount(game, { onExit } = {}) {
     const firstToday = k.store.get('streak', {}).last !== dayNumber();
     k.store.set('streak', nextStreak(k.store.get('streak', {}), dayNumber()));
     k.peak('score', score);
-    pending = { run, score, dayBonus: firstToday ? 20 * Math.min(streakNow(), 5) : 0 };
+    pending = { run, score, coins: coinsFor(score - paid, game.par, stageNo), dayBonus: firstToday ? 20 * Math.min(streakNow(), 5) : 0 };
     native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
     k.store.set('saved', null);
     if (record && old) setTimeout(() => { if (gone) return; sfx.win(); k.burst(W / 2, k.H * 0.3, [theme.accent, '#fff', theme.ink], 60, 420, 9); native.haptic('success'); }, 350);
@@ -344,11 +403,14 @@ export function mount(game, { onExit } = {}) {
   }
 
   // Experience is handed out once per round: on the result screen, or after a second chance on the next one.
-  let pending = null;
+  let pending = null, paid = 0;
   function reward() {
     const r = finish(prog, game.goals, pending.run, pending.score, game.par, pending.dayBonus);
     prog = r.state;
     k.store.set('progress', prog);
+    coins += pending.coins; paid = score;
+    k.store.set('coins', coins);
+    r.coins = pending.coins;
     pending = null;
     return r;
   }
@@ -357,8 +419,19 @@ export function mount(game, { onExit } = {}) {
     const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
     const r = reward(), unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
     if (r.levels) setTimeout(() => { if (!gone) { sfx.win(); native.haptic('success'); } }, 500);
-    const card = goalCard(r.now, r.gained);
-    if (r.levels) toast(unlocked.length ? `Level ${prog.level}! New look: ${unlocked.map((l) => l.name).join(', ')}` : `Level ${prog.level}!`, 3200);
+    const card = goalCard(r.now, r.gained), purse = text('coins', '', 'div'), opened = game.boosts.filter((b) => (b.at || 1) > prog.level - r.levels && (b.at || 1) <= prog.level && (b.at || 1) > 1);
+    purse.append(text('', `+${r.coins} coins. You have ${coins}.`, 'span'));
+    if (r.coins > 9 && native.rewardedReady()) {
+      const b = document.createElement('button');
+      b.textContent = 'Double (ad)';
+      b.onclick = async () => {
+        b.disabled = true;
+        if (await native.rewarded(toast)) { coins += r.coins; k.store.set('coins', coins); purse.firstChild.textContent = `+${r.coins * 2} coins. You have ${coins}.`; b.remove(); sfx.win(); } else b.disabled = false;
+      };
+      purse.append(b);
+    }
+    card.append(purse);
+    if (r.levels) toast(unlocked.length || opened.length ? `Level ${prog.level}! New: ${[...opened.map((b) => `${b.name} boost`), ...unlocked.map((l) => `${l.name} look`)].join(', ')}` : `Level ${prog.level}!`, 3200);
     if (record && old && k.store.get('games', 0) >= 8 && !store.get('asked', false)) { store.set('asked', true); setTimeout(() => native.askForReview(), 1500); }
     const line = isDaily ? '' : record ? (old ? `New best! You beat ${old}` : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for a new best` : `Best ${old}`;
     p.replaceChildren(text('big', score, 'div'), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
@@ -377,7 +450,9 @@ export function mount(game, { onExit } = {}) {
     if (isDaily) p.append(button('Share', (b) => share(shareText, b)), button('Done', home, true));
     else {
       p.append(button('Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone) play(mode); }));
-      p.append(button('Share', (b) => share(`${score} in ${game.name}. Beat that.`, b), true));
+      const two = text('two', '', 'div'), can = game.upgrades.some((u) => PRICES[upgrades[u.id] || 0] <= coins);
+      two.append(button(can ? 'Upgrade!' : 'Upgrades', upgradesPage, true), button('Share', (b) => share(`${score} in ${game.name}. Beat that.`, b), true));
+      p.append(two);
     }
     $('.back').hidden = false;
     $('.hud').hidden = true;
@@ -403,7 +478,7 @@ export function mount(game, { onExit } = {}) {
     setTimeout(() => t.remove(), time);
   }
 
-  const save = () => { if (state === 'play' || state === 'paused') { const data = score > 0 && g.save?.(); if (data) k.store.set('saved', { game: data, score, revived, run }); } };
+  const save = () => { if (state === 'play' || state === 'paused' || state === 'choose') { const data = score > 0 && g.save?.(); if (data) k.store.set('saved', { game: data, score, revived, run, boosts, stageNo }); } };
   const hide = () => { if (!document.hidden) return; save(); if (state === 'play') { g.up?.(0, 0, true); state = 'paused'; show('paused'); } };
   $('.back').onclick = () => { if (state === 'home') return onExit?.(); save(); home(); };
   $('.paused').onclick = () => { state = 'play'; last = 0; show(null); };
@@ -443,7 +518,7 @@ export function mount(game, { onExit } = {}) {
     const dt = Math.min((now - (last || now)) / 1000, 0.034);
     last = now;
     if (freeze > 0) freeze -= dt;
-    else if (state !== 'paused' && dt > 0) g.update(dt, state);
+    else if (state !== 'paused' && state !== 'choose' && dt > 0) g.update(dt, state);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= 0.985; p.life -= dt * 1.5; }
     for (const p of pops) { p.y -= 46 * dt; p.life -= dt * 1.1; }
     parts = parts.filter((p) => p.life > 0);

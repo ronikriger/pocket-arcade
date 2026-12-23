@@ -8,8 +8,11 @@ await mkdir('shots', { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// A new stage asks for a boost first: take one.
+const pick = async (p) => { if (await p.evaluate(() => globalThis.app.state === 'choose')) { await wait(450); await p.click('.picks button:first-child'); await wait(80); } };
 async function phone(id, w = 390, h = 844) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true });
+  page.setDefaultTimeout(5000);
   page.on('pageerror', (e) => problems.push(`${id}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`${id}: ${m.text()}`));
   await page.goto(pathToFileURL(`dist/${id}/index.html`).href);
@@ -40,6 +43,7 @@ await Promise.all(ids.map(async (id) => {
   await playing[id](p);
   await p.screenshot({ path: `shots/${id}-play.png` });
   await p.mouse.up();
+  await pick(p);
   // Leave the app and come back: nothing may break or be lost.
   const before = await p.evaluate(() => { const k = globalThis.app.k; Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; return k.score; });
   await wait(100);
@@ -49,6 +53,7 @@ await Promise.all(ids.map(async (id) => {
   if (id === 'cuddlepile' && !(await p.evaluate(() => globalThis.app.g.balls.every((b) => Number.isFinite(b.x))))) problems.push('cuddlepile: animals got lost');
   const score = await p.evaluate(() => globalThis.app.k.score);
   if (!score) problems.push(`${id}: played by touch, but the score is still 0`);
+  await pick(p);
   await p.evaluate(() => globalThis.app.k.over({ note: 'Test' }));
   await wait(1100);
   await p.screenshot({ path: `shots/${id}-over.png` });
@@ -71,6 +76,37 @@ await Promise.all(ids.map(async (id) => {
   await s.click('.small button:has-text("Privacy")'); await s.click('.page .btn:has-text("Done")');
   await s.click('.home .btn:has-text("Today")'); await wait(300);
   if ((await s.evaluate(() => globalThis.app.k.mode)) !== 'daily') problems.push(`${id}: today's run does not start`);
+  // Second chance: watch the ad, go on with the same score, and don't get the offer twice.
+  const die = async () => { await pick(s); await s.evaluate(() => { globalThis.app.k.add(5); globalThis.app.k.over({ note: 'Test' }); }); await wait(1100); };
+  await s.evaluate(() => { globalThis.app.home(); globalThis.app.play('main'); }); await die();
+  const level = () => s.evaluate((g) => { const p = JSON.parse(localStorage.getItem(`${g}.progress`)); return p.level * 10000 + p.xp; }, id);
+  const was = await level();
+  await s.click('.over .btn:has-text("Keep going")'); await wait(1300);
+  if ((await s.evaluate(() => `${globalThis.app.state} ${globalThis.app.k.score >= 5}`)) !== 'play true') problems.push(`${id}: no second chance after the ad`);
+  await die();
+  if (await s.locator('.over .btn:has-text("Keep going")').count()) problems.push(`${id}: a second chance is offered twice`);
+  if ((await level()) < was) problems.push(`${id}: lost experience`);
+  // Choosing a boost, buying an upgrade.
+  await s.evaluate((g) => { localStorage.setItem(`${g}.coins`, '500'); }, id); await s.reload(); await wait(500);
+  await s.click('.small button:has-text("Upgrades")'); await wait(350);
+  await s.screenshot({ path: `shots/${id}-shop.png` });
+  await s.click('.looks button:first-child');
+  if ((await s.evaluate((g) => JSON.parse(localStorage.getItem(`${g}.coins`)), id)) !== 460) problems.push(`${id}: buying doesn't take the coins`);
+  await s.click('.page .btn:has-text("Play")'); await wait(200);
+  await s.evaluate(() => globalThis.app.k.stage('Stage 2', 'Something new', true)); await wait(450);
+  await s.screenshot({ path: `shots/${id}-choose.png` });
+  await s.click('.picks button:first-child'); await wait(200);
+  if ((await s.evaluate(() => globalThis.app.state)) !== 'play') problems.push(`${id}: stuck after choosing a boost`);
+  await die();
+  await s.screenshot({ path: `shots/${id}-result.png` });
+  // Closed in the middle of a round: games that can save offer to continue.
+  if (await s.evaluate(() => !!globalThis.app.g.save)) {
+    await s.click('.over .btn:has-text("Again")'); await wait(1200);
+    await s.evaluate(() => { globalThis.app.g.up(195, 100); globalThis.app.k.add(77); }); await wait(500);
+    await s.reload(); await wait(500);
+    await s.click('.home .btn:has-text("Continue")'); await wait(200);
+    if ((await s.evaluate(() => globalThis.app.k.score)) < 77) problems.push(`${id}: the round was lost when the app closed`);
+  }
   await s.close();
 }));
 await browser.close();

@@ -36,3 +36,15 @@ export function finish(p, goals, run, score, par, bonus = 0) {
   while (q.xp >= needed(q.level)) { q.xp -= needed(q.level); q.level++; }
   return { state: q, gained, done, now, levels: q.level - p.level };
 }
+
+// Boosts: after a stage the player picks one of three for the rest of the round. { id, name, text, max, at? }
+// `at` is the level that unlocks it. Today's run offers all of them, so that it is the same for everyone.
+export function offer(boosts, have, level, rand, all = false) {
+  const open = boosts.filter((b) => (all || (b.at || 1) <= level) && (have[b.id] || 0) < b.max), out = [];
+  while (out.length < 3 && open.length) out.push(open.splice(Math.floor(rand() * open.length), 1)[0]);
+  return out;
+}
+
+// Upgrades stay for good. Every game has three, with five steps each.
+export const PRICES = [40, 100, 220, 450, 900];
+export const coinsFor = (score, par, stage) => (score > 0 ? Math.round(5 + 9 * Math.sqrt(Math.min(score / par, 9)) + 2 * Math.min(stage, 12)) : 0);

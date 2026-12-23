@@ -45,6 +45,22 @@ export default {
     { stat: 'gold', total: true, text: 'Catch {n} golden sheep', steps: [1, 3, 8, 15, 30] },
     { stat: 'chain', text: 'Get {n} loops in a row', steps: [3, 5, 7, 10, 14] },
   ],
+  boosts: [
+    { id: "rope", name: "Long rope", text: "18% more rope", max: 3 },
+    { id: "clock", name: "Extra time", text: "5 more seconds every day", max: 3 },
+    { id: "heart", name: "Extra heart", text: "One more mistake", max: 3 },
+    { id: "gold", name: "Golden flock", text: "More golden sheep", max: 2 },
+    { id: "calm", name: "Calm sheep", text: "They walk slower and don’t run away", max: 2 },
+    { id: "big", name: "Big loops pay", text: "Half as much again for 5 or more", max: 2, at: 2 },
+    { id: "iron", name: "Iron rope", text: "Bulls can’t snap it", max: 1, at: 3 },
+    { id: "call", name: "Dinner bell", text: "Sheep come to your finger", max: 1, at: 5 },
+    { id: "pass", name: "Wolf whisperer", text: "One wolf a day is forgiven", max: 1, at: 8 },
+  ],
+  upgrades: [
+    { id: "rope", name: "Rope maker", text: "A longer rope" },
+    { id: "clock", name: "Early riser", text: "More time every day" },
+    { id: "gold", name: "Gold nose", text: "More golden sheep" },
+  ],
   looks: [
     { name: 'Meadow', at: 1, dot: '#a5d64c', bg: '#a5d64c', tuft: '#8abf33', rope: '#8a3b12' },
     { name: 'Heather', at: 3, dot: '#b79be8', bg: '#b79be8', tuft: '#9b7bd6', rope: '#4a1f6b' },
@@ -53,7 +69,7 @@ export default {
     { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f' },
   ],
   create(k) {
-    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned;
+    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven;
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 44, y1: k.H - 34 });
     const animal = (kind, edge) => {
       const f = field(), a = k.rand() * TAU, side = Math.floor(k.rand() * 4);
@@ -61,15 +77,19 @@ export default {
       const y = edge ? [f.y0 + k.rand() * (f.y1 - f.y0), f.y0 + k.rand() * (f.y1 - f.y0), f.y0 - 40, f.y1 + 40][side] : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40);
       return { kind, x, y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, a, turn: k.rand() * 2, hop: k.rand() * 6, scare: 0, life: kind === 'gold' ? 9 : 1e9 };
     };
-    const wool = () => (d.rule === 'black' ? (k.rand() < 0.55 ? 'black' : 'white') : k.rand() < 0.045 ? 'gold' : 'white');
+    const wool = () => (d.rule === 'black' ? (k.rand() < 0.55 ? 'black' : 'white') : k.rand() < 0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012 ? 'gold' : 'white');
     const wanted = (o) => o.kind === 'gold' || (d.rule === 'black' ? o.kind === 'black' : o.kind === 'white');
     const label = () => k.sub(d.rule === 'black' ? 'Black sheep only' : n === 1 && k.newbie ? 'Draw a loop around the sheep' : `Day ${n}`);
+    function tune() { // the day, with the player's boosts
+      d = day(n); d.rope *= 1 + k.has('rope') * 0.18 + k.up('rope') * 0.04; d.pace *= 1 - k.has('calm') * 0.15; if (k.has('calm')) d.shy = 0;
+      full = DAY + k.has('clock') * 5 + k.up('clock');
+    }
     function start(m) {
-      n = m; d = day(n); left = DAY; got = 0; st = 'play'; path = []; gone = []; warned = 9; night = 0;
+      n = m; tune(); left = full; forgiven = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; night = 0;
       const old = herd.filter((o) => o.kind === 'white');
       herd = [...old.slice(0, d.sheep), ...Array.from({ length: Math.max(0, d.sheep - old.length) }, () => animal(wool(), n > 1)), ...Array.from({ length: d.wolves }, () => animal('wolf', true)), ...Array.from({ length: d.bulls }, () => animal('bull', true))];
       if (d.rule === 'black') herd.forEach((o) => { if (o.kind === 'white' && k.rand() < 0.55) o.kind = 'black'; });
-      if (!k.home) { label(); k.peak('day', n); if (n > 1) k.stage(`Day ${n}`, NEWS[n] || (d.rule === 'black' ? 'Black sheep only' : d.rule === 'night' ? 'Lights out' : 'Faster now')); }
+      if (!k.home) { label(); k.peak('day', n); if (n > 1) k.stage(`Day ${n}`, NEWS[n] || (d.rule === 'black' ? 'Black sheep only' : d.rule === 'night' ? 'Lights out' : 'Faster now'), true); }
     }
     function hurt(text, x, y) {
       hearts--; chain = 0; k.sfx.fail(); k.shake(13); k.freeze(0.08); k.buzz('error'); k.pop(x, y, text, '#c9184a', 34);
@@ -80,13 +100,14 @@ export default {
       if (!all.length) return;
       const cx = all.reduce((s, o) => s + o.x, 0) / all.length, cy = all.reduce((s, o) => s + o.y, 0) / all.length;
       for (const o of all) o.scare = 0.9;
+      if (all.some((o) => o.kind === 'wolf') && k.has('pass') && !forgiven) { forgiven = true; k.pop(cx, cy, 'Good wolf', '#21340c', 28); return; }
       if (all.some((o) => o.kind === 'wolf')) { hurt('Wolf!', cx, cy); return; }
       if (all.some((o) => o.kind === 'bull')) { chain = 0; k.pop(cx, cy, 'Too strong!', '#21340c', 28); k.sfx.thud(); return; }
       if (all.some((o) => !wanted(o))) { chain = 0; k.pop(cx, cy, 'Wrong wool!', '#21340c', 28); k.sfx.tick(); k.buzz('medium'); return; }
       chain++; chainT = 4;
-      const gold = all.filter((o) => o.kind === 'gold').length, m = all.length, pts = worth(m) * (1 + Math.min(chain - 1, 9) * 0.25) * (1 + gold) | 0;
+      const gold = all.filter((o) => o.kind === 'gold').length, m = all.length, pts = worth(m) * (1 + Math.min(chain - 1, 9) * 0.25) * (1 + gold) * (m >= 5 ? 1 + k.has('big') * 0.5 : 1) | 0;
       k.add(pts); k.count('sheep', m); k.peak('one', m); k.peak('chain', chain); if (gold) k.count('gold', gold);
-      got += m; left = Math.min(DAY, left + gold * 3);
+      got += m; left = Math.min(full, left + gold * 3);
       k.pop(cx, cy - 10, m >= 5 ? `${m} sheep! +${pts}` : `+${pts}`, '#21340c', 24 + m * 3);
       if (chain > 2) k.pop(cx, cy + 24, `${chain} in a row`, '#b84100', 20);
       for (let i = 0; i < Math.min(m, 6); i++) setTimeout(() => k.sfx.note(i + Math.min(chain, 6)), i * 55);
@@ -112,6 +133,7 @@ export default {
     return {
       reset() { herd = []; hearts = 3; time = 0; chain = chainT = 0; t = 0; start(1); if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i })); },
       revive() { hearts = Math.max(hearts, 1); left = Math.max(left, 15); path = []; label(); },
+      boosted(id) { const was = full; tune(); left += full - was; if (id === 'heart') hearts++; },
       down(x, y) { if (st === 'play') path = [[x, y]]; },
       move(x, y) { if (st === 'play' && path.length) add([x, y]); },
       up(x, y, cancelled) {
@@ -138,14 +160,14 @@ export default {
           if (o.kind === 'wolf') { // slinks towards the flock, so it ends up among the sheep
             let near = null, q = 1e9; for (const s of herd) if (s.kind !== 'wolf' && s.kind !== 'bull') { const e = Math.hypot(s.x - o.x, s.y - o.y); if (e < q) { q = e; near = s; } }
             if (near && q > 46) { ax += ((near.x - o.x) / q) * 0.9; ay += ((near.y - o.y) / q) * 0.9; }
-          } else if (o.kind !== 'bull' && tip && d.shy) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (e < 62) { ax += ((o.x - tip[0]) / e) * 1.6; ay += ((o.y - tip[1]) / e) * 1.6; v += d.shy; } }
+          } else if (o.kind !== 'bull' && tip && (d.shy || k.has('call'))) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (k.has('call') && e < 130 && e > 24) { ax -= ((o.x - tip[0]) / e) * 1.5; ay -= ((o.y - tip[1]) / e) * 1.5; } else if (e < 62) { ax += ((o.x - tip[0]) / e) * 1.6; ay += ((o.y - tip[1]) / e) * 1.6; v += d.shy; } }
           if (o.scare) v += 130;
           if (o.x < f.x0 + 14) ax += 1.6; if (o.x > f.x1 - 14) ax -= 1.6; if (o.y < f.y0 + 14) ay += 1.6; if (o.y > f.y1 - 14) ay -= 1.6;
           const m = Math.hypot(ax, ay) || 1, e = Math.min(1, dt * 5); o.vx += ((ax / m) * v - o.vx) * e; o.vy += ((ay / m) * v - o.vy) * e; if (o.x < f.x0 || o.x > f.x1 || o.y < f.y0 || o.y > f.y1) o.a = Math.atan2(ay, ax);
           o.x += o.vx * dt; o.y += o.vy * dt; o.hop += dt * (4 + v / 9);
         }
         for (let i = 0; i < herd.length; i++) for (let j = i + 1; j < herd.length; j++) { const a = herd[i], b = herd[j], dx = b.x - a.x, dy = b.y - a.y, q = Math.hypot(dx, dy) || 1; if (q < 30) { const p = (30 - q) * 0.25; a.x -= (dx / q) * p; a.y -= (dy / q) * p; b.x += (dx / q) * p; b.y += (dy / q) * p; } }
-        if (path.length > 2) for (const o of herd) if (o.kind === 'bull' && path.some((p, i) => i > 0 && i < path.length - 2 && Math.hypot(p[0] - o.x, p[1] - o.y) < 19)) { k.pop(o.x, o.y - 24, 'Snap!', '#c9184a', 30); k.sfx.thud(); k.buzz('heavy'); k.burst(o.x, o.y, k.look.rope, 12); path = []; chain = 0; break; }
+        if (path.length > 2 && !k.has('iron')) for (const o of herd) if (o.kind === 'bull' && path.some((p, i) => i > 0 && i < path.length - 2 && Math.hypot(p[0] - o.x, p[1] - o.y) < 19)) { k.pop(o.x, o.y - 24, 'Snap!', '#c9184a', 30); k.sfx.thud(); k.buzz('heavy'); k.burst(o.x, o.y, k.look.rope, 12); path = []; chain = 0; break; }
         const lost = herd.filter((o) => o.life <= 0); if (lost.length) { herd = herd.filter((o) => o.life > 0); for (const _ of lost) herd.push(animal(wool(), true)); }
       },
       draw(c) {
@@ -187,9 +209,10 @@ export default {
         }
         if (k.home) return;
         const y = k.top + 6, low = left < 6; c.fillStyle = 'rgba(33,52,12,.2)'; c.beginPath(); c.roundRect(16, y, 222, 14, 7); c.fill();
-        c.fillStyle = low && Math.sin(time * 14) > 0 ? '#c9184a' : '#ff6b1a'; c.beginPath(); c.roundRect(16, y, Math.max(14, 222 * (left / DAY)), 14, 7); c.fill();
+        c.fillStyle = low && Math.sin(time * 14) > 0 ? '#c9184a' : '#ff6b1a'; c.beginPath(); c.roundRect(16, y, Math.max(14, 222 * Math.min(1, left / full)), 14, 7); c.fill();
         c.fillStyle = '#21340c'; c.font = '20px Chewy, system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(`${Math.min(got, d.need)}/${d.need}`, 248, y + 8);
-        for (let i = 0; i < 3; i++) { c.fillStyle = i < hearts ? '#c9184a' : 'rgba(33,52,12,.22)'; const x = 322 + i * 22; c.beginPath(); c.moveTo(x, y + 15); c.bezierCurveTo(x - 14, y + 4, x - 7, y - 4, x, y + 3); c.bezierCurveTo(x + 7, y - 4, x + 14, y + 4, x, y + 15); c.fill(); }
+        if (hearts > 3) { c.fillStyle = '#c9184a'; c.fillText(`x${hearts}`, 342, y + 8); }
+        for (let i = 0; i < (hearts > 3 ? 1 : 3); i++) { c.fillStyle = i < hearts ? '#c9184a' : 'rgba(33,52,12,.22)'; const x = 326 + i * 21; c.beginPath(); c.moveTo(x, y + 15); c.bezierCurveTo(x - 14, y + 4, x - 7, y - 4, x, y + 3); c.bezierCurveTo(x + 7, y - 4, x + 14, y + 4, x, y + 15); c.fill(); }
       },
     };
   },
