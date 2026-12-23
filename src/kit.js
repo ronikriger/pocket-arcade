@@ -213,7 +213,7 @@ export function mount(game, { onExit } = {}) {
     const list = text('picks', '', 'div'), from = performance.now();
     for (const b of cards) {
       const card = document.createElement('button'), n = boosts[b.id] || 0;
-      card.append(text('', b.name + (n ? ` ${'I'.repeat(n + 1)}` : ''), 'b'), text('', b.text, 'span'));
+      card.append(text('', b.name + (n ? ` ${'I'.repeat(n + 1)}` : ''), 'b'), text('', n ? `Once more: ${b.text[0].toLowerCase()}${b.text.slice(1)}` : b.text, 'span'));
       card.onclick = () => {
         if (performance.now() - from < 700 || state !== 'choose') return; // a finger that was still playing
         boosts[b.id] = n + 1;

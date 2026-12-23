@@ -104,7 +104,7 @@ export default {
     }
     function begin(n) {
       nightNo = n; tune(); got = 0; calm = now.calm; k.peak('night', n); label();
-      if (n > 1) k.stage(`Night ${n}`, NEWS[n] || 'Colder and smaller', n % 2 === 0);
+      if (n > 1) k.stage(`Night ${n}`, NEWS[n] || (now.roam ? 'The fire wanders' : now.gust ? 'Gusty: hold on' : 'Colder and smaller'), n % 2 === 0);
     }
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
