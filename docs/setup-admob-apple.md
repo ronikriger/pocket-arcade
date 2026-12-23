@@ -1,6 +1,6 @@
 # AdMob and Apple, click by click
 
-For Loop the Sheep first. For the other games repeat parts A2 to A5 and C to G with the table at the end.
+For Loop the Sheep first. For the other games repeat A2 to A6 and D to H with the table at the end. The key (C) and the website (B) are needed only once.
 Checked against Google's and Apple's help on December 23, 2026, partly through search summaries, so a button may have a slightly different name.
 
 **Who does what:** 👤 = Roni (sign-in, keys, terms, anything final). 🤖 = Claude.
@@ -97,7 +97,7 @@ Keep going:     ca-app-pub-…/…
 1. https://appstoreconnect.apple.com/access/integrations/api (Users and Access → Integrations → App Store Connect API) → **Team Keys**. Not "Individual Keys".
 2. If it says you have to request access first, the account holder does that. Orbit's account should already have it.
 3. **+** or **Generate API Key**: name `Pocket Arcade`, access **Admin** → **Generate**.
-4. **Download**. This works only once. Keep `AuthKey_XXXXXXXXXX.p8` somewhere safe, not in the project folder.
+4. **Download**. This works only once, and a key's name and access can't be changed afterwards. Keep `AuthKey_XXXXXXXXXX.p8` somewhere safe, not in the project folder.
 5. In the Mac's Terminal. For the first line type it with a space at the end, drag the file into the window, press Enter:
    ```
    gh secret set ASC_KEY_P8 --repo ronikriger/pocket-arcade < 
@@ -142,7 +142,9 @@ If Apple shows a new agreement under **Business**, the account holder accepts th
 - Age rating: 🤖 fills it in.
 
 ### E3. Pricing and Availability
-- Price **0.00 (Free)**. Availability: all countries, except as decided in E5.
+- **Pricing and Availability** on the left. Price: **0.00 (Free)**.
+- **App Availability → Set Up Availability → All Countries or Regions → Confirm**, except as decided in E5. Apple requires this before you can submit.
+- The Paid Apps agreement isn't needed for free apps.
 
 ### E4. App Privacy
 1. Privacy policy: 🤖 fills it in.
@@ -163,10 +165,10 @@ If Apple shows a new agreement under **Business**, the account holder accepts th
 6. **Publish**.
 
 ### E5. European trader status
-Apple asks every developer, for the whole account: **Business → Compliance → Digital Services Act**. It may already be answered because of Orbit.
+Apple asks every developer, for the whole account: **Business → Agreements → Compliance → Digital Services Act → Complete Compliance Requirements**. It may already be answered because of Orbit. For a single app: the app → **App Compliance → Digital Services Act → Edit**.
 - A **trader's** address, phone number and email are shown publicly on the App Store page in the EU.
-- Earning money with ads speaks for "trader". This isn't legal advice: read Apple's explanation, and ask someone if you're unsure.
-- Don't want an address there? Use a business address or PO box if Apple accepts it, or leave the EU countries out in E3.
+- Apple names an ad-sponsored app as one of the signs of a trader, so these games probably count. This isn't legal advice: read [Apple's explanation](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-compliance-information), and ask someone if you're unsure.
+- **Don't want your home address there?** Apple accepts a PO box for individuals. Or leave the 27 EU countries out in E3.
 
 ### E6. App Review
 On the page of version 1.0, under **App Review Information**: your first and last name, phone number and email. Sign-in required: **No**. The notes for Apple come from 🤖.
@@ -176,7 +178,7 @@ On the page of version 1.0, under **App Review Information**: your first and las
 ## F. Upload and try
 1. 🤖 `UPLOAD=dry`, `STEPS=check`: builds and signs without uploading.
 2. 🤖 `UPLOAD=1`, `STEPS=listing leaderboards attach`: uploads the app, texts, pictures and rankings.
-3. 👤 App Store Connect → Loop the Sheep → **TestFlight** → **+** next to **Internal Testing** → group `Me` → **Create** → add yourself.
+3. 👤 App Store Connect → Loop the Sheep → **TestFlight** → **+** next to **Internal Testing** → group `Me`, automatic distribution on → **Create**. Then the group → **Invite Testers** → tick yourself → **Add**. A build can be tested for 90 days.
 4. 👤 Install Apple's **TestFlight** app on the iPhone, open the invitation email, install the game.
 5. 👤 Try this list:
    - [ ] The game opens, no black box with technical text at the top
