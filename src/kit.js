@@ -568,7 +568,7 @@ export function mount(game, { onExit } = {}) {
       ctx.font = `${p.size * grow}px "${game.font.name}", system-ui`;
       const wide = ctx.measureText(p.text).width, fit = Math.min(1, (W - 28) / wide), half = (wide * fit) / 2; // long words shrink and stay on the screen
       if (fit < 1) ctx.font = `${p.size * grow * fit}px "${game.font.name}", system-ui`;
-      ctx.fillText(p.text, clamp(p.x, half + 8, W - half - 8), p.y);
+      ctx.fillText(p.text, clamp(p.x, half + 8, W - half - 8), Math.max(p.y, state === 'play' ? k.top + 14 : 0)); // never over the score
     }
     ctx.globalAlpha = 1;
     ctx.restore();

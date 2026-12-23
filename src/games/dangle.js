@@ -97,7 +97,7 @@ export default {
     }
     const api = {
       reset() {
-        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 1 : 0; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
+        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },

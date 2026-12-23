@@ -11,7 +11,7 @@ export const tacks = (lv) => (lv < 3 || jackpot(lv) || queen(lv) ? 0 : Math.min(
 export const hornets = (lv) => (lv < 6 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 6) / 8), 2));
 export const goal = (lv) => (queen(lv) ? 30 : Math.min(33 + lv * 0.6, 40) - (tight(lv) ? 3 : 0));
 export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 - Math.floor(lv / 6), 12) - Math.min(Math.floor(Math.max(0, lv - 24) / 6), 4) + (tight(lv) ? 2 : 0));
-export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 2) / 3), 5) - (hornets(lv) > 1 ? 1 : 0));
+export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 2) / 4), 5) - (hornets(lv) > 1 ? 1 : 0));
 export const speed = (lv) => Math.min(140 + lv * 7, 270) + Math.max(0, lv - 24) * 7;
 
 export default {
@@ -68,7 +68,7 @@ export default {
       if (k.playing) { label(); k.peak('level', n); if (n > 1) k.stage(jackpot(n) ? 'Jackpot!' : queen(n) ? 'The queen' : `Level ${n}`, queen(n) ? 'Fill the box before she fills it' : n === 8 ? 'The tacks are moving' : jackpot(n) ? '3 breaths, triple points' : n === 3 ? 'Don’t touch the tacks' : n === 6 ? 'Hornets chase your bubble' : tight(n) ? 'A tight box' : '', n % 2 === 1); }
       if (k.playing) label();
     }
-    const label = () => k.sub(lv === 1 && k.newbie && bubbles.length < 3 ? 'Hold to blow. Big ones fill the bar faster.' : `${jackpot(lv) ? 'Jackpot' : queen(lv) ? 'Queen' : `Level ${lv}`}: ${air === 1 ? '1 breath' : `${air} breaths`} left`);
+    const label = () => k.sub(lv === 1 && k.newbie && bubbles.length < 3 ? 'Hold to blow. Bigger fills faster.' : `${jackpot(lv) ? 'Jackpot' : queen(lv) ? 'Queen' : `Level ${lv}`}: ${air === 1 ? '1 breath' : `${air} breaths`} left`);
     function keep() {
       const b = grow; grow = null; if (!b) return;
       bubbles.push({ ...b, squash: 0.3 });

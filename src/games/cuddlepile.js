@@ -201,6 +201,12 @@ export default {
         if (k.playing) {
           const d = ring + 14, x = cx + Math.cos(aim) * d, y = y0 + Math.sin(aim) * d;
           c.strokeStyle = 'rgba(35,57,91,.28)'; c.lineWidth = 3; c.setLineDash([2, 10]); c.beginPath(); c.moveTo(x, y); c.lineTo(cx, y0); c.stroke(); c.setLineDash([]);
+          { // where it will touch down, and whether that is a friend
+            const ux = -Math.cos(aim), uy = -Math.sin(aim), px = Math.cos(aim) * d, py = Math.sin(aim) * d; let at = d, hit = null;
+            for (const b of balls) { const bx = b.x - px, by = b.y - py, along = bx * ux + by * uy, off = Math.abs(bx * uy - by * ux), m = rad(b) + R[held]; if (along > 0 && off < m) { const q = along - Math.sqrt(m * m - off * off); if (q < at) { at = q; hit = b; } } }
+            const friend = hit && hit.t === held && !hit.ice && !heldIce; c.globalAlpha = 0.35; face(c, held, cx + px + ux * at, y0 + py + uy * at, R[held]); c.globalAlpha = 1;
+            if (friend) { c.strokeStyle = '#1b7a2f'; c.lineWidth = 4; c.beginPath(); c.arc(cx + hit.x, y0 + hit.y, rad(hit) + 4 + Math.sin(time * 9) * 1.5, 0, TAU); c.stroke(); }
+          }
           face(c, held, clamp(x, R[held] + 3, W - R[held] - 3), y, R[held] * clamp(1 - cool * 1.5, 0.3, 1), Math.sin(time * 20) * 0.05); if (heldIce) ice(c, clamp(x, R[held] + 3, W - R[held] - 3), y, R[held] * clamp(1 - cool * 1.5, 0.3, 1));
           // The wish, in words and pictures, and how much calm is left.
           c.textAlign = 'left'; c.fillStyle = '#23395b'; c.font = '17px Grandstander, system-ui'; c.fillText(`Make ${now.need - got}`, 14, k.top + 23);

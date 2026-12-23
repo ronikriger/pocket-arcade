@@ -39,7 +39,7 @@ export function makeShape(r, which = Math.floor(r() * SHAPES.length)) {
   return p;
 }
 // How far off still counts, in percent points. Stricter with every cut.
-export const margin = (n) => (n < 4 ? 12 : Math.max(1.5, 9 * 0.972 ** n));
+export const margin = (n) => (n < 4 ? 12 : Math.max(1.5, 9 * 0.98 ** n));
 export const points = (off) => Math.round(clamp(100 - off * 6, 0, 100));
 export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11)); // 0: no hurry yet
 
@@ -150,7 +150,7 @@ export default {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len, off = Math.min(Math.abs(pc - share), Math.abs(100 - pc - share));
       halves = [{ p: one, nx, ny, pc }, { p: two, nx: -nx, ny: -ny, pc: 100 - pc }];
       k.sfx.whoosh();
-      if (nails.map(spot()).some((q) => reach(q, [a, b]) < 9)) { n++; if (k.mode === 'daily') { marks.push(0); st = 'cut'; t = 0; k.sfx.fail(); k.pop(W / 2, cy() - 190, 'Nail!', '#fff', 34); } else lose('Nail!'); return; }
+      if (nails.map(spot()).some((q) => reach(q, [a, b]) < 7)) { n++; if (k.mode === 'daily') { marks.push(0); st = 'cut'; t = 0; k.sfx.fail(); k.pop(W / 2, cy() - 190, 'Nail!', '#fff', 34); } else lose('Nail!'); return; }
       const great = off < 0.6 + k.has('wide') * 0.3 + k.up('wide') * 0.05, close = off < 2, ok = k.mode === 'daily' || off <= allowed(n);
       if (!ok) { // show where the blade should have gone
         const at = Math.atan2(ny, nx), l1 = solve(p, at, share), l2 = solve(p, at, 100 - share), gap = (l) => reach(a, l) + reach(b, l);
@@ -172,7 +172,7 @@ export default {
     }
     return {
       get linger() { return !!ideal; }, // time to look at the miss
-      reset() { r = k.mode === 'daily' ? k.dailyRand() : k.rand; n = streak = 0; tries = k.newbie ? 1 : 0; marks = []; dead = false; fresh(); }, // the first rounds forgive one bad cut
+      reset() { r = k.mode === 'daily' ? k.dailyRand() : k.rand; n = streak = 0; tries = 1; marks = []; dead = false; fresh(); }, // every round forgives one bad cut
       revive() { dead = false; n = Math.max(0, n - 1); fresh(); },
       boosted(id) { if (id === 'again') tries++; fresh(true); },
       update(dt) {
