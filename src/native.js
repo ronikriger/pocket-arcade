@@ -19,7 +19,8 @@ function say(line) {
   box.textContent = said.slice(-14).join('\n');
 }
 let started = false, canAsk = false, signedIn = false, choices = false;
-const ready = { interstitial: false, rewarded: false };
+const ready = { interstitial: false, rewarded: false }, loadedAt = {};
+export const stale = (at, now = Date.now()) => now - at > 50 * 60000; // Google's ads expire after an hour
 
 // iOS may empty a web view's storage when the phone is full. So everything is also kept in the app's own settings.
 export function keep(key, value) {
@@ -77,10 +78,13 @@ async function load(kind) {
   try {
     const options = { adId: ADS[kind], isTesting: ADS.test };
     await within(60000, kind === 'rewarded' ? plugin('AdMob').prepareRewardVideoAd(options) : plugin('AdMob').prepareInterstitial(options), 'load');
-    ready[kind] = true;
+    ready[kind] = true; loadedAt[kind] = Date.now();
     say(`${kind} ad ready`);
   } catch (e) { say(`${kind} ad failed: ${e?.message}`); setTimeout(() => load(kind), 60000); }
 }
+
+// Coming back after a while: fetch fresh ads before anybody asks for one.
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden && canAsk) for (const kind of Object.keys(ready)) if (ready[kind] && stale(loadedAt[kind])) load(kind); });
 
 export async function interstitial(toast) {
   if (!isNative) { toast('An ad would play here'); await wait(900); return true; }
@@ -126,7 +130,8 @@ export function haptic(kind = 'light') {
   } else { try { navigator.vibrate?.({ light: 8, medium: 16, heavy: 30, success: 30, error: 50 }[kind]); } catch { /* fine */ } }
 }
 
-export async function share(text) {
+export async function share(message) {
+  const text = globalThis.PA_STORE ? `${message}\nhttps://apps.apple.com/app/id${globalThis.PA_STORE}` : message; // whoever gets it can play right away
   try {
     if (isNative && plugin('Share')) { await plugin('Share').share({ text }); return 'shared'; }
     if (navigator.share) { await navigator.share({ text }); return 'shared'; }

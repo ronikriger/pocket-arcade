@@ -11,6 +11,7 @@ rmSync(root, { recursive: true, force: true });
 mkdirSync(`${root}/www`, { recursive: true });
 let html = readFileSync(`dist/${id}/index.html`, 'utf8');
 if (app.ads) html = html.replace('<body>', () => `<body><script>globalThis.PA_ADS=${JSON.stringify({ interstitial: app.ads.interstitial, rewarded: app.ads.rewarded, test: false })}</script>`);
+if (app.appleId) html = html.replace('<body>', () => `<body><script>globalThis.PA_STORE=${JSON.stringify(app.appleId)}</script>`);
 if (process.env.PA_DEBUG) html = html.replace('<body>', () => '<body><script>globalThis.PA_DEBUG=1</script>'); // shows on the screen what the ads are doing
 writeFileSync(`${root}/www/index.html`, lock(html));
 cpSync('package.json', `${root}/package.json`);

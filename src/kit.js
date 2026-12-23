@@ -561,6 +561,7 @@ export function mount(game, { onExit } = {}) {
     if (isDaily) p.append(button('Share', (b) => share(shareText, b)), button('Done', home, true));
     else {
       p.append(button(seeded ? (triesLeft() ? `Again (${triesLeft()} left today)` : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone) play(mode); }));
+      if (seeded && !triesLeft() && native.isNative && !k.store.get('remind', false)) p.append(button('Remind me tomorrow', async (b) => { b.disabled = true; const ok = await native.remind(true, game.name); k.store.set('remind', ok); toast(ok ? "We'll tell you when a new run is ready" : 'Allow notifications in Settings'); if (ok) b.remove(); else b.disabled = false; }, true));
       const two = text('two', '', 'div'), can = canBuy();
       two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button('Share', (b) => share(`${score} in ${game.name}. Beat that.`, b), true));
       p.append(two);

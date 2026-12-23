@@ -238,3 +238,8 @@ for (const id of ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut']) 
     }
   });
 }
+
+test('ads: one that was loaded long ago is fetched again', () => {
+  assert.equal(native.stale(0, 10 * 60000), false);
+  assert.equal(native.stale(0, 55 * 60000), true); // Google's expire after an hour
+});
