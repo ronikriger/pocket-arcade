@@ -394,7 +394,7 @@ def leaderboards():
         print("  Game Center switched on for this version")
     have = {b["attributes"]["vendorIdentifier"]: b for b in every(f"/v1/gameCenterDetails/{detail['id']}/gameCenterLeaderboards")}
     tomorrow = time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() + 86400))
-    for board, name, more in (("best", "Best score", {}), ("daily", "Today's run", {"recurrenceStartDate": tomorrow, "recurrenceDuration": "P1D", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"})):
+    for board, name, more in (("best", "Best score", {}), ("daily", "Today's run", {"recurrenceStartDate": tomorrow, "recurrenceDuration": "PT24H", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"})):
         key = f"{pages['bundleId']}.{board}"
         made = have.get(key)
         if made and every(f"/v1/gameCenterLeaderboards/{made['id']}/releases"):
