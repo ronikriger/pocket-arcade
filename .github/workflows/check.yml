@@ -52,9 +52,9 @@ jobs:
             for j in 1 2 3 4 5 6; do sleep 5; if xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null; then UP=1; break 2; fi; done
           done
           [ $UP = 1 ] || { say error "never started: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
-          sleep 40
+          sleep 75
           xcrun simctl io "$PHONE" screenshot screen.png
-          say notice "log: $(grep -E 'ad ready|ad failed|consent|Game Center:|rror' app.log | cut -c1-160 | sort | uniq -c | head -12 | tr '\n' ';')"
+          say notice "log: $(grep -E 'ad ready|ad failed|ads:|consent|Game Center:|rror|AdMob|Google|UMP' app.log | cut -c1-200 | awk '!seen[$0]++' | head -25 | tr '\n' ';')"
           # The picture, small, in pieces: annotations can be read where artifacts can't.
           sips -Z 520 -s format jpeg -s formatOptions 35 screen.png --out small.jpg > /dev/null
           { base64 -i small.jpg | tr -d '\n'; echo; } | fold -w 3900 | head -8 | nl -n rz -w 2 -s : | while read -r PART; do say notice "picture $PART"; done

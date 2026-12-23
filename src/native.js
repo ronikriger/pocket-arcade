@@ -24,6 +24,7 @@ async function startAds() {
   try {
     // Consent first (Google's form where the law wants one), ads after.
     let c;
+    console.log('ads: asking for consent');
     try {
       c = await ad.requestConsentInfo();
       if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
@@ -32,13 +33,15 @@ async function startAds() {
       if (!ADS.test) throw e; // real ads never without an answer
       c = { canRequestAds: true };
     }
+    console.log(`ads: consent ${c.status}, allowed ${c.canRequestAds}`);
     choices = c.privacyOptionsRequirementStatus === 'REQUIRED';
     if (!c.canRequestAds) { console.log('no ads: no consent'); return; }
     await ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' });
+    console.log('ads: started');
     canAsk = true;
     load('interstitial');
     load('rewarded');
-  } catch { setTimeout(startAds, 60000); } // probably offline: the games work without ads, and this tries again
+  } catch (e) { console.log(`ads: not started, ${e?.message}`); setTimeout(startAds, 60000); } // probably offline: the games work without ads, and this tries again
 }
 
 async function load(kind) {
