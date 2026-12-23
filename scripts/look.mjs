@@ -82,6 +82,11 @@ await Promise.all(ids.map(async (id) => {
   await s.screenshot({ path: `shots/${id}-looks.png` });
   await s.click('.looks button:nth-child(3)'); await s.click('.page .btn:has-text("Done")'); await wait(400);
   await s.screenshot({ path: `shots/${id}-played.png` });
+  // The camera cutout is reported late: the game has to move below the score by itself.
+  const top = () => s.evaluate(() => globalThis.app.k.top), flat = await top();
+  await s.addStyleTag({ content: '.pa .notch{height:59px!important}' }); await wait(200);
+  if ((await top()) < flat + 50) problems.push(`${id}: does not notice the camera cutout`);
+  await s.addStyleTag({ content: '.pa .notch{height:0!important}' }); await wait(200);
   await s.click('.small button:has-text("Privacy")'); await s.click('.page .btn:has-text("Done")');
   await s.click('.home .btn:has-text("Today")'); await wait(300);
   if ((await s.evaluate(() => globalThis.app.k.mode)) !== 'daily') problems.push(`${id}: today's run does not start`);

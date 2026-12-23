@@ -77,7 +77,7 @@ export default {
       const L = k.look, r = rng(11); c.fillStyle = L.bg; c.fillRect(0, 0, W, h);
       c.fillStyle = 'rgba(255,255,255,.075)'; for (let i = -6; i < 16; i += 2) { c.beginPath(); c.moveTo(i * 62, 0); c.lineTo(i * 62 + 62, 0); c.lineTo(i * 62 + 62 - h * 0.32, h); c.lineTo(i * 62 - h * 0.32, h); c.fill(); } // mown in stripes
       c.strokeStyle = L.tuft; c.lineWidth = 3; c.lineCap = 'round';
-      for (let i = 0; i < 40; i++) { const x = (i * 83.7) % W, y = (i * 141.3) % h; c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
+      for (let i = 0; i < 40; i++) { const x = ((i % 5) + 0.15 + r() * 0.7) * (W / 5), y = (Math.floor(i / 5) + 0.15 + r() * 0.7) * (h / 8); c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
       for (let i = 0; i < (L.rocks ? 13 : 26); i++) {
         const x = 12 + r() * (W - 24), y = 130 + r() * (h - 150);
         if (L.rocks) { const q = 7 + r() * 17; c.fillStyle = 'rgba(80,20,20,.16)'; c.beginPath(); c.ellipse(x, y, q, q * 0.62, 0, 0, TAU); c.fill(); c.fillStyle = L.bg; c.beginPath(); c.ellipse(x + 1.5, y + 2.5, q * 0.82, q * 0.46, 0, 0, TAU); c.fill(); continue; }

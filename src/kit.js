@@ -127,7 +127,7 @@ const CSS = `
 .pa .tiles button:active{transform:scale(.95)}.pa .tiles .pic{display:block;font-style:normal;font-size:21px;line-height:1.15}
 .pa .tiles .dot::after{content:'';position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#ff2d55;border:2.5px solid var(--bg)}
 .pa i.coin{display:inline-block;width:.95em;height:.95em;border:0;border-radius:50%;background:#ffc933;box-shadow:inset 0 0 0 .13em #e39a00;vertical-align:-.12em;margin-right:.3em}
-.pa .notch{position:absolute;visibility:hidden;height:env(safe-area-inset-top,0px)}
+.pa .notch{position:absolute;visibility:hidden;width:1px;height:env(safe-area-inset-top,0px)}
 .pa .goal.top{font-size:15px;padding-bottom:5px}
 .pa .card{width:100%;max-width:330px;background:var(--card);border-radius:14px;padding:10px 14px;font:600 15px/1.3 ui-rounded,system-ui,sans-serif;text-align:left}
 .pa .goal{display:flex;gap:10px;padding:3px 0}.pa .goal span{flex:1}.pa .goal b{font-variant-numeric:tabular-nums}
@@ -680,6 +680,9 @@ export function mount(game, { onExit } = {}) {
 
   resize();
   home();
+  // iOS reports the space around the camera only after the page has started: measure again as soon as it does.
+  const watch = globalThis.ResizeObserver && new ResizeObserver(() => { if (Math.abs(k.top - 100 - $('.notch').offsetHeight / scale) > 0.5) resize(); });
+  watch?.observe($('.notch'));
   raf = requestAnimationFrame(frame);
   native.init();
   return {
@@ -688,6 +691,7 @@ export function mount(game, { onExit } = {}) {
       save();
       gone = true;
       cancelAnimationFrame(raf);
+      watch?.disconnect();
       removeEventListener('keydown', keys);
       removeEventListener('keyup', keys);
       removeEventListener('pointerup', lifted);
