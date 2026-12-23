@@ -72,8 +72,8 @@ const DRAW = {
       const half = (dx, dy) => { c.beginPath(); for (let i = 0; i <= 60; i++) { const t = a + (s > 0 ? 0 : Math.PI) + (i / 60) * Math.PI; c.lineTo(ox + dx + Math.cos(t) * R, oy + dy + Math.sin(t) * R); } c.closePath(); };
       half(12, 30); c.fillStyle = 'rgba(0,25,20,.35)'; c.fill(); half(0, 0); c.fillStyle = '#ffd23f'; c.fill();
       c.save(); half(0, 0); c.clip(); const g = c.createLinearGradient(260, 200, 780, 860); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(200,90,0,.35)'); c.fillStyle = g; c.fillRect(0, 0, 1024, 1024); c.restore();
-      const ex = ox + nx * s * 158, ey = oy + ny * s * 158; eye(c, ex, ey - 26, 92, s * -0.28, s * 0.1, '#123c2f'); // each half keeps one eye, and looks at the other
-      c.save(); half(0, 0); c.clip(); c.strokeStyle = '#123c2f'; c.lineWidth = 34; c.lineCap = 'round'; c.beginPath(); c.arc(512 + nx * s * 46 + ux * s * 26, 512 + ny * s * 46 + uy * s * 26 + 60, 150, 0.35, Math.PI - 0.35); c.stroke(); c.restore();
+      const ex = ox + nx * s * 158, ey = oy + ny * s * 158 - (s > 0 ? 96 : 20); eye(c, ex, ey, 92, s * -0.28, s * 0.1, '#123c2f'); // each half keeps one eye, and looks at the other
+      c.save(); half(0, 0); c.clip(); c.strokeStyle = '#123c2f'; c.lineWidth = 34; c.lineCap = 'round'; c.beginPath(); c.arc(512 + nx * s * 46 + ux * s * 26, 512 + ny * s * 46 + uy * s * 26 + 96, 158, 0.5, Math.PI - 0.35); c.stroke(); c.restore();
     }
     c.save(); c.translate(512, 512); c.rotate(a); c.fillStyle = '#fff'; c.shadowColor = 'rgba(255,255,255,.9)'; c.shadowBlur = 40; c.beginPath(); c.moveTo(-640, 0); c.lineTo(0, -19); c.lineTo(640, 0); c.lineTo(0, 19); c.fill(); c.restore();
   },

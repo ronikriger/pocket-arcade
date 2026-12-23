@@ -60,9 +60,10 @@ test('loop the sheep: aimed loops beat blind scribbling by far', () => {
 });
 
 test('dangle: a blind steady rhythm doesn’t get far', () => {
-  const far = Array.from({ length: 25 }, (_, i) => { const { k, g, step } = start('dangle', i * 5 + 2); while (!k.ended && k.time < 60) { g.down(0, 0); for (let j = 0; j < 35; j++) step(); g.up(0, 0); for (let j = 0; j < 14; j++) step(); } return k.run.lamps || 0; });
-  const seen = Array.from({ length: 25 }, (_, i) => { const run = start('dangle', i * 5 + 2); bots.dangle(run, 0.5, 60); return run.k.run.lamps || 0; });
+  const far = Array.from({ length: 25 }, (_, i) => { const { k, g, step } = start('dangle', i * 5 + 2); while (!k.ended && k.time < 120) { g.down(0, 0); for (let j = 0; j < 35; j++) step(); g.up(0, 0); for (let j = 0; j < 14; j++) step(); } return k.run.lamps || 0; });
+  const seen = Array.from({ length: 25 }, (_, i) => { const run = start('dangle', i * 5 + 2); bots.dangle(run, 0.5, 120); return run.k.run.lamps || 0; });
   assert.ok(median(seen) > median(far) * 2.5, `watching ${median(seen)} lanterns, blind ${median(far)}`);
+  assert.ok(median(far) < 45, `blind play passes ${median(far)} lanterns`); // not even three places
 });
 
 test('cuddle pile: sending everyone from the same spot loses to aiming', () => {

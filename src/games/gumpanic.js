@@ -9,7 +9,7 @@ export const drift = (lv) => (lv < 9 || lv % 2 === 0 || queen(lv) ? 0 : Math.min
 export const tight = (lv) => lv > 7 && lv % 4 === 0 && !queen(lv); // never together with something new
 export const tacks = (lv) => (lv < 4 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 4) / 4), 4));
 export const hornets = (lv) => (lv < 7 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 7) / 8), 2));
-export const goal = (lv) => (queen(lv) ? 30 : Math.min(33 + lv * 0.4, 39) - (tight(lv) ? 3 : 0));
+export const goal = (lv) => (queen(lv) ? 30 : Math.min(26 + lv * 0.9, 39) - (tight(lv) ? 6 : 0));
 export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 - Math.floor(lv / 6), 12) - Math.min(Math.floor(Math.max(0, lv - 24) / 6), 4) + (tight(lv) ? 2 : 0));
 export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 1) / 4), 5) - (hornets(lv)));
 export const speed = (lv) => Math.min(140 + lv * 5, 250) + Math.max(0, lv - 24) * 7;
@@ -153,7 +153,7 @@ export default {
         for (const s of spikes) if (s.vx || s.vy) { s.x += s.vx * dt; s.y += s.vy * dt; if (s.x < box.x + 16) s.vx = Math.abs(s.vx); if (s.x > box.x + box.w - 16) s.vx = -Math.abs(s.vx); if (s.y < box.y + 16) s.vy = Math.abs(s.vy); if (s.y > box.y + box.h - 16) s.vy = -Math.abs(s.vy); for (const b of bubbles) { const e = Math.hypot(s.x - b.x, s.y - b.y) || 1, m = b.r + 13; if (e < m) { const nx = (s.x - b.x) / e, ny = (s.y - b.y) / e, v = s.vx * nx + s.vy * ny; s.x = b.x + nx * m; s.y = b.y + ny * m; if (v < 0) { s.vx -= 2 * v * nx; s.vy -= 2 * v * ny; } } } }
         const boss = bugs.find((w) => w.lay); if (boss && state === 'play' && st === 'play' && (boss.lay -= dt) <= 0) { boss.lay = 6; if (bugs.length < 6) { const a = k.rand() * TAU; bugs.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace() }); k.burst(boss.x, boss.y, '#ffb400', 10); k.sfx.tick(); } }
         for (const w of bugs) {
-          if (w.angry && grow) { const a = Math.atan2(grow.y - w.y, grow.x - w.x), v = pace() * Math.min(0.85, 0.5 + (lv - 7) * 0.04), e = Math.min(1, dt * 2.6); w.vx += (Math.cos(a) * v - w.vx) * e; w.vy += (Math.sin(a) * v - w.vy) * e; }
+          if (w.angry && grow) { const a = Math.atan2(grow.y - w.y, grow.x - w.x), v = pace() * Math.min(0.85, 0.42 + (lv - 7) * 0.04), e = Math.min(1, dt * 2.6); w.vx += (Math.cos(a) * v - w.vx) * e; w.vy += (Math.sin(a) * v - w.vy) * e; }
           w.x += w.vx * dt; w.y += w.vy * dt; turnRound(w, w.vx, dt, 20);
           if (!w.angry && !w.r && grow && lv > 1) { const v = Math.hypot(w.vx, w.vy) || 1, a = Math.atan2(grow.y - w.y, grow.x - w.x), pull = Math.min(0.35 + lv * 0.09, 1.3) * dt; w.vx += Math.cos(a) * v * pull; w.vy += Math.sin(a) * v * pull; const q = v / (Math.hypot(w.vx, w.vy) || 1); w.vx *= q; w.vy *= q; } // curious: no corner stays safe
           const e0 = w.r || 17; if (w.x < box.x + e0) { w.x = box.x + e0; w.vx = Math.abs(w.vx); } if (w.x > box.x + box.w - e0) { w.x = box.x + box.w - e0; w.vx = -Math.abs(w.vx); }

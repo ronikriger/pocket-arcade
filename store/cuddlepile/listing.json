@@ -19,7 +19,20 @@
   "lootBox": false,
   "healthOrWellnessTopics": false,
   "parentalControls": false,
-  "ageAssurance": false
+  "ageAssurance": false,
+  "profanityOrCrudeHumor": "NONE",
+  "horrorOrFearThemes": "NONE",
+  "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+  "matureOrSuggestiveThemes": "NONE",
+  "sexualContentOrNudity": "NONE",
+  "sexualContentGraphicAndNudity": "NONE",
+  "medicalOrTreatmentInformation": "NONE",
+  "violenceCartoonOrFantasy": "NONE",
+  "violenceRealistic": "NONE",
+  "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+  "gunsOrOtherWeapons": "NONE",
+  "gamblingSimulated": "NONE",
+  "contests": "NONE"
  },
  "locales": {
   "en-US": {

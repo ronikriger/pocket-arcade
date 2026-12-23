@@ -9,7 +9,7 @@ export function day(n) {
   const rules = n % 2 === 0 || n < 3 ? [] : n < 11 ? [['black'], ['night'], ['hedge'], ['run']][(n - 3) / 2] : later[((n - 11) / 2) % later.length];
   return {
     rules,
-    need: Math.min(4 + Math.floor(n * 1.7), 21) - rules.length * 3,
+    need: Math.min(4 + Math.floor(n * 1.7), 15 + Math.floor(Math.max(0, n - 7) / 3), 21) - rules.length * 3, // no wall around day 9
     hedges: rules.includes('hedge') ? 4 : 0,
     sheep: Math.min(8 + n, 17),
     wolves: n < 2 ? 0 : Math.min(1 + Math.floor((n - 2) / 2), 4),

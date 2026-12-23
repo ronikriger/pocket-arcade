@@ -57,16 +57,16 @@ export default {
     { name: 'Neon', at: 15, dot: '#ff3df0', body: '#ff3df0', legs: '#3dfff0', thread: '#3dfff0', stripes: '#3dfff0' },
   ],
   create(k) {
-    let stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
+    let early = 0, stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
     const floor = () => k.H + 30;
     function lamp(i) {
-      const prev = lamps[lamps.length - 1], hard = Math.min(i / 55, 1), gap = 128 + hard * 70 + k.rand() * (i < 3 ? 50 : 150);
-      const x = prev ? prev.x + gap : 235, y = Math.max(k.top + 78, k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), gap = 128 + hard * 70 + k.rand() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150);
+      const x = prev ? prev.x + gap : 235, y = Math.max(k.top + 78, k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
       if (prev && !k.home) {
         const mid = (x + prev.x) / 2, low = Math.max(y, prev.y);
         if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });
-        if (has.includes('bats') && k.rand() < 0.6) bats.push({ x: mid, y0: low + 40 + k.rand() * 90, y: -99, s: k.rand() * 6 });
+        if (has.includes('bats') && k.rand() < 0.45) bats.push({ x: mid, y0: low + 40 + k.rand() * 90, y: -99, s: k.rand() * 6 });
       }
       return { x, y, y0: y, x0: x, bob: has.includes('bob') ? 26 + hard * 22 : 0, spin: has.includes('spin') ? (i % 2 ? 1 : -1) * 30 : 0, blink: has.includes('blink') && i % 2 === 0, i, lit: 0, burn: 0, life: burnTime(i) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
     }
@@ -76,13 +76,14 @@ export default {
       for (const l of lamps) {
         if (l.burn >= l.life || l.off) continue;
         const dx = l.x - p.x, d = Math.hypot(dx, l.y - p.y);
-        if (d < REACH + (passed < 5 ? 60 : 0) + k.has('reach') * 45 + k.up('reach') * 9 && dx > -30 && l.y < p.y + 20) { const v = d + (dx < 20 ? 160 : 0); if (v < bd) { bd = v; best = l; } }
+        if (d < REACH + (passed < SPAN ? 60 : 0) + k.has('reach') * 45 + k.up('reach') * 9 && dx > -30 && l.y < p.y + 20) { const v = d + (dx < 20 ? 160 : 0); if (v < bd) { bd = v; best = l; } }
       }
       return best;
     }
     function grab() {
       const l = target();
-      if (!l) { k.sfx.tick(); why = 'No lantern in reach'; return; }
+      if (!l) { k.sfx.tick(); early = 0.22; why = 'No lantern in reach'; return; } // pressed a moment too soon: it still counts
+      early = 0;
       rope = { l, len: Math.max(50, Math.hypot(l.x - p.x, l.y - p.y)) };
       flight = 0;
       if (owed) { k.add(owed); k.say(`Skipped and caught! +${owed}`, '#ffc44d', 25); k.sfx.note(passed % 10 + 4); k.shake(5); k.buzz('medium'); owed = 0; } // a skip pays when the next lantern is caught
@@ -97,17 +98,17 @@ export default {
     }
     const api = {
       reset() {
-        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
+        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },
       revive() {
         const l = lamps.find((q) => q.x > p.x - 60 && q.x > cam + 120) || lamps[lamps.length - 2];
-        l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; waiting = true; trail = []; flight = 0; stun = combo = owed = 0; bats = bats.filter((b) => Math.abs(b.x - p.x) > 260);
+        l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; early = 0; waiting = true; trail = []; flight = 0; stun = combo = owed = 0; bats = bats.filter((b) => Math.abs(b.x - p.x) > 260);
       },
       boosted(id) { if (id === 'net') nets++; if (id === 'burn') for (const l of lamps) l.life *= 1.2; waiting = true; k.pop(W / 2, k.H * 0.6, 'Hold to go on', '#fff4dc', 24); },
       down() { waiting = false; grab(); },
-      up(x, y, cancelled) { drop(!cancelled); },
+      up(x, y, cancelled) { early = 0; drop(!cancelled); },
       jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); k.sub(place(stage)[0]); },
       get spider() { return p; }, get lamps() { return lamps; },
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
@@ -122,6 +123,7 @@ export default {
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
         if (state === 'home' || waiting) return;
         dt *= 1 + Math.min(passed / 260, 0.7);
+        if (early > 0) { early -= dt; if (!rope && stun <= 0 && target()) grab(); }
         stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
         for (let s = 0; s < 3; s++) {
           const h = dt / 3; p.vx += wind * h;
@@ -160,7 +162,7 @@ export default {
           if (Math.hypot(f.x - p.x, f.y - p.y) < 30 + k.has('lure') * 24 + k.up('lure') * 5) { k.add(1 + k.has('gold')); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); k.burst(f.x - cam, f.y, '#d8ff7a', 5, 110, 4); return false; }
           return f.x > cam - 60;
         });
-        for (const b of bats) if (stun <= 0 && !k.has('bats') && Math.hypot(b.x - p.x, b.y - p.y) < 27) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; why = 'A bat knocked you off'; k.pop(p.x - cam, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
+        for (const b of bats) if (stun <= 0 && !k.has('bats') && Math.hypot(b.x - p.x, b.y - p.y) < 24) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; why = 'A bat knocked you off'; k.pop(p.x - cam, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
         bats = bats.filter((b) => b.x > cam - 60);
         cam += (p.x - W * 0.3 - cam) * Math.min(1, dt * 9);
         lamps = lamps.filter((l) => l.x > cam - 120); fill();

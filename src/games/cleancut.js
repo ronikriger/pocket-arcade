@@ -39,7 +39,7 @@ export function makeShape(r, which = Math.floor(r() * SHAPES.length)) {
   return p;
 }
 // How far off still counts, in percent points. Stricter with every cut.
-export const margin = (n) => (n < 4 ? 12 : Math.max(1.5, 9 * 0.98 ** n));
+export const margin = (n) => (n < 4 ? 12 : Math.max(1.5, 10 * 0.981 ** n));
 export const points = (off) => Math.round(clamp(100 - off * 6, 0, 100));
 export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11)); // 0: no hurry yet
 
