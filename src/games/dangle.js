@@ -62,7 +62,7 @@ export default {
     const floor = () => k.H + 30;
     function lamp(i) {
       const prev = lamps[lamps.length - 1], hard = Math.min(i / 55, 1), gap = 128 + hard * 70 + k.rand() * (i < 3 ? 50 : 150);
-      const x = prev ? prev.x + gap : 235, y = k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : 0.3) + hard * 0.05)), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      const x = prev ? prev.x + gap : 235, y = Math.max(k.top + 78, k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
       if (prev && !k.home) {
         const mid = (x + prev.x) / 2, low = Math.max(y, prev.y);
         if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });
@@ -85,13 +85,13 @@ export default {
       if (!l) { k.sfx.tick(); why = 'No lantern in reach'; return; }
       rope = { l, len: Math.max(50, Math.hypot(l.x - p.x, l.y - p.y)) };
       flight = 0;
-      if (owed) { k.add(owed); k.pop(p.x - cam, p.y - 44, `Caught it! +${owed}`, '#ffc44d', 26); k.sfx.note(passed % 10 + 4); k.shake(5); k.buzz('medium'); owed = 0; } // a skip pays when the next lantern is caught
+      if (owed) { k.add(owed); k.say(`Skipped and caught! +${owed}`, '#ffc44d', 25); k.sfx.note(passed % 10 + 4); k.shake(5); k.buzz('medium'); owed = 0; } // a skip pays when the next lantern is caught
       k.sfx.note((passed % 10) + 1, 0.1); k.buzz('light');
     }
     function drop(mine) {
       if (!rope) return;
       const a = Math.atan2(p.x - rope.l.x, p.y - rope.l.y); if (mine) why = a < 0.3 ? 'You let go too early' : a > 1.15 ? 'You let go too late' : p.vx < 0 ? 'You let go swinging back' : 'You missed the next lantern'; // letting go on the way up, at about 45 degrees, carries furthest
-      if (mine && p.vx > 0 && a > 0.62 && a < 0.92) { sharp++; const n = Math.min(sharp, 5); k.add(n); k.count('sharp'); k.pop(p.x - cam, p.y - 30, sharp > 1 ? `Perfect x${sharp} +${n}` : 'Perfect!', '#fff4dc', 20 + n * 2); k.burst(p.x - cam, p.y, ['#ffc44d', '#fff'], 6 + n * 2, 150, 4); k.sfx.note(4 + n); p.vx *= 1.05; } else if (mine) sharp = 0;
+      if (mine && p.vx > 0 && a > 0.62 && a < 0.92) { sharp++; const n = Math.min(sharp, 5); k.add(n); k.count('sharp'); k.say(sharp > 1 ? `Perfect x${sharp} +${n}` : 'Perfect!', '#fff4dc', 20 + n * 2); k.burst(p.x - cam, p.y, ['#ffc44d', '#fff'], 6 + n * 2, 150, 4); k.sfx.note(4 + n); p.vx *= 1.05; } else if (mine) sharp = 0;
       rope = null; p.vx *= 1.06; p.vy *= 1.06; if (p.vy < 0) p.vy -= 40;
       k.sfx.whoosh();
     }
@@ -109,6 +109,7 @@ export default {
       down() { waiting = false; grab(); },
       up(x, y, cancelled) { drop(!cancelled); },
       jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); k.sub(place(stage)[0]); },
+      get spider() { return p; }, get lamps() { return lamps; },
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
       update(dt, state) {
         time += dt; dark += ((here.includes('dark') ? 1 : 0) - dark) * Math.min(1, dt * 1.5);
@@ -120,7 +121,7 @@ export default {
         for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
         if (state === 'home' || waiting) return;
-        dt *= 1 + Math.min(passed / 200, 1.1);
+        dt *= 1 + Math.min(passed / 260, 0.7);
         stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
         for (let s = 0; s < 3; s++) {
           const h = dt / 3; p.vx += wind * h;
@@ -130,6 +131,7 @@ export default {
             p.vx += (p.vx / v) * push * h; p.vy += (p.vy / v) * push * h;
             rope.len = Math.max(60, rope.len - 34 * h);
           }
+          { const v = Math.hypot(p.vx, p.vy); if (v > 860) { p.vx *= 860 / v; p.vy *= 860 / v; } } // faster than this no eye can follow
           p.x += p.vx * h; p.y += p.vy * h;
           if (rope) {
             const dx = p.x - rope.l.x, dy = p.y - rope.l.y, d = Math.hypot(dx, dy);
@@ -151,7 +153,7 @@ export default {
           const skip = !l.lit && !rope; combo = skip ? combo + 1 : l.lit ? combo : 0;
           const bonus = skip ? 1 + Math.min(combo, 5) + k.has('skip') : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
           if (skip) owed += bonus; else k.add(bonus);
-          if (skip) { k.pop(l.x - cam, l.y - 36, 'Skipped!', '#fff', 24); k.burst(l.x - cam, l.y, ['#ffc44d', '#fff'], 18); }
+          if (skip) { k.burst(l.x - cam, l.y, ['#ffc44d', '#fff'], 18); }
           if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line, true); offered = true; k.sub(`${stage + 1}. ${name}`); k.peak('stage', stage + 1); }
         }
         flies = flies.filter((f) => {

@@ -1,7 +1,7 @@
 // Gum Panic: hold to blow a gum bubble, let go before a wasp reaches it. Fill enough of the box to move on.
 // Tacks, hornets, tight boxes and jackpot levels keep changing how greedy you can be.
 import font from '@fontsource/chango/files/chango-latin-400-normal.woff2';
-import { TAU, W, clamp } from '../kit.js';
+import { TAU, W, clamp, lookScale, turnRound } from '../kit.js';
 
 export const queen = (lv) => lv % 10 === 0;
 export const jackpot = (lv) => lv % 10 === 5;
@@ -100,7 +100,10 @@ export default {
     }
     return {
       reset() { lives = 3; time = 0; big = 0; level(1); if (!k.playing) { [[-105, -70, 54, 0], [62, -30, 82, 3], [-70, 78, 62, 2], [118, 98, 42, 4]].forEach(([x, y, r, i]) => bubbles.push({ x: W / 2 + x, y: k.slot.y + y * (box.h / 330), r: r * (box.h / 330), c: k.look.gum[i % k.look.gum.length], squash: 0 })); } },
-      resize: measure,
+      resize() { // the browser's bars come and go: everything moves along with the box
+        const was = { ...box }; measure(); if (!bubbles || !was.h || (was.h === box.h && was.y === box.y)) return;
+        const fx = box.w / was.w, fy = box.h / was.h; for (const o of [...bubbles, ...bugs, ...spikes, ...stars, ...(grow ? [grow] : [])]) { o.x = box.x + (o.x - was.x) * fx; o.y = box.y + (o.y - was.y) * fy; }
+      },
       revive() { lives = 1; air = Math.max(air, 5); st = 'play'; grow = null; label(); },
       boosted(id) {
         label(); if (id === 'life') lives++; if (id === 'air') { air += 2; label(); } if (id === 'tough') tough = 1;
@@ -125,9 +128,9 @@ export default {
         const boss = bugs.find((w) => w.lay); if (boss && state === 'play' && st === 'play' && (boss.lay -= dt) <= 0) { boss.lay = 6; if (bugs.length < 6) { const a = k.rand() * TAU; bugs.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace() }); k.burst(boss.x, boss.y, '#ffb400', 10); k.sfx.tick(); } }
         for (const w of bugs) {
           if (w.angry && grow) { const a = Math.atan2(grow.y - w.y, grow.x - w.x), v = pace() * Math.min(0.85, 0.5 + (lv - 7) * 0.04), e = Math.min(1, dt * 2.6); w.vx += (Math.cos(a) * v - w.vx) * e; w.vy += (Math.sin(a) * v - w.vy) * e; }
-          w.x += w.vx * dt; w.y += w.vy * dt;
+          w.x += w.vx * dt; w.y += w.vy * dt; turnRound(w, w.vx, dt, 20);
           if (!w.angry && !w.r && grow && lv > 1) { const v = Math.hypot(w.vx, w.vy) || 1, a = Math.atan2(grow.y - w.y, grow.x - w.x), pull = Math.min(0.35 + lv * 0.09, 1.3) * dt; w.vx += Math.cos(a) * v * pull; w.vy += Math.sin(a) * v * pull; const q = v / (Math.hypot(w.vx, w.vy) || 1); w.vx *= q; w.vy *= q; } // curious: no corner stays safe
-          const e0 = w.r || 9; if (w.x < box.x + e0) { w.x = box.x + e0; w.vx = Math.abs(w.vx); } if (w.x > box.x + box.w - e0) { w.x = box.x + box.w - e0; w.vx = -Math.abs(w.vx); }
+          const e0 = w.r || 17; if (w.x < box.x + e0) { w.x = box.x + e0; w.vx = Math.abs(w.vx); } if (w.x > box.x + box.w - e0) { w.x = box.x + box.w - e0; w.vx = -Math.abs(w.vx); }
           if (w.y < box.y + e0) { w.y = box.y + e0; w.vy = Math.abs(w.vy); } if (w.y > box.y + box.h - e0) { w.y = box.y + box.h - e0; w.vy = -Math.abs(w.vy); }
           for (const b of bubbles) {
             const dx = w.x - b.x, dy = w.y - b.y, d = Math.hypot(dx, dy) || 1, m = b.r + (w.r || 9);
@@ -168,7 +171,7 @@ export default {
           if (lv < 4 && grow.r < bigR) { c.strokeStyle = 'rgba(74,25,66,.55)'; c.lineWidth = 2.5; c.setLineDash([5, 7]); c.beginPath(); c.arc(grow.x, grow.y, bigR, 0, TAU); c.stroke(); c.setLineDash([]); c.fillStyle = '#4a1942'; c.font = '14px Chango, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BIG', grow.x, grow.y - bigR - 11); }
         }
         for (const w of bugs) {
-          c.save(); c.translate(w.x, w.y); c.scale(w.vx < 0 ? -1 : 1, 1); c.rotate(Math.sin(time * 9 + w.x * 0.02) * 0.15);
+          c.save(); c.translate(w.x, w.y); c.scale(lookScale(w), 1); c.rotate(Math.sin(time * 9 + w.x * 0.02) * 0.15);
           c.fillStyle = 'rgba(255,255,255,.85)'; const f = Math.sin(time * 60) * 0.5; c.beginPath(); c.ellipse(-2, -10, 5, 10, -0.5 + f, 0, TAU); c.ellipse(4, -10, 4.5, 9, 0.4 + f, 0, TAU); c.fill();
           c.fillStyle = '#4a1942'; c.beginPath(); c.moveTo(-12, -3); c.lineTo(-21, 1); c.lineTo(-12, 4); c.fill();
           if (w.r) c.scale(2.3, 2.3); if (w.angry) c.scale(1.18, 1.18); c.fillStyle = w.angry ? '#ff3b2f' : '#ffb400'; c.beginPath(); c.ellipse(0, 0, 14, 9.5, 0, 0, TAU); c.fill();
@@ -180,7 +183,7 @@ export default {
         if (k.playing) {
           const g = jackpot(lv) ? 60 : target(), y = box.y - 22; c.fillStyle = 'rgba(74,25,66,.14)'; c.beginPath(); c.roundRect(12, y, 290, 12, 6); c.fill();
           c.fillStyle = '#ff3d8b'; c.beginPath(); c.roundRect(12, y, Math.max(12, 290 * clamp(shown / g, 0, 1)), 12, 6); c.fill();
-          if (lives > 3) { c.fillStyle = '#4a1942'; c.font = '14px Chango, system-ui'; c.fillText(`x${lives}`, 354, y + 7); }
+          if (lives > 3) { c.fillStyle = '#4a1942'; c.font = '14px Chango, system-ui'; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(`x${lives}`, 341, y + 7); c.textAlign = 'center'; }
           for (let i = 0; i < (lives > 3 ? 1 : 3); i++) { c.fillStyle = i < lives ? '#ff3d8b' : 'rgba(74,25,66,.18)'; c.beginPath(); c.arc(326 + i * 22, y + 6, 8, 0, TAU); c.fill(); }
         }
       },

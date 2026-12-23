@@ -96,6 +96,10 @@ await Promise.all(ids.map(async (id) => {
   await die();
   if (await s.locator('.over .btn:has-text("Keep going")').count()) problems.push(`${id}: a second chance is offered twice`);
   if ((await level()) < was) problems.push(`${id}: lost experience`);
+  // The phone swallows the end of a touch (a call, a banner): the next touch has to work anyway.
+  await s.evaluate(() => { globalThis.app.home(); globalThis.app.play('main', null, true); });
+  const heard = await s.evaluate(() => { const c = document.querySelector('canvas'), g = globalThis.app.g, was = g.down; let n = 0; g.down = (...a) => { n++; was.apply(g, a); }; for (const id of [71, 72, 73]) c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: id, isPrimary: true, bubbles: true, clientX: 190, clientY: 400 })); dispatchEvent(new PointerEvent('pointerup', { pointerId: 73, isPrimary: true, clientX: 190, clientY: 400 })); g.down = was; return n; });
+  if (heard !== 3) problems.push(`${id}: only ${heard} of 3 touches count after a lost one`);
   // Choosing a boost, buying an upgrade.
   await s.evaluate((g) => { localStorage.setItem(`${g}.coins`, '500'); }, id); await s.reload(); await wait(500);
   await s.click('.small button:has-text("Upgrades")'); await wait(350);

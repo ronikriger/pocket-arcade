@@ -134,7 +134,7 @@ export default {
       if (!k.playing) return;
       if (k.mode === 'daily') { k.sub(`${n + 1} of ${DAILY}${twist[0] ? `: ${TWISTS[twist[0]]}` : ''}`); if (twist[0]) k.pop(W / 2, cy() + 200, TWISTS[twist[0]], '#ffd23f', 26); }
       else {
-        k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `  +${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
+        k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `, ${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
         if (n === 12 && !quiet) k.pop(W / 2, cy() + 205, 'Now against the clock', '#ffd23f', 24);
         k.peak('stage', s + 1);
         if (n && n % SPAN === 0 && !quiet) tries = Math.max(tries, 1); // every stage forgives one bad cut
@@ -157,7 +157,7 @@ export default {
         ideal = gap(l1) < gap(l2) ? l1 : l2; n++; lose('Too far off'); return;
       }
       st = 'cut'; t = 0;
-      if (great) { k.freeze(0.09); k.shake(9); k.burst(W / 2, cy(), [color, '#fff', '#ffd23f'], 26, 460, 6); k.buzz('success'); } else k.buzz('medium');
+      if (great) { k.freeze(0.09); k.shake(9); k.burst(W / 2, cy() - 190, [color, '#fff', '#ffd23f'], 26, 460, 6); k.buzz('success'); } else k.buzz('medium');
       const gain = (great ? 5 + k.has('perfect') * 5 : close ? 3 : 1) + Math.min(Math.max(0, (close ? streak + 1 : 0) - 1), 6);
       k.pop(W / 2, cy() + 205, `Wanted ${share}, got ${(Math.abs(pc - share) < Math.abs(100 - pc - share) ? pc : 100 - pc).toFixed(1)}${k.mode === 'daily' ? `: ${points(off)} points` : `: +${gain}`}`, '#fff', 21);
       k.pop(W / 2, cy() - 190, great ? 'Perfect!' : close ? 'So close' : off < 4 ? 'Nice' : 'Phew', '#fff', great ? 44 : 32);

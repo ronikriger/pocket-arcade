@@ -128,7 +128,7 @@ export default {
         balls.push({ ...ball(held, Math.cos(aim) * d, Math.sin(aim) * d, vx, vy), ice: heldIce, sent: true });
         held = next; next = roll(); cool = 0.38; shots++; calm--;
         const worn = tracks.filter((a) => Math.abs(Math.atan2(Math.sin(a - aim), Math.cos(a - aim))) < 0.42).length; // the same way in, over and over, brings the snow down
-        if (worn >= 2) { balls.push(ball(SNOW, Math.cos(aim + 0.24) * d, Math.sin(aim + 0.24) * d, vx * 0.8, vy * 0.8)); if (worn === 2) k.pop(cx + Math.cos(aim) * ring * 0.8, cy() + Math.sin(aim) * ring * 0.8, 'Loose snow! Try another side', '#23395b', 17); k.count('drifts'); }
+        if (worn >= 2) { balls.push(ball(SNOW, Math.cos(aim + 0.24) * d, Math.sin(aim + 0.24) * d, vx * 0.8, vy * 0.8)); if (worn === 2) k.say('Loose snow! Try another side', '#c22f1c', 18); k.count('drifts'); }
         tracks.push(aim); if (tracks.length > 5) tracks.shift(); if (calm <= 0) storm(); else if (calm === 3) k.pop(cx, cy() - ring - 34, 'A storm is coming', '#e8432e', 20); heldIce = nextIce; nextIce = k.rand() < now.ice;
         if (now.snow && shots % now.snow === 0) { const a = k.rand() * TAU; balls.push(ball(SNOW, Math.cos(a) * d, Math.sin(a) * d, -Math.cos(a) * 300, -Math.sin(a) * 300)); } k.sfx.whoosh(); k.buzz('light'); if (shots === 6) k.sub(`Night ${nightNo}`);
       },
@@ -209,11 +209,11 @@ export default {
           }
           face(c, held, clamp(x, R[held] + 3, W - R[held] - 3), y, R[held] * clamp(1 - cool * 1.5, 0.3, 1), Math.sin(time * 20) * 0.05); if (heldIce) ice(c, clamp(x, R[held] + 3, W - R[held] - 3), y, R[held] * clamp(1 - cool * 1.5, 0.3, 1));
           // The wish, in words and pictures, and how much calm is left.
-          c.textAlign = 'left'; c.fillStyle = '#23395b'; c.font = '17px Grandstander, system-ui'; c.fillText(`Make ${now.need - got}`, 14, k.top + 23);
-          face(c, now.want, 92, k.top + 22, 17);
-          c.fillStyle = calm < 4 && Math.sin(time * 10) > 0 ? '#e8432e' : '#23395b'; c.fillText(`Storm after ${calm}`, 14, k.top + 52);
+          c.textAlign = 'left'; c.fillStyle = '#23395b'; c.font = '17px Grandstander, system-ui'; c.fillText(`Make ${now.need - got}`, 14, k.top + 18);
+          face(c, now.want, 92, k.top + 17, 15);
+          c.fillStyle = calm < 4 && Math.sin(time * 10) > 0 ? '#e8432e' : '#23395b'; c.fillText(`Storm after ${calm}`, 14, k.top + 50);
           const top = Math.min(R.length - 1, Math.max(now.want, 4)); // who becomes whom, up to the wish
-          for (let i = 0; i <= top; i++) { const q = W / 2 + (i - top / 2) * 36; c.globalAlpha = i === now.want ? 1 : 0.6; face(c, i, q, Math.min(k.H - 30, cy() + ring + 74), 11); c.globalAlpha = 1; if (i < top) { c.fillStyle = 'rgba(35,57,91,.55)'; c.beginPath(); c.arc(q + 18, Math.min(k.H - 30, cy() + ring + 74), 2, 0, TAU); c.fill(); } }
+          for (let i = 0; i <= top; i++) { const q = W / 2 + (i - top / 2) * 36; c.globalAlpha = i === now.want ? 1 : 0.6; face(c, i, q, Math.min(k.H - 30, cy() + ring + 98), 11); c.globalAlpha = 1; if (i < top) { c.fillStyle = 'rgba(35,57,91,.55)'; c.beginPath(); c.arc(q + 18, Math.min(k.H - 30, cy() + ring + 98), 2, 0, TAU); c.fill(); } }
           c.fillStyle = '#23395b'; c.font = '16px Grandstander, system-ui'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText('next', W - 52, k.top + 22); face(c, next, W - 28, k.top + 22, 14); if (nextIce) ice(c, W - 28, k.top + 22, 14);
         }
         c.fillStyle = '#fff'; for (const f of flakes) { c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.fill(); }

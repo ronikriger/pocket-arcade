@@ -27,5 +27,6 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 ## Checking your work
 - `npm test`: rules, and bots that play every game. `npm run build && node scripts/look.mjs`: touch run and pictures in `shots/`. Look at them.
 - `node scripts/monkey.mjs`: random fingers on every game, and broken saves. `node scripts/stages.mjs`: can every stage be beaten? Run both after a change to a game.
+- `node scripts/watch.mjs <game> <stage>` films an autopilot in real time: look at the film after every change to how things move. `node scripts/jitter.mjs` finds what trembles, jumps or gets stuck. Bots may only do what a finger on a phone can do: a bot that drew outside the screen once hid that sheep got stuck at the edge.
 - `node scripts/balance.mjs [game]`: how long rounds last for a beginner, a regular and an expert. Run it after any change to difficulty.
 - A push builds all five iPhone apps on a rented Mac and starts them.

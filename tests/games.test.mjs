@@ -71,6 +71,33 @@ test('cuddle pile: sending everyone from the same spot loses to aiming', () => {
   assert.ok(aimed >= blind + 3, `aimed night ${aimed}, blind night ${blind}`);
 });
 
+test('loop the sheep: the flock stays where a finger can loop it', () => {
+  for (const H of [640, 800]) for (const day of [1, 4, 6, 7, 11, 13, 17]) for (let seed = 1; seed < 5; seed++) {
+    const { k, g, step } = start('loopsheep', seed * 31, { H }); g.jump(day);
+    let edge = 0, stacked = 0, flips = 0, all = 0; const face = new Map();
+    for (let i = 0; i < 60 * 25 && !k.ended; i++) {
+      step(); if (i < 300 || i % 6) continue;
+      const { herd, field: f, d } = g.info, sheep = herd.filter((o) => o.kind !== 'wolf' && o.kind !== 'bull');
+      for (const o of sheep) { all++; if ((!d.rules.includes('run') && (o.x < 38 || o.x > 352)) || o.y > H - 48) edge++; if (sheep.some((q) => q !== o && Math.hypot(q.x - o.x, q.y - o.y) < 17)) stacked++; if (face.has(o) && face.get(o) !== o.face) flips++; face.set(o, o.face); }
+    }
+    assert.ok(edge / all < 0.04, `day ${day}, height ${H}: ${(100 * edge / all).toFixed(0)}% of the time at the edge`);
+    assert.ok(stacked / all < 0.06, `day ${day}, height ${H}: ${(100 * stacked / all).toFixed(0)}% stacked`);
+    assert.ok(flips / all < 0.08, `day ${day}: ${(100 * flips / all).toFixed(0)}% turning round`);
+  }
+});
+
+test('animals turn round smoothly and never jitter', () => {
+  const o = {}; let last, most = 0, turns = 0;
+  for (let i = 0; i < 600; i++) { const vx = i % 2 ? 30 : -30, was = o.face; kit.turnRound(o, vx, 1 / 60); if (last !== undefined) most = Math.max(most, Math.abs(o.look - last)); if (was !== undefined && was !== o.face) turns++; last = o.look; }
+  assert.ok(turns === 0, `${turns} turns while only trembling`); assert.ok(most <= 0.16);
+  for (const [id, stage, list] of [['loopsheep', 11, (g) => g.info.herd], ['gumpanic', 9, (g) => g.info.bugs]]) {
+    const { g, k, step } = start(id, 5); g.jump(stage); const was = new Map(), face = new Map(); let jump = 0, turned = 0, seen = 0;
+    for (let i = 0; i < 1500 && !k.ended; i++) { step(); for (const q of list(g)) { if (was.has(q)) { jump = Math.max(jump, Math.abs(q.look - was.get(q))); seen++; if (face.get(q) !== q.face) turned++; } was.set(q, q.look); face.set(q, q.face); } }
+    assert.ok(jump <= 0.2, `${id}: turns ${jump.toFixed(2)} in one frame`);
+    assert.ok(turned / (seen / 60) < 0.6, `${id}: ${(turned / (seen / 60)).toFixed(2)} turns a second for each animal`);
+  }
+});
+
 test('loop the sheep: a square around a point holds it, and crossing lines are found', () => {
   const q = [[0, 0], [10, 0], [10, 10], [0, 10]];
   assert.ok(sheep.inside(q, 5, 5) && !sheep.inside(q, 15, 5));

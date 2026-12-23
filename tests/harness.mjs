@@ -17,7 +17,7 @@ export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0,
     store: { get: (_, f) => f, set: none }, sfx: new Proxy({}, { get: () => none }),
-    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, blame: none,
+    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none,
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);
@@ -98,10 +98,12 @@ export const bots = {
         const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : n / (0.5 + r / 90); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
       }
       if (!best) continue;
+      // A finger can't leave the screen.
+      const down = g.down, move = g.move, edge = (px, py) => [Math.max(4, Math.min(386, px)), Math.max(4, Math.min(k.H - 4, py))];
       const [x, y, r] = best, steps = Math.round((r * 6.5) / Math.max(4, 8 + skill * 9)), a0 = k.rand() * 6;
-      g.down(x + Math.cos(a0) * r, y + Math.sin(a0) * r);
-      for (let i = 1; i <= steps + 2; i++) { const a = a0 + (i / steps) * 6.28; g.move(x + Math.cos(a) * r, y + Math.sin(a) * r); step(); if (k.ended) return; }
-      g.up(x + Math.cos(a0) * r, y + Math.sin(a0) * r);
+      down.call(g, ...edge(x + Math.cos(a0) * r, y + Math.sin(a0) * r));
+      for (let i = 1; i <= steps + 2; i++) { const a = a0 + (i / steps) * 6.28; move.call(g, ...edge(x + Math.cos(a) * r, y + Math.sin(a) * r)); step(); if (k.ended) return; }
+      g.up(...edge(x + Math.cos(a0) * r, y + Math.sin(a0) * r));
     }
   },
 };

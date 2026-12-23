@@ -10,6 +10,15 @@ export const W = 390;
 export const TAU = Math.PI * 2;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+// Animals turn round instead of flipping: only when they really mean it, and then in a smooth quarter of a second.
+export function turnRound(o, vx, dt, least = 12) {
+  if (o.face === undefined) { o.face = vx < 0 ? -1 : 1; o.look = o.face; o.mind = 0; }
+  if (Math.abs(vx) > least && Math.sign(vx) !== o.face) { o.mind += dt; if (o.mind > 0.22) { o.face = -o.face; o.mind = 0; } } else o.mind = Math.max(0, o.mind - dt * 2);
+  const step = dt * 9;
+  o.look += Math.max(-step, Math.min(step, o.face - o.look));
+}
+export const lookScale = (o, least = 0.6) => { const s = o.look ?? 1; return Math.abs(s) < least ? (o.face || 1) * least : s; }; // never paper-thin
+
 export function rng(seed) { // mulberry32: the same seed gives everyone the same daily puzzle
   let a = seed >>> 0;
   return () => {
@@ -184,7 +193,7 @@ export function mount(game, { onExit } = {}) {
     // A new stage. With `pick`, the player chooses a boost first and the game waits.
     stage(name, line = '', pick = false) {
       stageNo++;
-      if (pick && state === 'play') { choose(name, line); return; } pops.push({ x: W / 2, y: k.H * 0.3, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: k.H * 0.3 + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
+      if (pick && state === 'play') { choose(name, line); return; } const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
     add(n) { k.setScore(score + n); },
     sub(text) { const s = $('.sub'); if (s.textContent !== text) s.textContent = text; },
     shake(n) { if (!calm) shake = Math.max(shake, n); },
@@ -199,7 +208,8 @@ export function mount(game, { onExit } = {}) {
     },
     // Shows what went wrong: a ring that closes in on the culprit.
     blame(x, y) { blamed = { x, y, t: 0 }; },
-    pop(x, y, text, color, size = 30) { for (const o of pops) if (o.life > 0.55 && Math.abs(o.y - y) < 27 && Math.abs(o.x - x) < 130) y = o.y - 30; if (pops.length > 4) pops.shift(); y = Math.max(y, k.top + 34); pops.push({ x: clamp(x, 50, W - 50), y, text, color, size, life: 1 }); },
+    say(text, color, size = 26) { pops = pops.filter((p) => !p.line); pops.push({ x: W / 2, y: k.top + 62, text, color, size, life: 1, line: true }); },
+    pop(x, y, text, color, size = 30) { for (const o of [...pops].sort((a, b) => b.y - a.y)) if (o.life > 0.35 && Math.abs(o.y - y) < (o.size + size) * 0.55 && Math.abs(o.x - x) < 170) y = o.y - (o.size + size) * 0.56; if (pops.length > 4) pops.shift(); y = Math.max(y, k.top + 34); pops.push({ x: clamp(x, 50, W - 50), y, text, color, size, life: 1 }); },
     over(result = {}) { if (state === 'play') end(result); },
   };
   const looks = game.looks || [{ name: 'Classic', at: 1 }];
@@ -516,7 +526,8 @@ export function mount(game, { onExit } = {}) {
   const at = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
   canvas.addEventListener('pointerdown', (e) => {
     wakeAudio();
-    if (state !== 'play' || finger !== null) return;
+    if (state !== 'play') return;
+    if (finger !== null) { if (!e.isPrimary) return; g.up?.(...at(e), true); } // the phone swallowed the last lift: this touch counts
     finger = e.pointerId;
     try { canvas.setPointerCapture(finger); } catch { /* synthetic pointer */ }
     g.down?.(...at(e));
@@ -525,6 +536,10 @@ export function mount(game, { onExit } = {}) {
   const lift = (cancelled) => (e) => { if (e.pointerId !== finger) return; finger = null; if (state === 'play') g.up?.(...at(e), cancelled); };
   canvas.addEventListener('pointerup', lift(false));
   canvas.addEventListener('pointercancel', lift(true));
+  const lifted = lift(false), lost = lift(true);
+  addEventListener('pointerup', lifted); // also when the finger ends up on a button that has just appeared
+  addEventListener('pointercancel', lost);
+  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // no magnifier, no double-tap zoom
   const keys = (e) => { // Space plays the one-touch games on a computer
     if (e.code !== 'Space' || e.repeat || e.target.closest?.('button')) return;
     e.preventDefault();
@@ -547,7 +562,7 @@ export function mount(game, { onExit } = {}) {
     if (freeze > 0) freeze -= dt;
     else if (state !== 'paused' && state !== 'choose' && dt > 0) g.update(dt, state);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= 0.985; p.life -= dt * 1.5; }
-    for (const p of pops) { p.y -= 46 * dt; p.life -= dt * 1.1; }
+    for (const p of pops) { if (!p.line) p.y -= 46 * dt; p.life -= dt * 1.1; }
     parts = parts.filter((p) => p.life > 0);
     pops = pops.filter((p) => p.life > 0);
     shake = Math.max(0, shake - dt * 40);
@@ -586,6 +601,8 @@ export function mount(game, { onExit } = {}) {
       cancelAnimationFrame(raf);
       removeEventListener('keydown', keys);
       removeEventListener('keyup', keys);
+      removeEventListener('pointerup', lifted);
+      removeEventListener('pointercancel', lost);
       removeEventListener('resize', resize);
       removeEventListener('pagehide', save);
       document.removeEventListener('visibilitychange', hide);
