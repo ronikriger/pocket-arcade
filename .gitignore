@@ -13,3 +13,5 @@ shots/
 build/
 DerivedData/
 __pycache__/
+firebase-debug.log
+.firebase/
