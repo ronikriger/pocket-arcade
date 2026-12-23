@@ -1,0 +1,56 @@
+# Every push: tests and a touch run on Linux, then each game as a real iPhone app in the simulator of a rented Mac.
+name: Check
+on: [push]
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  games:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+  iphone:
+    needs: games
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [halve, silk, huddle, puff, rockfall]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && node scripts/ios.mjs ${{ matrix.game }}
+      - name: Build
+        run: |
+          cd build/${{ matrix.game }}/ios/App
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || { grep -E "error:|FAILED" build.log | sort -u | head -40; exit 1; }
+          tail -3 build.log
+      - name: Start it on an iPhone
+        run: |
+          cd build/${{ matrix.game }}/ios/App
+          PHONE=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | sed -nE 's/.*\(([0-9A-F-]{36})\).*/\1/p')
+          xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          xcrun simctl install "$PHONE" dd/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch --console-pty "$PHONE" com.ronikriger.${{ matrix.game }} > app.log 2>&1 &
+          sleep 45
+          xcrun simctl io "$PHONE" screenshot screen.png
+          xcrun simctl spawn "$PHONE" launchctl list | grep -q com.ronikriger.${{ matrix.game }} || { echo "The app is not running any more"; tail -40 app.log; exit 1; }
+          grep -E "ad ready|rror" app.log | head -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}
+          path: |
+            build/${{ matrix.game }}/ios/App/screen.png
+            build/${{ matrix.game }}/ios/App/app.log
+          if-no-files-found: ignore

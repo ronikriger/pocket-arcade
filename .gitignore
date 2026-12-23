@@ -1,0 +1,14 @@
+.env
+.env.*
+Secrets.plist
+*.p8
+*.p12
+*.pem
+*.mobileprovision
+*.local.*
+.DS_Store
+node_modules/
+dist/
+shots/
+build/
+DerivedData/
