@@ -15,6 +15,8 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 3. Roni, in AdMob: an iOS app with one interstitial and one rewarded ad unit, and the European consent message under Privacy & messaging. The three ids go into `apps.json`:
    `"ads": { "app": "ca-app-pub-…~…", "interstitial": "ca-app-pub-…/…", "rewarded": "ca-app-pub-…/…" }`
 
+4. Apple wants every age rating question answered. Copy the 13 `"NONE"` lines from `store/loopsheep/listing.json` only after checking what that game shows.
+
 ## Every release
 1. Raise `version` and `build` in `apps.json` and in `store/<game>/listing.json`. After the first version, add `whatsNew`.
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
