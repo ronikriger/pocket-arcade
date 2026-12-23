@@ -32,7 +32,8 @@ jobs:
       - id: read
         run: |
           grep -E '^(GAME|UPLOAD|STEPS)=' .github/ship.env >> "$GITHUB_OUTPUT"
-          . .github/ship.env
+          # Not sourced: STEPS may hold several words.
+          GAME=$(sed -n 's/^GAME=//p' .github/ship.env); UPLOAD=$(sed -n 's/^UPLOAD=//p' .github/ship.env)
           test -f "store/$GAME/listing.json" || { echo "::error::There is no game called $GAME"; exit 1; }
           # Real players must never get Google's test ads.
           if [ "$UPLOAD" = 1 ] && [ "$(jq -r ".games.$GAME.ads.app // empty" apps.json)" = "" ]; then echo "::error::$GAME has no AdMob ids in apps.json yet"; exit 1; fi
