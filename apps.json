@@ -14,19 +14,39 @@
     },
     "cuddlepile": {
       "name": "Cuddle Pile",
-      "bg": "#bfe3f2"
+      "bg": "#bfe3f2",
+      "ads": {
+        "app": "ca-app-pub-4889662896908102~6046649420",
+        "interstitial": "ca-app-pub-4889662896908102/1532689345",
+        "rewarded": "ca-app-pub-4889662896908102/2762010535"
+      }
     },
     "gumpanic": {
       "name": "Gum Panic",
-      "bg": "#fff0c9"
+      "bg": "#fff0c9",
+      "ads": {
+        "app": "ca-app-pub-4889662896908102~2981502385",
+        "interstitial": "ca-app-pub-4889662896908102/2570438840",
+        "rewarded": "ca-app-pub-4889662896908102/8944275505"
+      }
     },
     "dangle": {
       "name": "Dangle",
-      "bg": "#1b1440"
+      "bg": "#1b1440",
+      "ads": {
+        "app": "ca-app-pub-4889662896908102~2191164896",
+        "interstitial": "ca-app-pub-4889662896908102/1285277338",
+        "rewarded": "ca-app-pub-4889662896908102/7906526006"
+      }
     },
     "cleancut": {
       "name": "Clean Cut",
-      "bg": "#14694f"
+      "bg": "#14694f",
+      "ads": {
+        "app": "ca-app-pub-4889662896908102~5663506040",
+        "interstitial": "ca-app-pub-4889662896908102/8293538812",
+        "rewarded": "ca-app-pub-4889662896908102/3691948820"
+      }
     }
   }
 }
