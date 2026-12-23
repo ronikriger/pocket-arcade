@@ -7,8 +7,8 @@ export const R = [14, 19, 25, 32, 40, 49, 59, 70, 83], RING = 144, PULL = 950, S
 export const rad = (b) => (b.t === SNOW ? 17 : R[b.t]);
 // What each night asks for and how it makes life hard.
 export function night(n) {
-  const steps = [[2, 3], [3, 3], [4, 2], [4, 3], [5, 2], [5, 3], [6, 1], [4, 5], [5, 4], [6, 2]];
-  const later = [[7, 1], [4, 5], [6, 1], [5, 4], [3, 6], [6, 2]], [want, need] = n <= steps.length ? steps[n - 1] : later[(n - steps.length - 1) % later.length];
+  const steps = [[2, 3], [3, 3], [4, 2], [4, 3], [5, 2], [5, 3], [6, 1], [4, 4], [5, 3], [3, 6]];
+  const later = [[5, 3], [4, 5], [6, 1], [5, 4], [3, 7], [6, 1]], [want, need] = n <= steps.length ? steps[n - 1] : later[(n - steps.length - 1) % later.length];
   // How many animals may come before the storm: as many as the wish takes when every one finds its partner, and some to spare.
   const calm = Math.ceil(((need * 2 ** want) / 2.7) * Math.max(0.8, SPARE[0] - n * SPARE[1] + (want > 5 ? 0.35 : 0)) + SPARE[2]);
   return { want, need, calm, ring: Math.max(126, RING - (n - 1) * 2), snow: n < 2 ? 0 : Math.max(8, 13 - n), ice: n < 3 ? 0 : Math.min(0.1 + n * 0.012, 0.24), spin: n < 4 ? 0 : Math.min(0.1 + n * 0.03, 0.55) * (n % 2 ? 1 : -1), roam: n >= 6 && n % 2 === 0 ? Math.min(16 + n * 2, 44) : 0, gust: n >= 7 && n % 2 === 1 ? Math.max(3.2, 7.5 - n * 0.2) : 0, patience: Math.max(1.3, 1.7 - n * 0.03) };
