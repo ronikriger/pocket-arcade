@@ -7,11 +7,11 @@ export const R = [14, 19, 25, 32, 40, 49, 59, 70, 83], RING = 163, PULL = 950, S
 export const rad = (b) => (b.t === SNOW ? 17 : R[b.t]);
 // What each night asks for and how it makes life hard.
 export function night(n) {
-  const steps = [[2, 2], [3, 2], [4, 1], [4, 2], [5, 1], [5, 2], [6, 1], [6, 2], [7, 1], [7, 2]];
-  const [want, need] = steps[Math.min(n, steps.length) - 1];
-  return { want, need, ring: Math.max(136, RING - (n - 1) * 3), snow: n < 2 ? 0 : Math.max(5, 11 - n), ice: n < 3 ? 0 : Math.min(0.1 + n * 0.02, 0.3), spin: n < 4 ? 0 : Math.min(0.1 + n * 0.03, 0.55) * (n % 2 ? 1 : -1), patience: Math.max(1.1, 1.7 - n * 0.05) };
+  const steps = [[2, 2], [3, 2], [4, 1], [4, 2], [5, 1], [5, 2], [6, 1], [4, 4], [5, 3], [6, 2]];
+  const later = [[7, 1], [4, 5], [6, 1], [5, 4], [3, 6], [6, 2]], [want, need] = n <= steps.length ? steps[n - 1] : later[(n - steps.length - 1) % later.length];
+  return { want, need, ring: Math.max(142, RING - (n - 1) * 2), snow: n < 2 ? 0 : Math.max(8, 13 - n), ice: n < 3 ? 0 : Math.min(0.1 + n * 0.012, 0.24), spin: n < 4 ? 0 : Math.min(0.1 + n * 0.03, 0.55) * (n % 2 ? 1 : -1), roam: n >= 6 && n % 2 === 0 ? Math.min(16 + n * 2, 44) : 0, gust: n >= 7 && n % 2 === 1 ? Math.max(3.2, 7.5 - n * 0.2) : 0, patience: Math.max(1.3, 1.7 - n * 0.03) };
 }
-const NEWS = { 2: 'Snowballs! Merge next to them', 3: 'Some are frozen stiff', 4: 'The wind turns everything' };
+const NEWS = { 2: 'Snowballs! Merge next to them', 3: 'Some are frozen stiff', 4: 'The wind turns everything', 6: 'The fire won’t stay put', 7: 'Hold tight: gusts!' };
 const KIND = [
   { c: '#ffd84a', e: 'beak', n: 'chick' }, { c: '#b9bccb', e: 'round', n: 'mouse' }, { c: '#f3a6b8', e: 'pig', n: 'piglet' },
   { c: '#ffffff', e: 'long', n: 'bunny' }, { c: '#ff9b45', e: 'point', n: 'cat' }, { c: '#c98a5a', e: 'flop', n: 'dog' },
@@ -68,7 +68,7 @@ export default {
     { id: "chain", name: "Chain reaction", text: "Chains pay double", max: 2 },
     { id: "grown", name: "Bigger friends", text: "More big animals to send", max: 2, at: 2 },
     { id: "shovel", name: "Snow shovel", text: "Half the snowballs", max: 1, at: 3 },
-    { id: "still", name: "Still air", text: "Half the wind", max: 1, at: 5 },
+    { id: "still", name: "Still air", text: "Half the wind, half the gusts", max: 1, at: 5 },
     { id: "easy", name: "Small wish", text: "One animal less every night", max: 1, at: 8 },
   ],
   upgrades: [
@@ -84,12 +84,12 @@ export default {
     { name: 'Lilac', at: 15, dot: '#cdbbf5', sky: ['#c0abf2', '#f3eeff'], floor: '#fdfcff', ring: '#8f74d8' },
   ],
   create(k) {
-    let nightNo, now, got, ring, shots, heldIce, homes, balls, aim, held, next, cool, time, chain, chainT, danger, flakes;
+    let fx = 0, fy = 0, gustT = 0, blow = null, nightNo, now, got, ring, shots, heldIce, homes, balls, aim, held, next, cool, time, chain, chainT, danger, flakes;
     const cx = W / 2, cy = () => (k.home ? k.slot.y : k.H * 0.53), roll = () => { const v = k.rand(); if (k.rand() < k.has('grown') * 0.2) return v < 0.6 ? 2 : 3; return v < 0.38 ? 0 : v < 0.68 ? 1 : v < 0.89 ? 2 : 3; };
     const ball = (t, x, y, vx = 0, vy = 0) => ({ t, x, y, vx, vy, a: 0, w: 0, age: 0, squash: 0.35, out: 0, ice: false });
     const label = () => k.sub(nightNo === 1 && k.newbie ? 'Drag to aim, let go to send' : `Night ${nightNo}`);
     function tune() {
-      now = night(nightNo); now.ring += k.has('wide') * 7 + k.up('wide') * 1.5; now.patience += k.has('wait') * 0.5 + k.up('wait') * 0.08;
+      now = night(nightNo); gustT = now.gust; now.ring += k.has('wide') * 7 + k.up('wide') * 1.5; now.patience += k.has('wait') * 0.5 + k.up('wait') * 0.08;
       if (k.has('shovel')) now.snow *= 2; if (k.has('still')) now.spin /= 2; if (k.has('easy')) now.need = Math.max(1, now.need - 1);
     }
     function begin(n) {
@@ -99,7 +99,7 @@ export default {
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
       reset() {
-        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = false; homes = []; ring = RING; nightNo = 1; tune(); got = 0; chain = 0; chainT = 0; danger = 0;
+        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = false; homes = []; ring = RING; fx = fy = 0; blow = null; nightNo = 1; tune(); got = 0; chain = 0; chainT = 0; danger = 0;
         flakes = Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * 900, r: 1 + Math.random() * 2.6 }));
         if (!k.playing) [[4, 0, 6], [2, -62, 18], [3, 58, -34], [1, -30, -52], [0, 42, 42], [5, -52, 88]].forEach(([t, x, y]) => balls.push(ball(t, x, y)));
         else begin(1);
@@ -129,11 +129,17 @@ export default {
         if (state === 'over') return;
         ring += (now.ring - ring) * Math.min(1, dt * 1.5);
         if (now.spin) { const cs = Math.cos(now.spin * dt), sn = Math.sin(now.spin * dt); for (const b of balls) { [b.x, b.y] = [b.x * cs - b.y * sn, b.x * sn + b.y * cs]; [b.vx, b.vy] = [b.vx * cs - b.vy * sn, b.vx * sn + b.vy * cs]; } }
+        const wx = now.roam * Math.cos(time * 0.55), wy = now.roam * Math.sin(time * 0.8); fx += (wx - fx) * Math.min(1, dt); fy += (wy - fy) * Math.min(1, dt);
+        if (now.gust && state === 'play') {
+          gustT -= dt; if (gustT < 0.9 && !blow) { const a = k.rand() * TAU; blow = { x: Math.cos(a), y: Math.sin(a), t: 0 }; k.sfx.whoosh(); }
+          if (gustT <= 0) { gustT = now.gust; const f = k.has('still') ? 105 : 210; for (const b of balls) { b.vx += blow.x * f; b.vy += blow.y * f; } k.shake(7); k.buzz('medium'); }
+        }
+        if (blow && (blow.t += dt) > 1.3) blow = null;
         for (let s = 0; s < 4; s++) {
           const h = dt / 4;
           for (const b of balls) {
-            const d = Math.hypot(b.x, b.y) || 1, pull = PULL * Math.min(1, d / 40);
-            b.vx -= (b.x / d) * pull * h; b.vy -= (b.y / d) * pull * h; b.vx *= 1 - 1.6 * h; b.vy *= 1 - 1.6 * h;
+            const gx = b.x - fx, gy = b.y - fy, d = Math.hypot(gx, gy) || 1, pull = PULL * Math.min(1, d / 40);
+            b.vx -= (gx / d) * pull * h; b.vy -= (gy / d) * pull * h; b.vx *= 1 - 1.6 * h; b.vy *= 1 - 1.6 * h;
             b.x += b.vx * h; b.y += b.vy * h; b.a += b.w * h; b.w *= 1 - 2 * h;
           }
           for (let it = 0; it < 3; it++) for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
@@ -161,12 +167,13 @@ export default {
         c.fillStyle = bg; c.fillRect(-20, -20, W + 40, k.H + 40);
         c.save(); if (k.home) { const z = Math.min(1, k.slot.h / 340); c.translate(cx, y0); c.scale(z, z); c.translate(-cx, -y0); }
         c.fillStyle = k.look.floor; c.beginPath(); c.arc(cx, y0, ring, 0, TAU); c.fill();
-        const flick = Math.sin(time * 9) * 5 + Math.sin(time * 23) * 3, glow = c.createRadialGradient(cx, y0, 8, cx, y0, 150 + flick);
+        const flick = Math.sin(time * 9) * 5 + Math.sin(time * 23) * 3, glow = c.createRadialGradient(cx + fx, y0 + fy, 8, cx + fx, y0 + fy, 150 + flick);
         glow.addColorStop(0, 'rgba(255,150,50,.75)'); glow.addColorStop(0.5, 'rgba(255,190,90,.28)'); glow.addColorStop(1, 'rgba(255,200,120,0)');
         c.fillStyle = glow; c.beginPath(); c.arc(cx, y0, ring, 0, TAU); c.fill();
-        c.fillStyle = '#ff7a2f'; c.beginPath(); c.moveTo(cx - 13, y0 + 10); c.quadraticCurveTo(cx - 13, y0 - 8, cx + flick / 3, y0 - 24); c.quadraticCurveTo(cx + 15, y0 - 6, cx + 13, y0 + 10); c.fill();
-        c.fillStyle = '#ffd84a'; c.beginPath(); c.arc(cx, y0 + 6, 7, 0, TAU); c.fill();
+        c.fillStyle = '#ff7a2f'; c.beginPath(); c.moveTo(cx + fx - 13, y0 + fy + 10); c.quadraticCurveTo(cx + fx - 13, y0 + fy - 8, cx + fx + flick / 3, y0 + fy - 24); c.quadraticCurveTo(cx + fx + 15, y0 + fy - 6, cx + fx + 13, y0 + fy + 10); c.fill();
+        c.fillStyle = '#ffd84a'; c.beginPath(); c.arc(cx + fx, y0 + fy + 6, 7, 0, TAU); c.fill();
         c.lineWidth = 5; c.strokeStyle = danger > 0.25 ? `rgba(232,67,46,${0.5 + Math.sin(time * 16) * 0.5})` : k.look.ring; c.setLineDash([3, 11]); c.lineCap = 'round'; c.beginPath(); c.arc(cx, y0, ring, 0, TAU); c.stroke(); c.setLineDash([]);
+        if (blow) { c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 4; c.lineCap = 'round'; for (let i = -3; i < 4; i++) { const q = blow.t * 260 - 190 + (i % 2) * 40, x = cx + blow.x * q - blow.y * i * 44, y = y0 + blow.y * q + blow.x * i * 44; c.beginPath(); c.moveTo(x, y); c.lineTo(x + blow.x * 60, y + blow.y * 60); c.stroke(); } }
         for (const b of balls) {
           const x = cx + b.x, y = y0 + b.y, r = rad(b) * (1 + Math.sin(b.squash * 18) * b.squash * 0.5);
           if (b.t === SNOW) { c.fillStyle = '#c3dcec'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - 2, y - 2.5, r * 0.82, 0, TAU); c.fill(); continue; }

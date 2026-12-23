@@ -5,10 +5,12 @@ import { TAU, W, clamp } from '../kit.js';
 export const DAY = 30; // seconds
 // What each day brings. `rule` changes what counts; the days after the last one repeat, faster.
 export function day(n) {
-  const rule = n % 5 === 0 ? 'night' : n >= 3 && n % 5 === 3 ? 'black' : '';
+  const later = [['black', 'hedge'], ['night', 'run'], ['hedge', 'run'], ['black', 'night'], ['night', 'hedge'], ['black', 'run']];
+  const rules = n % 2 === 0 || n < 3 ? [] : n < 11 ? [['black'], ['night'], ['hedge'], ['run']][(n - 3) / 2] : later[((n - 11) / 2) % later.length];
   return {
-    rule,
-    need: Math.min(5 + n * 2, 26) - (rule === 'black' ? 3 : 0) - (rule === 'night' ? 2 : 0),
+    rules,
+    need: Math.min(5 + n * 2, 26) - rules.length * 3,
+    hedges: rules.includes('hedge') ? 4 : 0,
     sheep: Math.min(8 + n, 17),
     wolves: n < 2 ? 0 : Math.min(1 + Math.floor((n - 2) / 2), 5),
     bulls: n < 4 ? 0 : Math.min(1 + Math.floor((n - 4) / 4), 3),
@@ -17,7 +19,8 @@ export function day(n) {
     rope: Math.max(780 - n * 18, 540),
   };
 }
-const NEWS = { 1: 'Draw a loop around them', 2: 'Never loop a wolf', 3: 'Black sheep only', 4: 'The bull snaps your rope', 5: 'It’s getting dark' };
+const NEWS = { 1: 'Draw a loop around them', 2: 'Never loop a wolf', 3: 'Black sheep only', 4: 'The bull snaps your rope', 5: 'It’s getting dark', 7: 'Hedges tear the rope', 9: 'Stampede!' };
+const WORDS = { black: 'Black sheep only', night: 'Lights out', hedge: 'Mind the hedges', run: 'Stampede' };
 export const worth = (n) => (n * (n + 1)) / 2;
 
 export function inside(p, x, y) {
@@ -52,7 +55,7 @@ export default {
     { id: "gold", name: "Golden flock", text: "More golden sheep", max: 2 },
     { id: "calm", name: "Calm sheep", text: "They walk slower and don’t run away", max: 2 },
     { id: "big", name: "Big loops pay", text: "Half as much again for 5 or more", max: 2, at: 2 },
-    { id: "iron", name: "Iron rope", text: "Bulls can’t snap it", max: 1, at: 3 },
+    { id: "iron", name: "Iron rope", text: "Bulls and hedges can’t break it", max: 1, at: 3 },
     { id: "call", name: "Dinner bell", text: "Sheep come to your finger", max: 1, at: 5 },
     { id: "pass", name: "Wolf whisperer", text: "One wolf a day is forgiven", max: 1, at: 8 },
   ],
@@ -69,7 +72,7 @@ export default {
     { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f' },
   ],
   create(k) {
-    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven;
+    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1;
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 44, y1: k.H - 34 });
     const animal = (kind, edge) => {
       const f = field(), a = k.rand() * TAU, side = Math.floor(k.rand() * 4);
@@ -77,19 +80,20 @@ export default {
       const y = edge ? [f.y0 + k.rand() * (f.y1 - f.y0), f.y0 + k.rand() * (f.y1 - f.y0), f.y0 - 40, f.y1 + 40][side] : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40);
       return { kind, x, y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, a, turn: k.rand() * 2, hop: k.rand() * 6, scare: 0, life: kind === 'gold' ? 9 : 1e9 };
     };
-    const wool = () => (d.rule === 'black' ? (k.rand() < 0.55 ? 'black' : 'white') : k.rand() < 0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012 ? 'gold' : 'white');
-    const wanted = (o) => o.kind === 'gold' || (d.rule === 'black' ? o.kind === 'black' : o.kind === 'white');
-    const label = () => k.sub(d.rule === 'black' ? 'Black sheep only' : n === 1 && k.newbie ? 'Draw a loop around the sheep' : `Day ${n}`);
+    const wool = () => (d.rules.includes('black') ? (k.rand() < 0.55 ? 'black' : 'white') : k.rand() < 0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012 ? 'gold' : 'white');
+    const wanted = (o) => o.kind === 'gold' || (d.rules.includes('black') ? o.kind === 'black' : o.kind === 'white');
+    const label = () => k.sub(d.rules.includes('black') ? 'Black sheep only' : n === 1 && k.newbie ? 'Draw a loop around the sheep' : `Day ${n}`);
     function tune() { // the day, with the player's boosts
       d = day(n); d.rope *= 1 + k.has('rope') * 0.18 + k.up('rope') * 0.04; d.pace *= 1 - k.has('calm') * 0.15; if (k.has('calm')) d.shy = 0;
       full = DAY + k.has('clock') * 5 + k.up('clock');
     }
     function start(m) {
-      n = m; tune(); left = full; forgiven = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; night = 0;
+      n = m; tune(); left = full; forgiven = false; got = 0; st = 'play'; path = []; wayX = k.rand() < 0.5 ? -1 : 1; hedges = [];
+      const f0 = field(); for (let go = 0; go < 200 && hedges.length < d.hedges; go++) { const h = { x: f0.x0 + 45 + k.rand() * (f0.x1 - f0.x0 - 90), y: f0.y0 + 60 + k.rand() * (f0.y1 - f0.y0 - 120) }; if (hedges.every((q) => Math.hypot(q.x - h.x, q.y - h.y) > 135)) hedges.push(h); } gone = []; warned = 9; night = 0;
       const old = herd.filter((o) => o.kind === 'white');
       herd = [...old.slice(0, d.sheep), ...Array.from({ length: Math.max(0, d.sheep - old.length) }, () => animal(wool(), n > 1)), ...Array.from({ length: d.wolves }, () => animal('wolf', true)), ...Array.from({ length: d.bulls }, () => animal('bull', true))];
-      if (d.rule === 'black') herd.forEach((o) => { if (o.kind === 'white' && k.rand() < 0.55) o.kind = 'black'; });
-      if (!k.home) { label(); k.peak('day', n); if (n > 1) k.stage(`Day ${n}`, NEWS[n] || (d.rule === 'black' ? 'Black sheep only' : d.rule === 'night' ? 'Lights out' : 'Faster now'), true); }
+      if (d.rules.includes('black')) herd.forEach((o) => { if (o.kind === 'white' && k.rand() < 0.55) o.kind = 'black'; });
+      if (!k.home) { label(); k.peak('day', n); if (n > 1) k.stage(`Day ${n}`, NEWS[n] || (d.rules.map((r) => WORDS[r]).join(' + ') || 'Faster now'), true); }
     }
     function hurt(text, x, y) {
       hearts--; chain = 0; k.sfx.fail(); k.shake(13); k.freeze(0.08); k.buzz('error'); k.pop(x, y, text, '#c9184a', 34);
@@ -141,9 +145,9 @@ export default {
         path = [];
       },
       jump: (n) => { herd = []; start(n); for (const o of herd) if (o.kind !== 'bull') { o.x = 60 + k.rand() * 270; o.y = k.top + 110 + k.rand() * (k.H - k.top - 230); } },
-      get info() { return { herd, d, n, left, hearts, st, field: field(), wanted }; },
+      get info() { return { hedges, herd, d, n, left, hearts, st, field: field(), wanted }; },
       update(dt, state) {
-        time += dt; t += dt; night += ((d.rule === 'night' ? 1 : 0) - night) * Math.min(1, dt * 2);
+        time += dt; t += dt; night += ((d.rules.includes('night') ? 1 : 0) - night) * Math.min(1, dt * 2);
         for (const g of gone) g.t += dt; gone = gone.filter((g) => g.t < 0.5);
         if (state === 'over') return;
         const f = field(), tip = path[path.length - 1];
@@ -162,18 +166,23 @@ export default {
             if (near && q > 46) { ax += ((near.x - o.x) / q) * 0.9; ay += ((near.y - o.y) / q) * 0.9; }
           } else if (o.kind !== 'bull' && tip && (d.shy || k.has('call'))) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (k.has('call') && e < 130 && e > 24) { ax -= ((o.x - tip[0]) / e) * 1.5; ay -= ((o.y - tip[1]) / e) * 1.5; } else if (e < 62) { ax += ((o.x - tip[0]) / e) * 1.6; ay += ((o.y - tip[1]) / e) * 1.6; v += d.shy; } }
           if (o.scare) v += 130;
-          if (o.x < f.x0 + 14) ax += 1.6; if (o.x > f.x1 - 14) ax -= 1.6; if (o.y < f.y0 + 14) ay += 1.6; if (o.y > f.y1 - 14) ay -= 1.6;
-          const m = Math.hypot(ax, ay) || 1, e = Math.min(1, dt * 5); o.vx += ((ax / m) * v - o.vx) * e; o.vy += ((ay / m) * v - o.vy) * e; if (o.x < f.x0 || o.x > f.x1 || o.y < f.y0 || o.y > f.y1) o.a = Math.atan2(ay, ax);
+          const run = d.rules.includes('run') && o.kind !== 'bull' && !k.home;
+          if (run) { ax = wayX + Math.cos(o.a) * 0.25; ay = Math.sin(o.a) * 0.45; v *= 1.35; if (wayX > 0 ? o.x > f.x1 + 34 : o.x < f.x0 - 34) { o.x = wayX > 0 ? f.x0 - 34 : f.x1 + 34; o.y = f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40); } }
+          for (const h of hedges) { const e = Math.hypot(o.x - h.x, o.y - h.y) || 1; if (e < 38) { o.x = h.x + ((o.x - h.x) / e) * 38; o.y = h.y + ((o.y - h.y) / e) * 38; } }
+          if (!run && o.x < f.x0 + 14) ax += 1.6; if (!run && o.x > f.x1 - 14) ax -= 1.6; if (o.y < f.y0 + 14) ay += 1.6; if (o.y > f.y1 - 14) ay -= 1.6;
+          const m = Math.hypot(ax, ay) || 1, e = Math.min(1, dt * 5); o.vx += ((ax / m) * v - o.vx) * e; o.vy += ((ay / m) * v - o.vy) * e; if ((!run && (o.x < f.x0 || o.x > f.x1)) || o.y < f.y0 || o.y > f.y1) o.a = Math.atan2(ay, ax);
           o.x += o.vx * dt; o.y += o.vy * dt; o.hop += dt * (4 + v / 9);
         }
         for (let i = 0; i < herd.length; i++) for (let j = i + 1; j < herd.length; j++) { const a = herd[i], b = herd[j], dx = b.x - a.x, dy = b.y - a.y, q = Math.hypot(dx, dy) || 1; if (q < 30) { const p = (30 - q) * 0.25; a.x -= (dx / q) * p; a.y -= (dy / q) * p; b.x += (dx / q) * p; b.y += (dy / q) * p; } }
         if (path.length > 2 && !k.has('iron')) for (const o of herd) if (o.kind === 'bull' && path.some((p, i) => i > 0 && i < path.length - 2 && Math.hypot(p[0] - o.x, p[1] - o.y) < 19)) { k.pop(o.x, o.y - 24, 'Snap!', '#c9184a', 30); k.sfx.thud(); k.buzz('heavy'); k.burst(o.x, o.y, k.look.rope, 12); path = []; chain = 0; break; }
+        if (path.length > 1 && hedges.length && !k.has('iron')) { const h = hedges.find((q) => path.some((p) => Math.hypot(p[0] - q.x, p[1] - q.y) < 21)); if (h) { k.pop(h.x, h.y - 26, 'Torn!', '#21340c', 28); k.sfx.thud(); k.buzz('medium'); k.burst(h.x, h.y, ['#2f6b1e', '#4d8f2c'], 10); path = []; chain = 0; } }
         const lost = herd.filter((o) => o.life <= 0); if (lost.length) { herd = herd.filter((o) => o.life > 0); for (const _ of lost) herd.push(animal(wool(), true)); }
       },
       draw(c) {
         const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40);
         c.strokeStyle = L.tuft; c.lineWidth = 3; c.lineCap = 'round';
         for (let i = 0; i < 46; i++) { const x = (i * 83.7) % W, y = (i * 141.3) % k.H; c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
+        for (const h of hedges) { c.fillStyle = 'rgba(30,45,10,.22)'; c.beginPath(); c.ellipse(h.x, h.y + 19, 27, 8, 0, 0, TAU); c.fill(); for (const [x, y, r, col] of [[-13, 5, 13, '#2f6b1e'], [13, 5, 13, '#2f6b1e'], [0, -7, 16, '#37791f'], [-5, -11, 6, '#4d8f2c'], [10, -1, 5, '#4d8f2c']]) { c.fillStyle = col; c.beginPath(); c.arc(h.x + x, h.y + y, r, 0, TAU); c.fill(); } }
         const one = (o, grow = 1, fade = 1) => {
           const s = o.vx < 0 ? -1 : 1, y = o.y - Math.abs(Math.sin(o.hop)) * 4; c.save(); c.globalAlpha = fade;
           c.fillStyle = 'rgba(30,45,10,.2)'; c.beginPath(); c.ellipse(o.x, o.y + 13, 17 * grow, 5, 0, 0, TAU); c.fill();

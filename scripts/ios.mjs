@@ -1,5 +1,6 @@
 // Makes the Xcode project of one game in build/<game>/ios: node scripts/ios.mjs halve
 // Nothing in build/ is edited by hand or committed. What has to change, changes here. Needs Node 24.
+import { lock } from './csp.mjs';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -10,7 +11,7 @@ rmSync(root, { recursive: true, force: true });
 mkdirSync(`${root}/www`, { recursive: true });
 let html = readFileSync(`dist/${id}/index.html`, 'utf8');
 if (app.ads) html = html.replace('<body>', () => `<body><script>globalThis.PA_ADS=${JSON.stringify({ interstitial: app.ads.interstitial, rewarded: app.ads.rewarded, test: false })}</script>`);
-writeFileSync(`${root}/www/index.html`, html);
+writeFileSync(`${root}/www/index.html`, lock(html));
 cpSync('package.json', `${root}/package.json`);
 writeFileSync(`${root}/capacitor.config.json`, JSON.stringify({ appId: bundle, appName: app.name, webDir: 'www', backgroundColor: app.bg, ios: { contentInset: 'never', scrollEnabled: false } }, null, 1));
 execFileSync(process.execPath, ['../../node_modules/.bin/cap', 'add', 'ios'], { cwd: root, stdio: 'inherit' });

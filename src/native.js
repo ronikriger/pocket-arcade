@@ -3,7 +3,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const isNative = Capacitor.isNativePlatform();
-const plugins = isNative ? Object.fromEntries(['AdMob', 'Haptics', 'Share', 'LocalNotifications', 'GameCenter'].map((name) => [name, registerPlugin(name)])) : {};
+const plugins = isNative ? Object.fromEntries(['AdMob', 'Haptics', 'Share', 'LocalNotifications', 'GameCenter', 'Preferences'].map((name) => [name, registerPlugin(name)])) : {};
 const plugin = (name) => plugins[name];
 
 // Google's public test ads. The real ids replace them per game, when Roni has an AdMob account.
@@ -12,12 +12,30 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 let started = false, canAsk = false, signedIn = false, choices = false;
 const ready = { interstitial: false, rewarded: false };
 
+// iOS may empty a web view's storage when the phone is full. So everything is also kept in the app's own settings.
+export function keep(key, value) {
+  if (isNative) plugin('Preferences').set({ key, value: JSON.stringify(value) }).catch(() => {});
+}
+export async function restore() {
+  if (!isNative) return;
+  try {
+    const { keys } = await plugin('Preferences').keys();
+    for (const key of keys) if (localStorage.getItem(key) === null) { const { value } = await plugin('Preferences').get({ key }); if (value !== null) localStorage.setItem(key, value); }
+  } catch { /* first start, or nothing to bring back */ }
+}
+
 export async function init() {
   if (!isNative || started) return;
   started = true;
   plugin('GameCenter').signIn().then((r) => { signedIn = r.signedIn; console.log(`Game Center: ${signedIn}`); }).catch(() => {});
   startAds();
 }
+
+// Google's services sometimes don't answer at all. Then waiting has to end too.
+export const within = (ms, promise, what) => {
+  let clock;
+  return Promise.race([promise, new Promise((_, no) => { clock = setTimeout(() => no(new Error(`${what}: no answer`)), ms); })]).finally(() => clearTimeout(clock));
+};
 
 async function startAds() {
   const ad = plugin('AdMob');
@@ -26,7 +44,7 @@ async function startAds() {
     let c;
     console.log('ads: asking for consent');
     try {
-      c = await ad.requestConsentInfo();
+      c = await within(15000, ad.requestConsentInfo(), 'consent');
       if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
     } catch (e) {
       console.log(`consent check failed: ${e?.message}`);
@@ -36,7 +54,7 @@ async function startAds() {
     console.log(`ads: consent ${c.status}, allowed ${c.canRequestAds}`);
     choices = c.privacyOptionsRequirementStatus === 'REQUIRED';
     if (!c.canRequestAds) { console.log('no ads: no consent'); return; }
-    await ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' });
+    await within(30000, ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' }), 'start');
     console.log('ads: started');
     canAsk = true;
     load('interstitial');
@@ -49,7 +67,7 @@ async function load(kind) {
   ready[kind] = false;
   try {
     const options = { adId: ADS[kind], isTesting: ADS.test };
-    await (kind === 'rewarded' ? plugin('AdMob').prepareRewardVideoAd(options) : plugin('AdMob').prepareInterstitial(options));
+    await within(60000, kind === 'rewarded' ? plugin('AdMob').prepareRewardVideoAd(options) : plugin('AdMob').prepareInterstitial(options), 'load');
     ready[kind] = true;
     console.log(`${kind} ad ready`);
   } catch (e) { console.log(`${kind} ad failed: ${e?.message}`); setTimeout(() => load(kind), 60000); }

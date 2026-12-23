@@ -39,12 +39,12 @@ export function makeShape(r, which = Math.floor(r() * SHAPES.length)) {
   return p;
 }
 // How far off still counts, in percent points. Stricter with every cut.
-export const margin = (n) => Math.max(0.8, 9 * 0.955 ** n);
+export const margin = (n) => Math.max(1.5, 9 * 0.972 ** n);
 export const points = (off) => Math.round(clamp(100 - off * 6, 0, 100));
 export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11)); // 0: no hurry yet
 
-const TWISTS = { spin: 'It turns', ratio: 'Not half any more', drift: 'It won’t hold still', nails: 'Don’t hit the nails', ghost: 'Look, then remember' };
-const ORDER = [[], ['spin'], ['ratio'], ['nails'], ['drift'], ['ghost']];
+const TWISTS = { spin: 'It turns', ratio: 'Not half any more', drift: 'It won’t hold still', nails: 'Don’t hit the nails', ghost: 'Look, then remember', cover: 'Something is in the way', jelly: 'Wobbly as jelly' };
+const ORDER = [[], ['spin'], ['ratio'], ['nails'], ['drift'], ['ghost'], ['cover'], ['jelly']];
 export const SPAN = 6;
 
 // The line at angle `a` that leaves `share` percent on one side.
@@ -99,7 +99,7 @@ export default {
   ],
   create(k) {
     const allowed = (i) => margin(i) * (1 + k.has('hand') * 0.16 + k.up('hand') * 0.04), hurry = (i) => (seconds(i) ? seconds(i) + k.has('clock') * 2 + k.up('clock') * 0.25 : 0);
-    let tries, r, n, shape, color, st, t, line, halves, marks, spin, angle, dead, why, twist, share, nails, streak, left, dx, clock;
+    let tries, r, n, shape, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null;
     const calm = () => 1 - k.has('slow') * 0.35;
     const cy = () => (k.home ? k.slot.y : k.H * 0.54);
     const has = (x) => twist.includes(x);
@@ -108,13 +108,14 @@ export default {
       const s = Math.floor(n / SPAN);
       if (s < ORDER.length) return ORDER[s];
       const all = Object.keys(TWISTS), a = all[Math.floor(r() * all.length)], b = all[Math.floor(r() * all.length)];
-      return a === b ? [a] : [a, b];
+      const c = s >= 14 ? all[Math.floor(r() * all.length)] : a;
+      return [...new Set([a, b, c])];
     }
-    const spot = (offset = 0) => { const c = Math.cos(angle), s = Math.sin(angle); return ([x, y]) => [x * c - y * s + W / 2 + dx + offset, x * s + y * c + cy()]; };
+    const spot = (offset = 0) => { const c = Math.cos(angle), s = Math.sin(angle); const j = has('jelly') ? Math.sin(clock * 3 * calm()) * 0.22 : 0, u = 1 + j, v = 1 - j * 0.8; return ([x, y]) => [(x * c - y * s) * u + W / 2 + dx + offset, (x * s + y * c) * v + cy()]; };
     const turned = () => shape.map(spot());
     function fresh(quiet) {
       const s = Math.floor(n / SPAN);
-      twist = twists(); angle = dx = clock = 0; line = halves = null; nails = [];
+      twist = twists(); angle = dx = clock = 0; card = has('cover') ? { x: (r() - 0.5) * 90, y: (r() - 0.5) * 110, a: r() * 3 } : null; line = halves = null; nails = [];
       if (k.home || n === 0) twist = [];
       share = has('ratio') ? [30, 40, 25, 35][Math.floor(r() * 4)] : 50;
       spin = has('spin') ? (r() < 0.5 ? -1 : 1) * Math.min(0.3 + n * 0.015, 1.2) * calm() : 0;
@@ -211,6 +212,7 @@ export default {
           path(p, 3, 7); c.fillStyle = 'rgba(0,10,10,.3)'; c.fill();
           path(p); c.fillStyle = color; c.fill(); c.restore(); c.globalAlpha = 1;
         }
+        if (card && !halves) { c.save(); c.translate(W / 2 + card.x, cy() + card.y); c.rotate(card.a); c.fillStyle = 'rgba(0,10,10,.3)'; c.fillRect(-72, -44, 150, 98); c.fillStyle = L.ink; c.fillRect(-75, -50, 150, 98); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.strokeRect(-68, -43, 136, 84); c.restore(); }
         if (!halves) for (const [x, y] of nails.map(spot())) { c.fillStyle = 'rgba(0,10,10,.35)'; c.beginPath(); c.arc(x + 2, y + 4, 9, 0, TAU); c.fill(); c.fillStyle = '#d3d8de'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill(); c.strokeStyle = '#7d858f'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); }
         if (k.playing && !halves) { c.fillStyle = share === 50 ? 'rgba(255,255,255,.75)' : '#ffd23f'; c.font = `${share === 50 ? 24 : 36}px Bricolage, system-ui`; c.fillText(`${share} / ${100 - share}`, W / 2, k.top + 40); }
         if (k.playing && seconds(n) && k.mode !== 'daily' && !halves) { const q = clamp(left / hurry(n), 0, 1); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(95, k.top + 66, 200, 7); c.fillStyle = q < 0.3 ? '#ff7a5c' : '#fff'; c.fillRect(95, k.top + 66, 200 * q, 7); }

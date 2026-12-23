@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const out = await build({
-  stdin: { contents: `export * as kit from './kit.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js';`, resolveDir: 'src' },
+  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js';`, resolveDir: 'src' },
   bundle: true, format: 'esm', platform: 'node', loader: { '.woff2': 'empty' }, write: false,
 });
 const dir = mkdtempSync(join(tmpdir(), 'pa-')), file = join(dir, 'games.mjs');
 writeFileSync(file, out.outputFiles[0].text);
-export const { kit, games, progress, cut, gum, sheep, pile, dangle } = await import(file);
+export const { kit, native, games, progress, cut, gum, sheep, pile, dangle } = await import(file);
 rmSync(dir, { recursive: true });
 
 const none = () => {};
@@ -94,6 +94,7 @@ export const bots = {
       const good = s.herd.filter(s.wanted), bad = s.herd.filter((o) => !s.wanted(o)); let best = null, bv = 0;
       for (const c of good) for (const r of [38, 55, 75, 95]) {
         const n = good.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r - 6).length, risk = bad.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r + 14 + skill * 22).length;
+        if (s.hedges.some((h) => Math.abs(Math.hypot(h.x - c.x, h.y - c.y) - r) < 26)) continue;
         const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : n / (0.5 + r / 90); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
       }
       if (!best) continue;

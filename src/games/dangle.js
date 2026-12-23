@@ -8,13 +8,14 @@ const SKY = [['#1b1440', '#4b2a78'], ['#132a55', '#2b6a8f'], ['#3b1d4f', '#c2476
 const mix = (a, b, t) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t))})`; };
 
 export const SPAN = 12;
-const PLACES = [['Rooftops', '', []], ['Harbour', 'The lanterns sway', ['bob']], ['Belfry', 'Mind the bats', ['bats']], ['The pass', 'Hold on, it’s windy', ['wind']], ['Old mine', 'Lights out', ['dark']]];
-const EXTRA = ['bob', 'bats', 'wind', 'dark'];
+const PLACES = [['Rooftops', '', []], ['Harbour', 'The lanterns sway', ['bob']], ['Belfry', 'Mind the bats', ['bats']], ['The pass', 'Hold on, it’s windy', ['wind']], ['Old mine', 'Lights out', ['dark']], ['Clock tower', 'Round and round they go', ['spin']], ['Funfair', 'Some lanterns blink', ['blink']]];
+const EXTRA = ['bob', 'bats', 'wind', 'dark', 'spin', 'blink'];
 // After the last place they come round again, two dangers at a time.
 export function place(s) {
   if (s < PLACES.length) return PLACES[s];
-  const a = EXTRA[s % 4], b = EXTRA[(s + 1 + (Math.floor(s / 4) % 3)) % 4];
-  return [`Night ${s - PLACES.length + 2}`, 'Two troubles at once', a === b ? [a] : [a, b]];
+  const NAMES = { bob: 'swaying', bats: 'bats', wind: 'wind', dark: 'darkness', spin: 'circling', blink: 'blinking' }, n = s - PLACES.length;
+  const a = EXTRA[n % 6], b = EXTRA[(n + 1 + (Math.floor(n / 6) % 5)) % 6];
+  return [`Night ${n + 2}`, `${NAMES[a][0].toUpperCase()}${NAMES[a].slice(1)} and ${NAMES[b]}`, [a, b]];
 }
 
 export default {
@@ -65,13 +66,13 @@ export default {
         if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });
         if (has.includes('bats') && k.rand() < 0.6) bats.push({ x: mid, y0: low + 40 + k.rand() * 90, y: -99, s: k.rand() * 6 });
       }
-      return { x, y, y0: y, bob: has.includes('bob') ? 26 + hard * 22 : 0, i, lit: 0, burn: 0, life: burnTime(i) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
+      return { x, y, y0: y, x0: x, bob: has.includes('bob') ? 26 + hard * 22 : 0, spin: has.includes('spin') ? (i % 2 ? 1 : -1) * 30 : 0, blink: has.includes('blink') && i % 2 === 0, i, lit: 0, burn: 0, life: burnTime(i) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
     }
     const fill = () => { while (lamps[lamps.length - 1].x < cam + W * 2.4) lamps.push(lamp(lamps.length ? lamps[lamps.length - 1].i + 1 : 0)); };
     function target() { // the lantern the next thread would reach
       let best = null, bd = 1e9;
       for (const l of lamps) {
-        if (l.burn >= l.life) continue;
+        if (l.burn >= l.life || l.off) continue;
         const dx = l.x - p.x, d = Math.hypot(dx, l.y - p.y);
         if (d < REACH + k.has('reach') * 45 + k.up('reach') * 9 && dx > -30 && l.y < p.y + 20) { const v = d + (dx < 20 ? 160 : 0); if (v < bd) { bd = v; best = l; } }
       }
@@ -106,7 +107,11 @@ export default {
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
       update(dt, state) {
         time += dt; dark += ((here.includes('dark') ? 1 : 0) - dark) * Math.min(1, dt * 1.5);
-        for (const l of lamps) if (l.bob) l.y = l.y0 + Math.sin(time * 1.7 + l.i * 2) * l.bob;
+        for (const l of lamps) {
+          l.y = l.y0 + Math.sin(time * 1.7 + l.i * 2) * l.bob + Math.sin(time * 1.5 * Math.sign(l.spin) + l.i) * Math.abs(l.spin);
+          l.x = l.x0 + Math.cos(time * 1.5 * Math.sign(l.spin) + l.i) * Math.abs(l.spin);
+          l.off = l.blink && rope?.l !== l && (time * 0.8 + l.i * 0.37) % 1 > 0.62;
+        }
         for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
         if (state === 'home' || waiting) return;
@@ -175,7 +180,7 @@ export default {
         c.save(); c.translate(-cam, 0);
         const aim = k.playing && !rope ? target() : null;
         for (const l of lamps) {
-          const left = 1 - l.burn / l.life, sway = Math.sin(time * 1.4 + l.i) * 3;
+          const left = l.off ? 0 : 1 - l.burn / l.life, sway = Math.sin(time * 1.4 + l.i) * 3;
           c.strokeStyle = 'rgba(12,6,34,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(l.x, -20); c.lineTo(l.x + sway, l.y - 16); c.stroke();
           if (left > 0) {
             const R = 34 + (l === aim ? 22 : 0) + l.lit * 26, gl = c.createRadialGradient(l.x + sway, l.y, 4, l.x + sway, l.y, R);

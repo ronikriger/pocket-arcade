@@ -11,8 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm test
@@ -25,8 +26,9 @@ jobs:
       matrix:
         game: [loopsheep, cuddlepile, gumpanic, dangle, cleancut]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm run build && node scripts/ios.mjs ${{ matrix.game }}
       - name: Build
@@ -48,18 +50,20 @@ jobs:
           # A fresh simulator can take minutes before it starts anything, so try until the app is up.
           UP=0
           for i in 1 2 3 4 5 6; do
-            xcrun simctl launch --console-pty "$PHONE" "$APP" > app.log 2>&1 &
-            for j in 1 2 3 4 5 6; do sleep 5; if xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null; then UP=1; break 2; fi; done
+            xcrun simctl launch --console-pty "$PHONE" "$APP" > "app-$i.log" 2>&1 &
+            for j in 1 2 3 4 5 6 7 8 9 10 11 12; do sleep 5; if xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null; then UP=1; break 2; fi; done
           done
+          cat app-*.log > app.log
           [ $UP = 1 ] || { say error "never started: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
-          sleep 75
+          sleep 90
+          cat app-*.log > app.log
           xcrun simctl io "$PHONE" screenshot screen.png
           say notice "log: $(grep -E 'ad ready|ad failed|ads:|consent|Game Center:|rror|AdMob|Google|UMP' app.log | cut -c1-200 | awk '!seen[$0]++' | head -25 | tr '\n' ';')"
           # The picture, small, in pieces: annotations can be read where artifacts can't.
           sips -Z 520 -s format jpeg -s formatOptions 35 screen.png --out small.jpg > /dev/null
           { base64 -i small.jpg | tr -d '\n'; echo; } | fold -w 3900 | head -8 | nl -n rz -w 2 -s : | while read -r PART; do say notice "picture $PART"; done
           xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null || { say error "stopped by itself: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: ${{ matrix.game }}

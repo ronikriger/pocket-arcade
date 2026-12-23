@@ -3,14 +3,16 @@
 import font from '@fontsource/chango/files/chango-latin-400-normal.woff2';
 import { TAU, W, clamp } from '../kit.js';
 
-export const jackpot = (lv) => lv % 5 === 0;
-export const tight = (lv) => lv > 5 && lv % 4 === 2;
-export const tacks = (lv) => (lv < 3 || jackpot(lv) ? 0 : Math.min(1 + Math.floor((lv - 3) / 2), 6));
-export const hornets = (lv) => (lv < 6 || jackpot(lv) ? 0 : Math.min(1 + Math.floor((lv - 6) / 4), 3));
-export const goal = (lv) => Math.min(33 + lv, 43);
-export const breaths = (lv) => (jackpot(lv) ? 3 : Math.max(14 - Math.floor(lv / 3), 10));
-export const wasps = (lv) => (jackpot(lv) ? 4 : Math.min(1 + Math.floor((lv + 1) / 2), 7));
-export const speed = (lv) => Math.min(135 + lv * 13, 360);
+export const queen = (lv) => lv % 10 === 0;
+export const jackpot = (lv) => lv % 10 === 5;
+export const drift = (lv) => (lv < 8 || lv % 2 || queen(lv) ? 0 : Math.min(8 + lv, 32)); // how fast tacks move, on every other level
+export const tight = (lv) => lv > 5 && lv % 4 === 2 && !queen(lv);
+export const tacks = (lv) => (lv < 3 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 3) / 4), 4));
+export const hornets = (lv) => (lv < 6 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 6) / 8), 2));
+export const goal = (lv) => (queen(lv) ? 30 : Math.min(33 + lv * 0.6, 40) - (tight(lv) ? 3 : 0));
+export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 - Math.floor(lv / 6), 12) - Math.min(Math.floor(Math.max(0, lv - 24) / 6), 4) + (tight(lv) ? 2 : 0));
+export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 2) / 3), 5) - (hornets(lv) > 1 ? 1 : 0));
+export const speed = (lv) => Math.min(140 + lv * 7, 270) + Math.max(0, lv - 24) * 7;
 
 export default {
   id: 'gumpanic', name: 'Gum Panic', tag: 'Blow it big. Let go before the wasps get there.', hint: 'Hold to blow. Let go to keep it.',
@@ -52,25 +54,26 @@ export default {
     const pace = () => speed(lv) * (1 - k.has('slow') * 0.12 - k.up('slow') * 0.025), target = () => goal(lv) - k.has('goal') * 4;
     let tough, spikes, stars, big, lv, lives, air, bubbles, bugs, grow, fill, st, t, time, clean, shown;
     const box = { x: 12, y: 0, w: W - 24, h: 0 };
-    const measure = () => { const slim = lv && tight(lv); box.w = slim ? W - 120 : W - 24; box.x = (W - box.w) / 2; box.y = k.top + 38; box.h = Math.min(k.H - box.y - 40, 600); if (k.home) { box.h = Math.min(k.slot.h, 330); box.y = k.slot.y - box.h / 2; } };
+    const measure = () => { const slim = lv && tight(lv); box.w = slim ? W - 120 : W - 24; box.x = (W - box.w) / 2; box.y = k.top + 38; box.h = Math.min(k.H - box.y - 24, 620); if (k.home) { box.h = Math.min(k.slot.h, 330); box.y = k.slot.y - box.h / 2; } };
     function level(n) {
       lv = n; measure(); air = breaths(n) + (jackpot(n) ? 0 : k.has('air') * 2 + Math.ceil(k.up('air') / 2)); tough = k.has('tough'); big = big || 0; bubbles = []; grow = null; fill = 0; shown = 0; st = 'play'; clean = true;
       const free = (gap) => { for (let i = 0; i < 60; i++) { const q = { x: box.x + 45 + k.rand() * (box.w - 90), y: box.y + 45 + k.rand() * (box.h - 90) }; if ([...spikes, ...stars].every((o) => Math.hypot(o.x - q.x, o.y - q.y) > gap)) return q; } return null; };
       spikes = []; stars = [];
-      if (!k.home) { for (let i = 0; i < Math.ceil(tacks(n) / (1 + k.has('tacks'))); i++) { const q = free(95); if (q) spikes.push(q); } for (let i = 0; i < (n < 2 ? 0 : jackpot(n) ? 5 : 2 + k.has('star')); i++) { const q = free(60); if (q) stars.push(q); } }
+      if (!k.home) { for (let i = 0; i < Math.ceil(tacks(n) / (1 + k.has('tacks'))); i++) { const q = free(95); if (q) { const a = k.rand() * TAU; spikes.push({ ...q, vx: Math.cos(a) * drift(n), vy: Math.sin(a) * drift(n) }); } } for (let i = 0; i < (n < 2 ? 0 : jackpot(n) ? 5 : 2 + k.has('star')); i++) { const q = free(60); if (q) stars.push(q); } }
       const count = wasps(n) + hornets(n);
       bugs = Array.from({ length: count }, (_, i) => { const a = k.rand() * TAU; return { x: box.x + 30 + k.rand() * (box.w - 60), y: box.y + 30 + k.rand() * (box.h * 0.5), vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace(), angry: i >= wasps(n) }; });
-      if (k.playing) { k.peak('level', n); if (n > 1) k.stage(jackpot(n) ? 'Jackpot!' : `Level ${n}`, jackpot(n) ? '3 breaths, triple points' : n === 3 ? 'Don’t touch the tacks' : n === 6 ? 'Hornets chase your bubble' : tight(n) ? 'A tight box' : '', n % 2 === 1); }
+      if (queen(n) && !k.home) bugs.push({ x: box.x + box.w / 2, y: box.y + 50, vx: pace() * 0.5, vy: pace() * 0.35, r: 24, lay: 5 });
+      if (k.playing) { k.peak('level', n); if (n > 1) k.stage(jackpot(n) ? 'Jackpot!' : queen(n) ? 'The queen' : `Level ${n}`, queen(n) ? 'Fill the box before she fills it' : n === 8 ? 'The tacks are moving' : jackpot(n) ? '3 breaths, triple points' : n === 3 ? 'Don’t touch the tacks' : n === 6 ? 'Hornets chase your bubble' : tight(n) ? 'A tight box' : '', n % 2 === 1); }
       if (k.playing) label();
     }
-    const label = () => k.sub(lv === 1 && k.newbie ? 'Hold to blow. Let go to keep it.' : jackpot(lv) ? 'Jackpot: blow them huge' : `Level ${lv}`);
+    const label = () => k.sub(lv === 1 && k.newbie && bubbles.length < 3 ? 'Hold to blow. Let go to keep it.' : `${jackpot(lv) ? 'Jackpot' : queen(lv) ? 'Queen' : `Level ${lv}`}: ${air === 1 ? '1 breath' : `${air} breaths`} left`);
     function keep() {
       const b = grow; grow = null; if (!b) return;
       bubbles.push({ ...b, squash: 0.3 });
       const pc = ((Math.PI * b.r * b.r) / (box.w * box.h)) * 100, isBig = pc > 5; big = isBig ? big + 1 : 0;
       const inBubble = stars.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) < b.r), pts = Math.max(1, Math.round((pc * pc * 0.6 + pc) * (jackpot(lv) ? 3 : 1) * (1 + Math.min(Math.max(0, big - 1), 8) * 0.15) * (isBig ? 1 + k.has('greed') * 0.25 : 1))) + inBubble.length * 10 * lv;
       if (isBig) k.count('big'); k.peak('streak', big); k.peak('size', Math.floor(pc));
-      if (inBubble.length) { k.count('stars', inBubble.length); stars = stars.filter((s) => !inBubble.includes(s)); if (!jackpot(lv)) air += inBubble.length; k.pop(b.x, b.y - 30, jackpot(lv) ? 'Star!' : 'Star! +1 breath', '#b81d5f', 22); k.sfx.win(); for (const s of inBubble) k.burst(s.x, s.y, ['#ffd23f', '#fff'], 14, 240); }
+      if (inBubble.length) { k.count('stars', inBubble.length); stars = stars.filter((s) => !inBubble.includes(s)); if (!jackpot(lv)) { air += inBubble.length; label(); } k.pop(b.x, b.y - 30, jackpot(lv) ? 'Star!' : 'Star! +1 breath', '#b81d5f', 22); k.sfx.win(); for (const s of inBubble) k.burst(s.x, s.y, ['#ffd23f', '#fff'], 14, 240); }
       if (big > 2) k.pop(b.x, b.y + 28, `${big} big in a row`, '#b81d5f', 17);
       fill += pc; k.add(pts); k.sfx.note(Math.min(12, Math.round(pc))); k.buzz(pc > 6 ? 'heavy' : 'light');
       if (pc > 5) { k.pop(b.x, b.y, pc > 13 ? `Huge! +${pts}` : `+${pts}`, '#4a1942', 20 + pc); k.shake(pc * 0.5); }
@@ -84,14 +87,14 @@ export default {
       if (air > 0 || lives <= 0) return;
       lives--; clean = false; k.sfx.fail(); k.buzz('error'); k.shake(8);
       if (lives <= 0) { k.over({ note: `Out of breath on level ${lv}` }); return; }
-      air = 4; k.pop(W / 2, box.y + box.h / 2, 'Out of breath!', '#ff3d8b', 30);
+      air = 4; label(); k.pop(W / 2, box.y + box.h / 2, 'Out of breath!', '#ff3d8b', 30);
     }
     return {
       reset() { lives = 3; time = 0; big = 0; level(1); if (!k.playing) { [[-105, -70, 54, 0], [62, -30, 82, 3], [-70, 78, 62, 2], [118, 98, 42, 4]].forEach(([x, y, r, i]) => bubbles.push({ x: W / 2 + x, y: k.slot.y + y * (box.h / 330), r: r * (box.h / 330), c: k.look.gum[i % k.look.gum.length], squash: 0 })); } },
       resize: measure,
       revive() { lives = 1; air = Math.max(air, 5); st = 'play'; grow = null; label(); },
       boosted(id) {
-        if (id === 'life') lives++; if (id === 'air') air += 2; if (id === 'tough') tough = 1;
+        if (id === 'life') lives++; if (id === 'air') { air += 2; label(); } if (id === 'tough') tough = 1;
         if (id === 'slow') for (const w of bugs) { w.vx *= 0.88; w.vy *= 0.88; }
         if (id === 'tacks') spikes = spikes.slice(0, Math.ceil(spikes.length / 2));
       },
@@ -99,7 +102,7 @@ export default {
         if (st !== 'play' || grow) return;
         x = clamp(x, box.x + 7, box.x + box.w - 7); y = clamp(y, box.y + 7, box.y + box.h - 7);
         if (bubbles.some((b) => Math.hypot(b.x - x, b.y - y) < b.r + 6)) { k.sfx.tick(); return; }
-        air--;
+        air--; label();
         grow = { x, y, r: 5, c: k.look.gum[Math.floor(k.rand() * k.look.gum.length)] };
       },
       up() { keep(); },
@@ -109,13 +112,15 @@ export default {
         time += dt; t += dt; shown = (shown || 0) + (fill - (shown || 0)) * Math.min(1, dt * 10);
         for (const b of bubbles) b.squash = Math.max(0, b.squash - dt);
         if (state === 'over') return;
+        for (const s of spikes) if (s.vx || s.vy) { s.x += s.vx * dt; s.y += s.vy * dt; if (s.x < box.x + 16) s.vx = Math.abs(s.vx); if (s.x > box.x + box.w - 16) s.vx = -Math.abs(s.vx); if (s.y < box.y + 16) s.vy = Math.abs(s.vy); if (s.y > box.y + box.h - 16) s.vy = -Math.abs(s.vy); for (const b of bubbles) { const e = Math.hypot(s.x - b.x, s.y - b.y) || 1, m = b.r + 13; if (e < m) { const nx = (s.x - b.x) / e, ny = (s.y - b.y) / e, v = s.vx * nx + s.vy * ny; s.x = b.x + nx * m; s.y = b.y + ny * m; if (v < 0) { s.vx -= 2 * v * nx; s.vy -= 2 * v * ny; } } } }
+        const boss = bugs.find((w) => w.lay); if (boss && state === 'play' && st === 'play' && (boss.lay -= dt) <= 0) { boss.lay = 6; if (bugs.length < 6) { const a = k.rand() * TAU; bugs.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace() }); k.burst(boss.x, boss.y, '#ffb400', 10); k.sfx.tick(); } }
         for (const w of bugs) {
           if (w.angry && grow) { const a = Math.atan2(grow.y - w.y, grow.x - w.x), v = pace() * 0.85, e = Math.min(1, dt * 2.6); w.vx += (Math.cos(a) * v - w.vx) * e; w.vy += (Math.sin(a) * v - w.vy) * e; }
           w.x += w.vx * dt; w.y += w.vy * dt;
-          if (w.x < box.x + 9) { w.x = box.x + 9; w.vx = Math.abs(w.vx); } if (w.x > box.x + box.w - 9) { w.x = box.x + box.w - 9; w.vx = -Math.abs(w.vx); }
-          if (w.y < box.y + 9) { w.y = box.y + 9; w.vy = Math.abs(w.vy); } if (w.y > box.y + box.h - 9) { w.y = box.y + box.h - 9; w.vy = -Math.abs(w.vy); }
+          const e0 = w.r || 9; if (w.x < box.x + e0) { w.x = box.x + e0; w.vx = Math.abs(w.vx); } if (w.x > box.x + box.w - e0) { w.x = box.x + box.w - e0; w.vx = -Math.abs(w.vx); }
+          if (w.y < box.y + e0) { w.y = box.y + e0; w.vy = Math.abs(w.vy); } if (w.y > box.y + box.h - e0) { w.y = box.y + box.h - e0; w.vy = -Math.abs(w.vy); }
           for (const b of bubbles) {
-            const dx = w.x - b.x, dy = w.y - b.y, d = Math.hypot(dx, dy) || 1, m = b.r + 9;
+            const dx = w.x - b.x, dy = w.y - b.y, d = Math.hypot(dx, dy) || 1, m = b.r + (w.r || 9);
             if (d < m) { const nx = dx / d, ny = dy / d, v = w.vx * nx + w.vy * ny; w.x = b.x + nx * m; w.y = b.y + ny * m; if (v < 0) { w.vx -= 2 * v * nx; w.vy -= 2 * v * ny; b.squash = 0.2; } }
           }
         }
@@ -126,7 +131,7 @@ export default {
         }
         if (!grow || state !== 'play') return;
         grow.r += (62 + grow.r * 0.55) * (1 + k.has('fast') * 0.2 + k.up('fast') * 0.04) * dt;
-        const hit = bugs.find((w) => Math.hypot(w.x - grow.x, w.y - grow.y) < grow.r + 7) || spikes.find((s) => Math.hypot(s.x - grow.x, s.y - grow.y) < grow.r + 9);
+        const hit = bugs.find((w) => Math.hypot(w.x - grow.x, w.y - grow.y) < grow.r + (w.r ? w.r - 3 : 7)) || spikes.find((s) => Math.hypot(s.x - grow.x, s.y - grow.y) < grow.r + 9);
         if (hit && tough) { tough = 0; k.pop(grow.x, grow.y, 'Bounced!', '#b81d5f', 26); if (hit.vx !== undefined) { hit.vx *= -1; hit.vy *= -1; } keep(); return; }
         if (hit) {
           big = 0; clean = false; if (!jackpot(lv)) lives--; k.burst(grow.x, grow.y, [grow.c, '#fff'], 30, 340, 8); k.shake(13); k.freeze(0.07); k.sfx.fail(); k.buzz('error'); k.pop(grow.x, grow.y, 'Pop!', '#ff3d8b', 36); grow = null; label();
@@ -151,15 +156,15 @@ export default {
           c.save(); c.translate(w.x, w.y); c.scale(w.vx < 0 ? -1 : 1, 1); c.rotate(Math.sin(time * 9 + w.x * 0.02) * 0.15);
           c.fillStyle = 'rgba(255,255,255,.85)'; const f = Math.sin(time * 60) * 0.5; c.beginPath(); c.ellipse(-2, -10, 5, 10, -0.5 + f, 0, TAU); c.ellipse(4, -10, 4.5, 9, 0.4 + f, 0, TAU); c.fill();
           c.fillStyle = '#4a1942'; c.beginPath(); c.moveTo(-12, -3); c.lineTo(-21, 1); c.lineTo(-12, 4); c.fill();
-          if (w.angry) c.scale(1.18, 1.18); c.fillStyle = w.angry ? '#ff3b2f' : '#ffb400'; c.beginPath(); c.ellipse(0, 0, 14, 9.5, 0, 0, TAU); c.fill();
+          if (w.r) c.scale(2.3, 2.3); if (w.angry) c.scale(1.18, 1.18); c.fillStyle = w.angry ? '#ff3b2f' : '#ffb400'; c.beginPath(); c.ellipse(0, 0, 14, 9.5, 0, 0, TAU); c.fill();
           c.fillStyle = '#4a1942'; c.fillRect(-7, -8.4, 4, 16.8); c.fillRect(0, -9.3, 4, 18.6); c.beginPath(); c.arc(11, -1, 6, 0, TAU); c.fill();
-          c.fillStyle = '#fff'; c.beginPath(); c.arc(13, -2.5, 2.2, 0, TAU); c.fill(); c.restore();
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(13, -2.5, 2.2, 0, TAU); c.fill();
+          if (w.r) { c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(6, -6); c.lineTo(5, -13); c.lineTo(9, -10); c.lineTo(11, -15); c.lineTo(13, -10); c.lineTo(17, -13); c.lineTo(16, -6); c.fill(); }
+          c.restore();
         }
         if (k.playing) {
           const g = jackpot(lv) ? 60 : target(), y = box.y - 22; c.fillStyle = 'rgba(74,25,66,.14)'; c.beginPath(); c.roundRect(12, y, 290, 12, 6); c.fill();
           c.fillStyle = '#ff3d8b'; c.beginPath(); c.roundRect(12, y, Math.max(12, 290 * clamp(shown / g, 0, 1)), 12, 6); c.fill();
-          c.fillStyle = '#4a1942'; c.font = '17px Chango, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.fillText(air === 1 ? '1 breath left' : `${air} breaths left`, W / 2, box.y + box.h + 20);
           if (lives > 3) { c.fillStyle = '#4a1942'; c.font = '14px Chango, system-ui'; c.fillText(`x${lives}`, 354, y + 7); }
           for (let i = 0; i < (lives > 3 ? 1 : 3); i++) { c.fillStyle = i < lives ? '#ff3d8b' : 'rgba(74,25,66,.18)'; c.beginPath(); c.arc(326 + i * 22, y + 6, 8, 0, TAU); c.fill(); }
         }

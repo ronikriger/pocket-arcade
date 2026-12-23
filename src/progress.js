@@ -4,6 +4,23 @@ export const needed = (level) => 90 + 45 * level; // experience from this level 
 export const roundXp = (score, par) => Math.min(160, Math.round(12 + 48 * Math.sqrt(score / par)));
 export const GOAL_XP = 45;
 
+// Whatever was saved, by whichever version: something the game can go on with.
+const whole = (v, least = 0) => (Number.isFinite(v) && v >= least ? Math.floor(v) : least);
+export function repair(saved, goals) {
+  const s = saved && typeof saved === 'object' ? saved : {}, base = fresh();
+  const active = Array.isArray(s.active) && s.active.length === 3 && new Set(s.active).size === 3 && s.active.every((i) => Number.isInteger(i) && i >= 0 && i < goals.length) ? s.active : base.active;
+  const level = whole(s.level, 1);
+  return {
+    level, active,
+    xp: Math.min(whole(s.xp), needed(level) - 1),
+    next: whole(s.next) % goals.length,
+    tiers: Object.fromEntries(goals.map((_, i) => [i, whole(s.tiers?.[i])])),
+    have: [0, 1, 2].map((i) => (active === s.active ? whole(s.have?.[i]) : 0)),
+  };
+}
+export const amounts = (saved, items, most) => Object.fromEntries(items.map(({ id, max }) => [id, Math.min(whole(saved?.[id]), max ?? most)]).filter(([, n]) => n));
+export const number = (v) => whole(v);
+
 export const fresh = () => ({ xp: 0, level: 1, tiers: {}, active: [0, 1, 2], next: 3, have: [0, 0, 0] });
 
 // A goal is { stat, text: 'Skip {n} lanterns', steps: [3, 8, 20], total? }. Beyond its steps it keeps growing.
@@ -47,4 +64,6 @@ export function offer(boosts, have, level, rand, all = false) {
 
 // Upgrades stay for good. Every game has three, with five steps each.
 export const PRICES = [40, 100, 220, 450, 900];
+// A little extra for the first round of a day, growing over a week of days in a row.
+export const streakCoins = (days) => 5 * Math.min(Math.max(days, 0), 7);
 export const coinsFor = (score, par, stage) => (score > 0 ? Math.round(5 + 9 * Math.sqrt(Math.min(score / par, 9)) + 2 * Math.min(stage, 12)) : 0);

@@ -64,6 +64,15 @@ await Promise.all(ids.map(async (id) => {
   const s = await phone(id, 375, 667); // the smallest iPhone still sold and used
   await s.click('.home .btn'); await wait(500);
   await s.screenshot({ path: `shots/${id}-small.png` });
+  // Late stages, to look at.
+  for (const n of { loopsheep: [7, 9, 13], cuddlepile: [6, 7, 12], gumpanic: [8, 10, 16], dangle: [6, 7, 9], cleancut: [7, 8, 15] }[id]) {
+    await s.evaluate((q) => { globalThis.app.home(); globalThis.app.play('main'); globalThis.app.g.jump(q); }, n); await wait(80); await pick(s);
+    if (id === 'cuddlepile') for (let i = 0; i < 9; i++) { await s.evaluate((q) => globalThis.app.g.shoot(q * 2.1), i); await wait(390); }
+    if (id === 'dangle') { await s.mouse.move(180, 400); await s.mouse.down(); }
+    await wait(700); await s.screenshot({ path: `shots/${id}-late${[7, 6, 8].includes(n) && n === { loopsheep: 7, cuddlepile: 6, gumpanic: 8, dangle: 6, cleancut: 7 }[id] ? 1 : n === { loopsheep: 9, cuddlepile: 7, gumpanic: 10, dangle: 7, cleancut: 8 }[id] ? 2 : 3}.png` });
+    await s.mouse.up();
+  }
+  await s.evaluate(() => { globalThis.app.home(); globalThis.app.play('main'); }); await wait(200);
   // The other pages, and how it looks for somebody who has played for a while.
   await s.evaluate(() => { globalThis.app.k.over({ note: 'Test' }); }); await wait(1100);
   await s.screenshot({ path: `shots/${id}-smallover.png` });

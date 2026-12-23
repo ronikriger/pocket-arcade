@@ -27,7 +27,8 @@ jobs:
       game: ${{ steps.read.outputs.GAME }}
       ready: ${{ steps.key.outputs.ready }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
       - id: read
         run: |
           grep -E '^(GAME|UPLOAD|STEPS)=' .github/ship.env >> "$GITHUB_OUTPUT"
@@ -55,9 +56,10 @@ jobs:
       PROJECT: build/${{ needs.plan.outputs.game }}/ios/App/App.xcodeproj
       PARTS: .=build/${{ needs.plan.outputs.game }}/ios/App/App/App.entitlements
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm test && npm run build && node scripts/ios.mjs "$GAME"
 
@@ -67,7 +69,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q "pyjwt[crypto]" requests
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q "pyjwt[crypto]==2.15.1" requests==2.34.2
           "$RUNNER_TEMP/py/bin/python" -u scripts/ship/store.py register
 
       - name: Write the key
@@ -171,8 +173,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
-      - run: pip install -q "pyjwt[crypto]" requests
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - run: pip install -q "pyjwt[crypto]==2.15.1" requests==2.34.2
       - name: Run steps
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

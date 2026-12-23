@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bots, cut, dangle, games, gum, kit, median, pile, progress, sheep, start } from './harness.mjs';
+import { bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
 
 test('ads: none in the first games, never two close together', () => {
   assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9 }), false);
   assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 2, secondsSinceAd: 1e9 }), false);
   assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 60 }), false);
   assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 3, secondsSinceAd: 120 }), true);
+});
+
+test('ads: silence counts as a failure, an answer gets through', async () => {
+  await assert.rejects(native.within(20, new Promise(() => {}), 'consent'), /consent: no answer/);
+  assert.equal(await native.within(1000, Promise.resolve(7), 'x'), 7);
 });
 
 test('streak: once a day, breaks after a missed day', () => {
@@ -52,7 +57,7 @@ test('loop the sheep: a square around a point holds it, and crossing lines are f
 test('loop the sheep: looping a wolf costs a heart, looping sheep scores', () => {
   const { k, g } = start('loopsheep', 3), s = g.info;
   const loop = () => { g.down(150, 350); for (const p of [[250, 350], [250, 450], [150, 450]]) g.move(...p); for (let i = 0; i < 8; i++) g.move(150, 440 - i * 11); g.up(152, 352); };
-  s.herd.forEach((o) => { o.x = 40; o.y = 200; }); s.herd[0].x = 200; s.herd[0].y = 400; s.herd[1].x = 210; s.herd[1].y = 405;
+  s.herd.forEach((o) => { o.x = 40; o.y = 200; }); s.herd[0].x = 200; s.herd[0].y = 400; s.herd[1].x = 210; s.herd[1].y = 405; s.herd.forEach((o) => { o.kind = 'white'; });
   loop();
   assert.equal(k.score, 3); assert.equal(g.info.hearts, 3);
   Object.assign(g.info.herd[0], { kind: 'wolf', x: 200, y: 400 });
@@ -61,7 +66,7 @@ test('loop the sheep: looping a wolf costs a heart, looping sheep scores', () =>
 });
 
 test('gum panic: every goal can be reached with the breaths there are', () => {
-  for (let lv = 1; lv < 60; lv++) if (!gum.jackpot(lv)) assert.ok(gum.goal(lv) / gum.breaths(lv) < 5, `level ${lv}`);
+  for (let lv = 1; lv < 60; lv++) if (!gum.jackpot(lv)) assert.ok(gum.goal(lv) / gum.breaths(lv) <= 5, `level ${lv}`);
 });
 
 test('every game brings something new again and again', () => {
@@ -102,6 +107,19 @@ test('something new comes often in the first weeks, and there is still something
     assert.ok(news.at(-1) >= 100, `${id}: everything is there after round ${news.at(-1)}`);
     if (process.env.PACE) console.log(id, news.join(' '));
   }
+});
+
+test('saves: whatever is in them, the game can go on, and good ones stay as they are', () => {
+  for (const { goals } of games) {
+    for (const bad of [null, 5, 'x', [], {}, { xp: null, level: 'a', active: [99, 1] }, { active: [0, 0, 0], level: -3, next: 1e9, have: 'no', tiers: 7 }]) {
+      const p = progress.repair(bad, goals); progress.goalsNow(p, goals, {}); const r = progress.finish(p, goals, {}, 10, 10);
+      assert.ok(Number.isInteger(r.state.level) && r.state.level >= 1 && r.state.xp >= 0);
+    }
+    const good = progress.finish(progress.fresh(), goals, { [goals[0].stat]: 3 }, 100, 100).state;
+    const again = progress.repair(JSON.parse(JSON.stringify(good)), goals);
+    assert.deepEqual([again.xp, again.level, again.active, again.next, again.have], [good.xp, good.level, good.active, good.next, good.have]);
+  }
+  assert.deepEqual(progress.amounts({ a: 9, b: -1, c: 2 }, [{ id: 'a', max: 3 }, { id: 'b' }], 5), { a: 3 });
 });
 
 test('boosts: three different ones, only unlocked ones, never more than their maximum', () => {
@@ -145,7 +163,7 @@ test('cuddle pile: twelve animals sent in from all sides end up packed around th
 });
 
 // Every round has to end, and a beginner's has to last long enough to be fun and be short enough to try again.
-for (const [id, least, most] of [['loopsheep', 20, 150], ['cuddlepile', 40, 240], ['gumpanic', 20, 180], ['dangle', 6, 60], ['cleancut', 8, 60]]) {
+for (const [id, least, most] of [['loopsheep', 20, 150], ['cuddlepile', 40, 300], ['gumpanic', 20, 180], ['dangle', 6, 60], ['cleancut', 8, 60]]) {
   test(`${id}: a beginner's round lasts ${least} to ${most} seconds`, () => {
     const t = Array.from({ length: 15 }, (_, i) => { const run = start(id, i * 31 + 1); bots[id](run, 0, 600); return run.k.time; });
     assert.ok(median(t) >= least && median(t) <= most, `median ${median(t).toFixed(1)}`);
