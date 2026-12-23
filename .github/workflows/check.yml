@@ -54,10 +54,10 @@ jobs:
           [ $UP = 1 ] || { say error "never started: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
           sleep 40
           xcrun simctl io "$PHONE" screenshot screen.png
-          say notice "log: $(grep -E 'ad ready|Game Center:|rror' app.log | cut -c1-160 | sort | uniq -c | head -12 | tr '\n' ';')"
+          say notice "log: $(grep -E 'ad ready|ad failed|consent|Game Center:|rror' app.log | cut -c1-160 | sort | uniq -c | head -12 | tr '\n' ';')"
           # The picture, small, in pieces: annotations can be read where artifacts can't.
           sips -Z 520 -s format jpeg -s formatOptions 35 screen.png --out small.jpg > /dev/null
-          base64 -i small.jpg | tr -d '\n' | fold -w 3900 | head -8 | nl -n rz -w 2 -s : | while read -r PART; do say notice "picture $PART"; done
+          { base64 -i small.jpg | tr -d '\n'; echo; } | fold -w 3900 | head -8 | nl -n rz -w 2 -s : | while read -r PART; do say notice "picture $PART"; done
           xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null || { say error "stopped by itself: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()

@@ -16,18 +16,29 @@ export async function init() {
   if (!isNative || started) return;
   started = true;
   plugin('GameCenter').signIn().then((r) => { signedIn = r.signedIn; console.log(`Game Center: ${signedIn}`); }).catch(() => {});
+  startAds();
+}
+
+async function startAds() {
   const ad = plugin('AdMob');
   try {
     // Consent first (Google's form where the law wants one), ads after.
-    let c = await ad.requestConsentInfo();
-    if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
+    let c;
+    try {
+      c = await ad.requestConsentInfo();
+      if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
+    } catch (e) {
+      console.log(`consent check failed: ${e?.message}`);
+      if (!ADS.test) throw e; // real ads never without an answer
+      c = { canRequestAds: true };
+    }
     choices = c.privacyOptionsRequirementStatus === 'REQUIRED';
-    if (!c.canRequestAds) return;
+    if (!c.canRequestAds) { console.log('no ads: no consent'); return; }
     await ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' });
     canAsk = true;
     load('interstitial');
     load('rewarded');
-  } catch { /* offline: the games work without ads */ }
+  } catch { setTimeout(startAds, 60000); } // probably offline: the games work without ads, and this tries again
 }
 
 async function load(kind) {
@@ -38,7 +49,7 @@ async function load(kind) {
     await (kind === 'rewarded' ? plugin('AdMob').prepareRewardVideoAd(options) : plugin('AdMob').prepareInterstitial(options));
     ready[kind] = true;
     console.log(`${kind} ad ready`);
-  } catch { setTimeout(() => load(kind), 60000); }
+  } catch (e) { console.log(`${kind} ad failed: ${e?.message}`); setTimeout(() => load(kind), 60000); }
 }
 
 export async function interstitial(toast) {
