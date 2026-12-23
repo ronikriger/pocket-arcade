@@ -9,7 +9,7 @@ const browser = await chromium.launch();
 const problems = [];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // A new stage asks for a boost first: take one.
-const pick = async (p) => { if (await p.evaluate(() => globalThis.app.state === 'choose')) { await wait(450); await p.click('.picks button:first-child'); await wait(80); } };
+const pick = async (p) => { if (await p.evaluate(() => globalThis.app.state === 'choose')) { await wait(780); await p.click('.picks button:first-child'); await wait(80); } };
 async function phone(id, w = 390, h = 844) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true });
   page.setDefaultTimeout(5000);
@@ -21,7 +21,7 @@ async function phone(id, w = 390, h = 844) {
 }
 const drag = async (p, a, b) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 3 }); await p.mouse.move(...b, { steps: 3 }); };
 const playing = {
-  async cleancut(p) { await drag(p, [60, 300], [330, 640]); await p.screenshot({ path: 'shots/cleancut-aim.png' }); await p.mouse.up(); await wait(420); },
+  async cleancut(p) { const l = await p.evaluate(() => { const g = globalThis.app.g, q = g.polygon, a = 0.6, d = q.map(([x, y]) => x * Math.cos(a) + y * Math.sin(a)).sort((m, n) => m - n); let lo = d[0], hi = d.at(-1); const line = (v) => [[Math.cos(a) * v - Math.sin(a) * 60, Math.sin(a) * v + Math.cos(a) * 60], [Math.cos(a) * v - Math.sin(a) * 420, Math.sin(a) * v + Math.cos(a) * 420]]; const xs = q.map((e) => e[0]), ys = q.map((e) => e[1]); let left = 0, all = 0; const count = (v) => { left = all = 0; for (let x = Math.min(...xs); x < Math.max(...xs); x += 4) for (let y = Math.min(...ys); y < Math.max(...ys); y += 4) { let hit = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i][1] > y !== q[j][1] > y && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) hit = !hit; if (hit) { all++; if (x * Math.cos(a) + y * Math.sin(a) < v) left++; } } return left / all; }; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (count(m) < 0.5) lo = m; else hi = m; } return line(lo).map(([x, y]) => [Math.max(5, Math.min(385, x)), y]); }); await drag(p, ...l); await p.screenshot({ path: 'shots/cleancut-aim.png' }); await p.mouse.up(); await wait(420); },
   async dangle(p) { for (let i = 0; i < 3; i++) { await p.mouse.move(200, 500); await p.mouse.down(); await wait(620); if (i === 2) return; await p.mouse.up(); await wait(260); } },
   async cuddlepile(p) { for (let i = 0; i < 22; i++) { const a = i * 2.1; await drag(p, [195, 300], [195 + Math.cos(a) * 170, 440 + Math.sin(a) * 170]); await p.mouse.up(); await wait(400); } },
   async gumpanic(p) { for (const [x, y] of [[100, 260], [280, 300], [180, 480], [300, 560]]) { await p.mouse.move(x, y); await p.mouse.down(); await wait(560); if (y < 560) await p.mouse.up(); await wait(100); } },
@@ -55,7 +55,7 @@ await Promise.all(ids.map(async (id) => {
   if (!score) problems.push(`${id}: played by touch, but the score is still 0`);
   await pick(p);
   await p.evaluate(() => globalThis.app.k.over({ note: 'Test' }));
-  await wait(1100);
+  await wait(1900);
   await p.screenshot({ path: `shots/${id}-over.png` });
   await p.click('.over .btn:has-text("Again")');
   await wait(300);
@@ -74,7 +74,7 @@ await Promise.all(ids.map(async (id) => {
   }
   await s.evaluate(() => { globalThis.app.home(); globalThis.app.play('main'); }); await wait(200);
   // The other pages, and how it looks for somebody who has played for a while.
-  await s.evaluate(() => { globalThis.app.k.over({ note: 'Test' }); }); await wait(1100);
+  await s.evaluate(() => { globalThis.app.k.over({ note: 'Test' }); }); await wait(1900);
   await s.screenshot({ path: `shots/${id}-smallover.png` });
   await s.evaluate((g) => { localStorage.setItem(`${g}.progress`, JSON.stringify({ xp: 100, level: 7, tiers: {}, active: [1, 2, 3], next: 4, have: [0, 0, 0] })); localStorage.setItem(`${g}.best.main`, '1234'); localStorage.setItem(`${g}.games`, '20'); }, id);
   await s.reload(); await wait(500);
@@ -86,11 +86,12 @@ await Promise.all(ids.map(async (id) => {
   await s.click('.home .btn:has-text("Today")'); await wait(300);
   if ((await s.evaluate(() => globalThis.app.k.mode)) !== 'daily') problems.push(`${id}: today's run does not start`);
   // Second chance: watch the ad, go on with the same score, and don't get the offer twice.
-  const die = async () => { await pick(s); await s.evaluate(() => { globalThis.app.k.add(5); globalThis.app.k.over({ note: 'Test' }); }); await wait(1100); };
+  const die = async () => { await pick(s); await s.evaluate(() => { globalThis.app.k.add(5); globalThis.app.k.over({ note: 'Test' }); }); await wait(1900); };
   await s.evaluate(() => { globalThis.app.home(); globalThis.app.play('main'); }); await die();
   const level = () => s.evaluate((g) => { const p = JSON.parse(localStorage.getItem(`${g}.progress`)); return p.level * 10000 + p.xp; }, id);
   const was = await level();
   await s.click('.over .btn:has-text("Keep going")'); await wait(1300);
+  if (await s.evaluate(() => document.querySelector('.hud').hidden)) problems.push(`${id}: no score on the screen after the second chance`);
   if ((await s.evaluate(() => `${globalThis.app.state} ${globalThis.app.k.score >= 5}`)) !== 'play true') problems.push(`${id}: no second chance after the ad`);
   await die();
   if (await s.locator('.over .btn:has-text("Keep going")').count()) problems.push(`${id}: a second chance is offered twice`);
@@ -100,9 +101,9 @@ await Promise.all(ids.map(async (id) => {
   await s.click('.small button:has-text("Upgrades")'); await wait(350);
   await s.screenshot({ path: `shots/${id}-shop.png` });
   await s.click('.looks button:first-child');
-  if ((await s.evaluate((g) => JSON.parse(localStorage.getItem(`${g}.coins`)), id)) !== 460) problems.push(`${id}: buying doesn't take the coins`);
+  if ((await s.evaluate((g) => JSON.parse(localStorage.getItem(`${g}.coins`)), id)) !== 475) problems.push(`${id}: buying doesn't take the coins`);
   await s.click('.page .btn:has-text("Play")'); await wait(200);
-  await s.evaluate(() => globalThis.app.k.stage('Stage 2', 'Something new', true)); await wait(450);
+  await s.evaluate(() => globalThis.app.k.stage('Stage 2', 'Something new', true)); await wait(780);
   await s.screenshot({ path: `shots/${id}-choose.png` });
   await s.click('.picks button:first-child'); await wait(200);
   if ((await s.evaluate(() => globalThis.app.state)) !== 'play') problems.push(`${id}: stuck after choosing a boost`);

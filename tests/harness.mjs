@@ -17,7 +17,7 @@ export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0,
     store: { get: (_, f) => f, set: none }, sfx: new Proxy({}, { get: () => none }),
-    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none,
+    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, blame: none,
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);
@@ -53,7 +53,7 @@ export const bots = {
         const same = g.balls.filter((b) => b.t === g.held && !b.ice).sort((a, b) => Math.hypot(b.x, b.y) - Math.hypot(a.x, a.y))[0];
         const a = same && k.rand() < 0.35 + skill * 0.6 ? Math.atan2(same.y, same.x) + (k.rand() - 0.5) * (1 - skill) : k.rand() * 6.28;
         g.shoot(a);
-        for (let i = 0; i < 25 + (1 - skill) * 30; i++) step();
+        for (let i = 0; i < (25 + (1 - skill) * 30) * (k.slow || 1); i++) step();
       } else step();
     }
   },
@@ -62,7 +62,7 @@ export const bots = {
     while (!k.ended && k.time < limit) {
       const s = g.info; think -= 1 / 60;
       const eta = (x, y, r) => Math.min(...s.bugs.map((w) => (Math.hypot(w.x - x, w.y - y) - r - 7) / (Math.hypot(w.vx, w.vy) + 90)));
-      if (s.grow) { if (s.spikes.some((q) => Math.hypot(q.x - s.grow.x, q.y - s.grow.y) < s.grow.r + 13 + skill * 6) || eta(s.grow.x, s.grow.y, s.grow.r) < 0.05 + skill * 0.14 + k.rand() * 0.06) { g.up(); think = 0.2 + (1 - skill) * 0.4; } } else if (s.st === 'play' && think <= 0) {
+      if (s.grow) { if (s.spikes.some((q) => Math.hypot(q.x - s.grow.x, q.y - s.grow.y) < s.grow.r + 13 + skill * 6) || eta(s.grow.x, s.grow.y, s.grow.r) < 0.1 + (k.rand() - 0.5) * (0.06 + (1 - skill) * 0.22)) { g.up(); think = (0.2 + (1 - skill) * 0.4) * (k.slow || 1); } } else if (s.st === 'play' && think <= 0) {
         let best = null, bv = 0.25;
         for (let i = 0; i < 6 + skill * 30; i++) {
           const x = s.box.x + 10 + k.rand() * (s.box.w - 20), y = s.box.y + 10 + k.rand() * (s.box.h - 20);
@@ -78,7 +78,7 @@ export const bots = {
     while (!k.ended && k.time < limit) {
       step();
       if (g.phase !== 'aim') continue;
-      for (let i = 0; i < 70 - skill * 25; i++) step();
+      for (let i = 0; i < (70 - skill * 25) * (k.slow || 1); i++) step();
       if (g.phase !== 'aim') continue;
       const p = g.polygon, tries = Array.from({ length: 1 + Math.round(skill * 8) }, () => cut.solve(p, k.rand() * 6.28, g.share));
       const [a, b] = tries.sort((x, y) => Math.min(99, ...g.nails.map((n) => cut.reach(n, y))) - Math.min(99, ...g.nails.map((n) => cut.reach(n, x))))[0];
@@ -90,7 +90,7 @@ export const bots = {
     while (!k.ended && k.time < limit) {
       const s = g.info; step();
       if (s.st !== 'play') continue;
-      for (let i = 0; i < 26 - skill * 16; i++) step(); // looking for the next bunch
+      for (let i = 0; i < (26 - skill * 16) * (k.slow || 1); i++) step(); // looking for the next bunch
       const good = s.herd.filter(s.wanted), bad = s.herd.filter((o) => !s.wanted(o)); let best = null, bv = 0;
       for (const c of good) for (const r of [38, 55, 75, 95]) {
         const n = good.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r - 6).length, risk = bad.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r + 14 + skill * 22).length;

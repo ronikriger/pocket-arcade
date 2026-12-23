@@ -9,7 +9,7 @@ export function day(n) {
   const rules = n % 2 === 0 || n < 3 ? [] : n < 11 ? [['black'], ['night'], ['hedge'], ['run']][(n - 3) / 2] : later[((n - 11) / 2) % later.length];
   return {
     rules,
-    need: Math.min(5 + n * 2, 26) - rules.length * 3,
+    need: Math.min(4 + Math.floor(n * 1.7), 21) - rules.length * 3,
     hedges: rules.includes('hedge') ? 4 : 0,
     sheep: Math.min(8 + n, 17),
     wolves: n < 2 ? 0 : Math.min(1 + Math.floor((n - 2) / 2), 5),
@@ -72,10 +72,10 @@ export default {
     { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f' },
   ],
   create(k) {
-    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1;
-    const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 44, y1: k.H - 34 });
+    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false;
+    const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: k.H - 34 });
     const animal = (kind, edge) => {
-      const f = field(), a = k.rand() * TAU, side = Math.floor(k.rand() * 4);
+      const f = field(), a = k.rand() * TAU, side = [0, 1, 3][Math.floor(k.rand() * 3)]; // never from above: that is where the numbers are
       const x = edge ? [f.x0 - 40, f.x1 + 40, f.x0 + k.rand() * (f.x1 - f.x0), f.x0 + k.rand() * (f.x1 - f.x0)][side] : f.x0 + 20 + k.rand() * (f.x1 - f.x0 - 40);
       const y = edge ? [f.y0 + k.rand() * (f.y1 - f.y0), f.y0 + k.rand() * (f.y1 - f.y0), f.y0 - 40, f.y1 + 40][side] : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40);
       return { kind, x, y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, a, turn: k.rand() * 2, hop: k.rand() * 6, scare: 0, life: kind === 'gold' ? 9 : 1e9 };
@@ -100,12 +100,14 @@ export default {
       if (hearts <= 0) k.over({ note: `Day ${n}` });
     }
     function close(loop) {
-      const all = herd.filter((o) => inside(loop, o.x, o.y));
-      if (!all.length) return;
+      const mx = loop.reduce((s, q) => s + q[0], 0) / loop.length, my = loop.reduce((s, q) => s + q[1], 0) / loop.length;
+      // A sheep on the line counts as in. A wolf on the line doesn't.
+      const all = herd.filter((o) => { if (inside(loop, o.x, o.y)) return true; const e = Math.hypot(mx - o.x, my - o.y) || 1; return o.kind !== 'wolf' && o.kind !== 'bull' && wanted(o) && inside(loop, o.x + ((mx - o.x) / e) * 13, o.y + ((my - o.y) / e) * 13); });
+      if (!all.length) { let size = 0; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) size += loop[j][0] * loop[i][1] - loop[i][0] * loop[j][1]; if (Math.abs(size) > 1800) { k.pop(mx, my, 'Nobody in there', '#21340c', 22); k.sfx.tick(); } return; }
       const cx = all.reduce((s, o) => s + o.x, 0) / all.length, cy = all.reduce((s, o) => s + o.y, 0) / all.length;
       for (const o of all) o.scare = 0.9;
       if (all.some((o) => o.kind === 'wolf') && k.has('pass') && !forgiven) { forgiven = true; k.pop(cx, cy, 'Good wolf', '#21340c', 28); return; }
-      if (all.some((o) => o.kind === 'wolf')) { hurt('Wolf!', cx, cy); return; }
+      if (all.some((o) => o.kind === 'wolf')) { const w = all.find((o) => o.kind === 'wolf'); k.blame(w.x, w.y); hurt('Wolf!', cx, cy); return; }
       if (all.some((o) => o.kind === 'bull')) { chain = 0; k.pop(cx, cy, 'Too strong!', '#21340c', 28); k.sfx.thud(); return; }
       if (all.some((o) => !wanted(o))) { chain = 0; k.pop(cx, cy, 'Wrong wool!', '#21340c', 28); k.sfx.tick(); k.buzz('medium'); return; }
       chain++; chainT = 4;
@@ -123,7 +125,7 @@ export default {
         k.pop(W / 2, k.H * 0.5, `Day done! +${bonus}`, '#21340c', 38); k.sfx.win(); k.buzz('success');
       } else for (let i = 0; i < m; i++) herd.push(animal(wool(), true));
     }
-    function trim() { let len = 0; for (let i = path.length - 1; i > 0; i--) { len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (len > d.rope) { path = path.slice(i); break; } } }
+    function trim() { let len = 0; for (let i = path.length - 1; i > 0; i--) { len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (len > d.rope) { path = path.slice(i); cutOff = true; break; } } }
     function add(p) {
       const last = path[path.length - 1];
       if (!last) { path.push(p); return; }
@@ -135,13 +137,14 @@ export default {
       path.push(p); trim();
     }
     return {
-      reset() { herd = []; hearts = 3; time = 0; chain = chainT = 0; t = 0; start(1); if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i })); },
+      reset() { started = false; herd = []; hearts = 3; time = 0; chain = chainT = 0; t = 0; start(1); if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i })); },
       revive() { hearts = Math.max(hearts, 1); left = Math.max(left, 15); path = []; label(); },
       boosted(id) { const was = full; tune(); left += full - was; if (id === 'heart') hearts++; },
-      down(x, y) { if (st === 'play') path = [[x, y]]; },
+      down(x, y) { if (st === 'play') { path = [[x, y]]; cutOff = false; started = true; } },
       move(x, y) { if (st === 'play' && path.length) add([x, y]); },
       up(x, y, cancelled) {
         if (!cancelled && path.length > 7 && Math.hypot(path[0][0] - x, path[0][1] - y) < 64) { const loop = path; path = []; close(loop); }
+        else if (!cancelled && path.length > 14 && n < 4) k.pop(x, y - 30, cutOff ? 'Rope too short' : 'Close the loop', '#21340c', 22);
         path = [];
       },
       jump: (n) => { herd = []; start(n); for (const o of herd) if (o.kind !== 'bull') { o.x = 60 + k.rand() * 270; o.y = k.top + 110 + k.rand() * (k.H - k.top - 230); } },
@@ -152,7 +155,7 @@ export default {
         if (state === 'over') return;
         const f = field(), tip = path[path.length - 1];
         if (state === 'play' && st === 'play') {
-          left -= dt; chainT -= dt; if (chainT <= 0) chain = 0;
+          if (started) left -= dt; chainT -= dt; if (chainT <= 0) chain = 0;
           if (left < warned - 1 && left < 6) { warned = Math.ceil(left); k.sfx.tick(); k.buzz('light'); }
           if (left <= 0) { left = 0; k.sfx.fail(); k.buzz('error'); k.over({ note: `Day ${n}: ${got} of ${d.need}` }); return; }
         }

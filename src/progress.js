@@ -48,7 +48,7 @@ export function finish(p, goals, run, score, par, bonus = 0) {
     q.active[slot] = q.next;
     q.have[slot] = 0;
   });
-  const gained = (score > 0 ? roundXp(score, par) : 0) + done * GOAL_XP + bonus;
+  const gained = (score > 0 ? roundXp(score, par) : 8) + done * GOAL_XP + bonus;
   q.xp += gained;
   while (q.xp >= needed(q.level)) { q.xp -= needed(q.level); q.level++; }
   return { state: q, gained, done, now, levels: q.level - p.level };
@@ -62,8 +62,8 @@ export function offer(boosts, have, level, rand, all = false) {
   return out;
 }
 
-// Upgrades stay for good. Every game has three, with five steps each.
-export const PRICES = [40, 100, 220, 450, 900];
+// Upgrades stay for good. Every game has three, with seven steps each.
+export const PRICES = [25, 50, 90, 160, 280, 500, 850];
 // A little extra for the first round of a day, growing over a week of days in a row.
 export const streakCoins = (days) => 5 * Math.min(Math.max(days, 0), 7);
 export const coinsFor = (score, par, stage) => (score > 0 ? Math.round(5 + 9 * Math.sqrt(Math.min(score / par, 9)) + 2 * Math.min(stage, 12)) : 0);

@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
 
 test('ads: none in the first games, never two close together', () => {
-  assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9 }), false);
-  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 2, secondsSinceAd: 1e9 }), false);
-  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 60 }), false);
-  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 3, secondsSinceAd: 120 }), true);
+  assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9, playedSinceAd: 1e9 }), false);
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 2, secondsSinceAd: 1e9, playedSinceAd: 1e9 }), false);
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 60, playedSinceAd: 1e9 }), false);
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 3, secondsSinceAd: 120, playedSinceAd: 90 }), true);
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 1e9, playedSinceAd: 40 }), false, 'after a few very short rounds');
 });
 
 test('ads: silence counts as a failure, an answer gets through', async () => {
@@ -140,7 +141,7 @@ test('every boost does something: the game asks for it by name', async () => {
 });
 
 test('every round still ends with everything unlocked and bought', () => {
-  for (const id of Object.keys(bots)) for (let i = 0; i < 4; i++) { const run = start(id, i * 13 + 1, { level: 20, upgrades: 5 }); bots[id](run, 0.5, 1500); assert.ok(run.k.ended, `${id} goes on for ever`); }
+  for (const id of Object.keys(bots)) for (let i = 0; i < 4; i++) { const run = start(id, i * 13 + 1, { level: 20, upgrades: 7 }); bots[id](run, 0.5, 1500); assert.ok(run.k.ended, `${id} goes on for ever`); }
 });
 
 test('every goal uses a count that its game really makes', () => {
