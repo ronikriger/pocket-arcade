@@ -61,8 +61,8 @@ export default {
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
     const floor = () => k.H + 30;
     function lamp(i) {
-      const prev = lamps[lamps.length - 1], hard = Math.min(i / 55, 1), gap = 140 + hard * 75 + k.rand() * (i < 3 ? 45 : 110);
-      const x = prev ? prev.x + gap : 235, y = k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : 0.24) + hard * 0.08)), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      const prev = lamps[lamps.length - 1], hard = Math.min(i / 55, 1), gap = 128 + hard * 70 + k.rand() * (i < 3 ? 50 : 150);
+      const x = prev ? prev.x + gap : 235, y = k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : 0.3) + hard * 0.05)), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
       if (prev && !k.home) {
         const mid = (x + prev.x) / 2, low = Math.max(y, prev.y);
         if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });

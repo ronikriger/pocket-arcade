@@ -186,10 +186,11 @@ test('cuddle pile: twelve animals sent in from all sides end up packed around th
   }
 });
 
+const LEVEL = { loopsheep: 0.5, cuddlepile: 0.6, gumpanic: 4.5, dangle: 0.75, cleancut: 0.85 }; // as in scripts/players.mjs: matched to the playtesters
 // Every round has to end, and a beginner's has to last long enough to be fun and be short enough to try again.
 for (const [id, least, most] of [['loopsheep', 20, 150], ['cuddlepile', 40, 300], ['gumpanic', 20, 180], ['dangle', 6, 60], ['cleancut', 8, 60]]) {
   test(`${id}: a beginner's round lasts ${least} to ${most} seconds`, () => {
-    const t = Array.from({ length: 15 }, (_, i) => { const run = start(id, i * 31 + 1); bots[id](run, 0, 600); return run.k.time; });
+    const t = Array.from({ length: 15 }, (_, i) => { const run = start(id, i * 31 + 1); bots[id](run, 0.22 - LEVEL[id], 600); return run.k.time; });
     assert.ok(median(t) >= least && median(t) <= most, `median ${median(t).toFixed(1)}`);
   });
 }

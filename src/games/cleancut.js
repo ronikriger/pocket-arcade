@@ -123,7 +123,7 @@ export default {
       kind = n === 0 && k.mode !== 'daily' ? 0 : (kind + 1 + Math.floor(r() * (SHAPES.length - 1))) % SHAPES.length; // never the same kind twice in a row
       if (n < 4 && k.mode !== 'daily' && (kind === 2 || kind === 8)) kind = 4; // corners and crosses later: they fool beginners
       shape = makeShape(r, kind);
-      if (has('drift')) shape = shape.map(([x, y]) => [x * 0.78, y * 0.78]);
+      if (has('drift')) shape = shape.map(([x, y]) => [x * 0.94, y * 0.94]);
       if (has('nails')) for (let go = 0; go < 80 && nails.length < Math.min(1 + Math.floor(s / 4), 3) - k.has('nails'); go++) {
         const p = [(r() - 0.5) * 220, (r() - 0.5) * 240];
         const inShape = area(side(shape, p, [p[0] + 1, p[1]], 1)) > 1500 && within(shape, p), more = [...nails, p];
@@ -137,7 +137,7 @@ export default {
         k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `  +${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
         if (n === 12 && !quiet) k.pop(W / 2, cy() + 205, 'Now against the clock', '#ffd23f', 24);
         k.peak('stage', s + 1);
-        if (k.newbie && n === 2 * SPAN) tries = Math.max(tries, 1);
+        if (n && n % SPAN === 0 && !quiet) tries = Math.max(tries, 1); // every stage forgives one bad cut
         if (n && n % SPAN === 0 && !quiet) k.stage(`Stage ${s + 1}`, s < ORDER.length ? TWISTS[ORDER[s][0]] : twist.map((x) => TWISTS[x]).join(' + '), true);
       }
     }
