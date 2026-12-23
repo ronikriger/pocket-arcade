@@ -387,22 +387,25 @@ def leaderboards():
     pages, app = plan_of("listing.json"), the_app()
     found = call("GET", f"/v1/apps/{app['id']}/gameCenterDetail", ok_missing=True)
     detail = (found or {}).get("data") or create("gameCenterDetails", {}, app=ref("apps", app["id"]))
-    have = {b["attributes"]["vendorIdentifier"]: b for b in every(f"/v1/gameCenterDetails/{detail['id']}/gameCenterLeaderboards")}
-    tomorrow = time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() + 86400))
-    for board, name, more in (("best", "Best score", {}), ("daily", "Today's run", {"recurrenceStartDate": tomorrow, "recurrenceDuration": "P1D", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"})):
-        key = f"{pages['bundleId']}.{board}"
-        if key in have:
-            continue
-        made = create("gameCenterLeaderboards", {"defaultFormatter": "INTEGER", "referenceName": name, "vendorIdentifier": key,
-                                                 "submissionType": "BEST_SCORE", "scoreSortType": "DESC", **more},
-                      gameCenterDetail=ref("gameCenterDetails", detail["id"]))
-        create("gameCenterLeaderboardLocalizations", {"locale": "en-US", "name": name}, gameCenterLeaderboard=ref("gameCenterLeaderboards", made["id"]))
-        create("gameCenterLeaderboardReleases", None, gameCenterDetail=ref("gameCenterDetails", detail["id"]), gameCenterLeaderboard=ref("gameCenterLeaderboards", made["id"]))
-        print("  ranking added:", name)
+    # First, or Apple refuses to release a ranking.
     version = draft_version(app, pages["version"])
     if not (call("GET", f"/v1/appStoreVersions/{version['id']}/gameCenterAppVersion", ok_missing=True) or {}).get("data"):
         create("gameCenterAppVersions", None, appStoreVersion=ref("appStoreVersions", version["id"]))
         print("  Game Center switched on for this version")
+    have = {b["attributes"]["vendorIdentifier"]: b for b in every(f"/v1/gameCenterDetails/{detail['id']}/gameCenterLeaderboards")}
+    tomorrow = time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime(time.time() + 86400))
+    for board, name, more in (("best", "Best score", {}), ("daily", "Today's run", {"recurrenceStartDate": tomorrow, "recurrenceDuration": "P1D", "recurrenceRule": "FREQ=DAILY;INTERVAL=1"})):
+        key = f"{pages['bundleId']}.{board}"
+        made = have.get(key)
+        if made and every(f"/v1/gameCenterLeaderboards/{made['id']}/releases"):
+            continue
+        made = made or create("gameCenterLeaderboards", {"defaultFormatter": "INTEGER", "referenceName": name, "vendorIdentifier": key,
+                                                 "submissionType": "BEST_SCORE", "scoreSortType": "DESC", **more},
+                      gameCenterDetail=ref("gameCenterDetails", detail["id"]))
+        if not every(f"/v1/gameCenterLeaderboards/{made['id']}/localizations"):
+            create("gameCenterLeaderboardLocalizations", {"locale": "en-US", "name": name}, gameCenterLeaderboard=ref("gameCenterLeaderboards", made["id"]))
+        create("gameCenterLeaderboardReleases", None, gameCenterDetail=ref("gameCenterDetails", detail["id"]), gameCenterLeaderboard=ref("gameCenterLeaderboards", made["id"]))
+        print("  ranking added:", name)
 
 
 def listing():
