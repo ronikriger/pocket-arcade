@@ -2,9 +2,12 @@
 
 `.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. The store script comes from Orbit; `register` and `leaderboards` are new here and haven't met Apple yet, so read their log the first time.
 
+Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-apple.md`.
+
 ## Once for all games (Roni)
 1. The secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` in this repo (Settings, Secrets and variables, Actions). The same three as for Orbit.
 2. An AdMob account.
+3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. AdMob limits ads without it.
 
 ## Once per game
 1. `GAME=<game>`, `UPLOAD=0`, `STEPS=register`: the bundle ID `com.ronikriger.<game>` with Game Center.

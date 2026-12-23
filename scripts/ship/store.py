@@ -421,6 +421,8 @@ def listing():
         print(locale)
         name = {"name": page["name"], "subtitle": page["subtitle"], "privacyPolicyUrl": pages["privacy"]}
         text = {k: page[k] for k in ("description", "keywords", "promotionalText", "whatsNew") if k in page} | {"supportUrl": pages["support"]}
+        if "marketing" in pages:  # AdMob looks for app-ads.txt on this site
+            text["marketingUrl"] = pages["marketing"]
         if locale in names:
             update(names[locale], **name)
         else:

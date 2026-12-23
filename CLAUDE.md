@@ -4,6 +4,7 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 
 ## Before you change anything
 - What people have now: nothing yet. Update this line with every release.
+- Next: launch Loop the Sheep. Waiting for Roni: AdMob ids, the site for `app-ads.txt`, the App Store key. Every step: `docs/setup-admob-apple.md`.
 - Publish, submit or spend money only when Roni says so.
 - Keys (`*.p8`, `.env`) stay out of chat, logs and commits. This repo is public: everything pushed can be read by anyone.
 
