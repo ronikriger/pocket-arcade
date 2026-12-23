@@ -1,0 +1,8 @@
+{
+  "name": "pa-game-center",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Game Center sign-in, leaderboards and the rating question",
+  "peerDependencies": { "@capacitor/core": ">=9.0.0" },
+  "capacitor": { "ios": { "src": "ios" } }
+}

@@ -1,0 +1,183 @@
+# Uploads the app to App Store Connect and keeps the store page in step with store/<game>/.
+# Runs only when .github/ship.env changes. How to use it: docs/release.md
+name: Ship
+
+on:
+  push:
+    paths:
+      - ".github/ship.env"
+
+concurrency:
+  group: ship
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SCHEME: App
+
+jobs:
+  plan:
+    name: Read what to do
+    runs-on: ubuntu-latest
+    outputs:
+      upload: ${{ steps.read.outputs.UPLOAD }}
+      steps: ${{ steps.read.outputs.STEPS }}
+      game: ${{ steps.read.outputs.GAME }}
+      ready: ${{ steps.key.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: read
+        run: |
+          grep -E '^(GAME|UPLOAD|STEPS)=' .github/ship.env >> "$GITHUB_OUTPUT"
+          . .github/ship.env
+          test -f "store/$GAME/listing.json" || { echo "::error::There is no game called $GAME"; exit 1; }
+          # Real players must never get Google's test ads.
+          if [ "$UPLOAD" = 1 ] && [ "$(jq -r ".games.$GAME.ads.app // empty" apps.json)" = "" ]; then echo "::error::$GAME has no AdMob ids in apps.json yet"; exit 1; fi
+      - id: key
+        env:
+          A: ${{ secrets.ASC_KEY_ID }}
+          B: ${{ secrets.ASC_ISSUER_ID }}
+          C: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          if [ -n "$A" ] && [ -n "$B" ] && [ -n "$C" ]; then echo "ready=1" >> "$GITHUB_OUTPUT"; echo "::notice::The App Store key is there."
+          else echo "ready=0" >> "$GITHUB_OUTPUT"; echo "::warning::The App Store key is not in this repo's secrets yet."; fi
+
+  upload:
+    name: Build and upload
+    needs: plan
+    if: needs.plan.outputs.ready == '1' && needs.plan.outputs.upload != '0'
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      GAME: ${{ needs.plan.outputs.game }}
+      PROJECT: build/${{ needs.plan.outputs.game }}/ios/App/App.xcodeproj
+      PARTS: .=build/${{ needs.plan.outputs.game }}/ios/App/App/App.entitlements
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm test && npm run build && node scripts/ios.mjs "$GAME"
+
+      - name: Make sure Apple knows the bundle ID
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q "pyjwt[crypto]" requests
+          "$RUNNER_TEMP/py/bin/python" -u scripts/ship/store.py register
+
+      - name: Write the key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          folder = pathlib.Path.home() / ".appstoreconnect/private_keys"
+          folder.mkdir(parents=True, exist_ok=True)
+          key = folder / f"AuthKey_{os.environ['ASC_KEY_ID'].strip()}.p8"
+          key.write_text(os.environ["ASC_KEY_P8"].strip() + "\n")
+          key.chmod(0o600)
+          PY
+
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath .dd-release \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
+            > archive.log 2>&1 || { grep -E "error:|FAILED" archive.log | sort -u | head -60; exit 1; }
+          tail -3 archive.log
+
+      # The archive is unsigned, so no development certificate is created in the account.
+      # Signing it locally first keeps the entitlements, which the export then carries over.
+      - name: Attach entitlements
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/App.xcarchive/Products/Applications/*.app)
+          ls "$APP" "$APP/PlugIns" "$APP/Frameworks" 2>/dev/null | head -60
+          for F in "$APP"/Frameworks/*; do [ -e "$F" ] && codesign --force --sign - "$F"; done
+          echo "$PARTS" | while IFS='=' read -r PART FILE; do
+            if [ -n "$PART" ]; then codesign --force --sign - ${FILE:+--generate-entitlement-der --entitlements "$FILE"} "$APP/$PART"; fi
+          done
+
+      - name: Sign for the App Store
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, plistlib
+          plistlib.dump({"method": "app-store-connect", "destination": "export", "teamID": os.environ["TEAM"], "signingStyle": "automatic",
+                         "uploadSymbols": True, "manageAppVersionAndBuildNumber": False, "stripSwiftSymbols": True},
+                        open(os.environ["RUNNER_TEMP"] + "/export.plist", "wb"))
+          PY
+          ID=$(echo "$ASC_KEY_ID" | tr -d '[:space:]'); ISS=$(echo "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportPath "$RUNNER_TEMP/out" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_$ID.p8" \
+            -authenticationKeyID "$ID" -authenticationKeyIssuerID "$ISS" \
+            > export.log 2>&1 || { grep -vE "^\s*$" export.log | tail -40; exit 1; }
+          ls -la "$RUNNER_TEMP/out"
+
+      # A wrong signature ships an app that can't sign in, receive notifications or show its widget.
+      - name: Check the signed app
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$RUNNER_TEMP"/out/*.ipa -d "$RUNNER_TEMP/ipa"
+          python3 - <<'PY'
+          import glob, json, os, plistlib, subprocess
+          app = glob.glob(os.environ["RUNNER_TEMP"] + "/ipa/Payload/*.app")[0]
+          parts = dict(line.split("=", 1) for line in os.environ["PARTS"].splitlines() if line)
+          inside = {path[len(app) + 1:] for path in glob.glob(app + "/PlugIns/*.appex")}
+          assert inside == set(parts) - {"."}, f"The app contains {inside or 'no extensions'}, but PARTS in ship.yml says {set(parts) - {'.'} or 'none'}"
+          for part, file in parts.items():
+              wanted = plistlib.load(open(file, "rb")) if file else {}
+              signed = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", f"{app}/{part}"], capture_output=True, check=True).stdout
+              have = plistlib.loads(signed) if signed else {}
+              assert "$(" not in str(wanted), f"{file}: write the values out in full"
+              for key, value in wanted.items():
+                  value = "production" if key == "aps-environment" else value
+                  assert have.get(key) == value, f"{part}: {key} is {have.get(key)}, not {value}"
+              assert not have.get("get-task-allow"), f"{part} is signed for testing"
+          info, page = plistlib.load(open(app + "/Info.plist", "rb")), json.load(open(f"store/{os.environ['GAME']}/listing.json", encoding="utf-8"))
+          for key, name in (("CFBundleIdentifier", "bundleId"), ("CFBundleShortVersionString", "version"), ("CFBundleVersion", "build")):
+              assert info[key] == page[name], f"{key} is {info[key]} in the app and {page[name]} in the listing"
+          subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
+          print("ok", info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"], *inside)
+          PY
+
+      - name: Upload
+        if: needs.plan.outputs.upload == '1'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          ID=$(echo "$ASC_KEY_ID" | tr -d '[:space:]'); ISS=$(echo "$ASC_ISSUER_ID" | tr -d '[:space:]')
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/out/*.ipa -t ios --apiKey "$ID" --apiIssuer "$ISS" 2>&1 | tail -30
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$HOME/.appstoreconnect"
+
+  store:
+    name: App Store page
+    needs: [plan, upload]
+    if: always() && needs.plan.outputs.ready == '1' && needs.plan.outputs.steps != '' && needs.upload.result != 'failure' && needs.upload.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q "pyjwt[crypto]" requests
+      - name: Run steps
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          STEPS: ${{ needs.plan.outputs.steps }}
+          GAME: ${{ needs.plan.outputs.game }}
+        run: python3 -u scripts/ship/store.py $STEPS

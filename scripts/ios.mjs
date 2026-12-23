@@ -31,4 +31,8 @@ edit('App.xcodeproj/project.pbxproj', (s) => s
   .replaceAll('MARKETING_VERSION = 1.0;', `MARKETING_VERSION = ${app.version || '1.0'};`)
   .replaceAll('CURRENT_PROJECT_VERSION = 1;', `CURRENT_PROJECT_VERSION = ${app.build || 1};`));
 cpSync(`icons/${id}.png`, `${root}/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`);
+writeFileSync(`${root}/ios/App/App/App.entitlements`, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>com.apple.developer.game-center</key><true/></dict></plist>
+`); // ship.yml signs with these
 console.log(`${root}/ios/App/App.xcodeproj is ready (${bundle})`);

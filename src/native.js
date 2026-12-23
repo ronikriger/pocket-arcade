@@ -3,24 +3,25 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const isNative = Capacitor.isNativePlatform();
-const plugins = isNative ? Object.fromEntries(['AdMob', 'Haptics', 'Share'].map((name) => [name, registerPlugin(name)])) : {};
+const plugins = isNative ? Object.fromEntries(['AdMob', 'Haptics', 'Share', 'LocalNotifications', 'GameCenter'].map((name) => [name, registerPlugin(name)])) : {};
 const plugin = (name) => plugins[name];
 
 // Google's public test ads. The real ids replace them per game, when Roni has an AdMob account.
 const ADS = globalThis.PA_ADS || { interstitial: 'ca-app-pub-3940256099942544/4411468910', rewarded: 'ca-app-pub-3940256099942544/1712485313', test: true };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-let started = false, canAsk = false;
+let started = false, canAsk = false, signedIn = false, choices = false;
 const ready = { interstitial: false, rewarded: false };
 
 export async function init() {
   if (!isNative || started) return;
   started = true;
+  plugin('GameCenter').signIn().then((r) => { signedIn = r.signedIn; console.log(`Game Center: ${signedIn}`); }).catch(() => {});
   const ad = plugin('AdMob');
-  if (!ad) return;
   try {
     // Consent first (Google's form where the law wants one), ads after.
     let c = await ad.requestConsentInfo();
     if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
+    choices = c.privacyOptionsRequirementStatus === 'REQUIRED';
     if (!c.canRequestAds) return;
     await ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' });
     canAsk = true;
@@ -90,4 +91,32 @@ export async function share(text) {
     if (navigator.share) { await navigator.share({ text }); return 'shared'; }
   } catch (e) { if (isNative || e?.name === 'AbortError') return 'closed'; }
   try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return 'failed'; }
+}
+
+// Game Center. `best` and `daily` are the two leaderboards every game has.
+export const hasBoards = () => signedIn;
+export const showBoards = () => plugin('GameCenter').show().catch(() => {});
+export function submitScore(board, score) {
+  if (signedIn && score > 0) plugin('GameCenter').submit({ board, score }).catch(() => {});
+}
+export function askForReview() {
+  if (isNative) plugin('GameCenter').askForReview().catch(() => {});
+}
+
+// In some countries people may change their answer about ads at any time.
+export const privacyChoices = () => choices;
+export const openPrivacyChoices = () => plugin('AdMob').showPrivacyOptionsForm().catch(() => {});
+
+// One reminder a day for the next week, from tomorrow. Whoever stays away longer isn't bothered any more.
+export async function remind(on, name) {
+  if (!isNative) return false;
+  const n = plugin('LocalNotifications'), ids = [1, 2, 3, 4, 5, 6, 7];
+  try {
+    await n.cancel({ notifications: ids.map((id) => ({ id })) });
+    if (!on) return true;
+    if ((await n.requestPermissions()).display !== 'granted') return false;
+    const at = (days) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(18, 20, 0, 0); return d; };
+    await n.schedule({ notifications: ids.map((id) => ({ id, title: name, body: "Today's run is new. Everyone gets the same one.", schedule: { at: at(id) } })) });
+    return true;
+  } catch { return false; }
 }

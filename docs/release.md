@@ -1,0 +1,25 @@
+# Putting a game in the App Store
+
+`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. The store script comes from Orbit; `register` and `leaderboards` are new here and haven't met Apple yet, so read their log the first time.
+
+## Once for all games (Roni)
+1. The secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` in this repo (Settings, Secrets and variables, Actions). The same three as for Orbit.
+2. An AdMob account.
+
+## Once per game
+1. `GAME=<game>`, `UPLOAD=0`, `STEPS=register`: the bundle ID `com.ronikriger.<game>` with Game Center.
+2. Roni, in App Store Connect: New App with that bundle ID and the name from `store/<game>/listing.json`; price free; category Games; privacy answers (below); a contact under App Review Information.
+3. Roni, in AdMob: an iOS app with one interstitial and one rewarded ad unit, and the European consent message under Privacy & messaging. The three ids go into `apps.json`:
+   `"ads": { "app": "ca-app-pub-…~…", "interstitial": "ca-app-pub-…/…", "rewarded": "ca-app-pub-…/…" }`
+
+## Every release
+1. Raise `version` and `build` in `apps.json` and in `store/<game>/listing.json`. After the first version, add `whatsNew`.
+2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
+3. `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
+4. `UPLOAD=1`, `STEPS=listing leaderboards attach`. Look at the page in App Store Connect.
+5. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
+
+Release the games one at a time, a few days apart. Several alike from one account in one day look like spam to Apple (guideline 4.3).
+
+## Privacy answers
+We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data.

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 const { chromium } = createRequire('/')('playwright');
-const ids = process.argv[2] ? [process.argv[2]] : ['halve', 'silk', 'huddle', 'puff', 'rockfall'];
+const ids = process.argv[2] ? [process.argv[2]] : ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut'];
 await mkdir('shots', { recursive: true });
 const browser = await chromium.launch();
 const problems = [];
@@ -18,11 +18,19 @@ async function phone(id, w = 390, h = 844) {
 }
 const drag = async (p, a, b) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 3 }); await p.mouse.move(...b, { steps: 3 }); };
 const playing = {
-  async halve(p) { await drag(p, [60, 300], [330, 640]); await p.screenshot({ path: 'shots/halve-aim.png' }); await p.mouse.up(); await wait(420); },
-  async silk(p) { for (let i = 0; i < 3; i++) { await p.mouse.move(200, 500); await p.mouse.down(); await wait(620); if (i === 2) return; await p.mouse.up(); await wait(260); } },
-  async huddle(p) { for (let i = 0; i < 22; i++) { const a = i * 2.1; await drag(p, [195, 300], [195 + Math.cos(a) * 170, 440 + Math.sin(a) * 170]); await p.mouse.up(); await wait(400); } },
-  async puff(p) { for (const [x, y] of [[100, 260], [280, 300], [180, 480], [300, 560]]) { await p.mouse.move(x, y); await p.mouse.down(); await wait(560); if (y < 560) await p.mouse.up(); await wait(100); } },
-  async rockfall(p) { for (let i = 0; i < 7; i++) { const go = await p.evaluate((n) => { const g = globalThis.app.g, v = g.view, L = g.layout(); const t = v.tray.findIndex(Boolean); if (t < 0) return null; const c = v.tray[t].cells, w = Math.max(...c.map((q) => q[0])) + 1, h = Math.max(...c.map((q) => q[1])) + 1; for (let y = 7; y >= 0; y--) for (let x = 0; x < 8; x++) if (c.every(([a, b]) => x + a < 8 && y + b < 8 && !v.g[(y + b) * 8 + x + a])) return { from: [65 + t * 130, L.trayY], to: [L.X + (x + w / 2) * L.S, L.Y + (y + h / 2) * L.S + 74] }; }, i); if (!go) { await wait(500); continue; } await drag(p, go.from, go.to); if (i === 6) return; await p.mouse.up(); await wait(550); } },
+  async cleancut(p) { await drag(p, [60, 300], [330, 640]); await p.screenshot({ path: 'shots/cleancut-aim.png' }); await p.mouse.up(); await wait(420); },
+  async dangle(p) { for (let i = 0; i < 3; i++) { await p.mouse.move(200, 500); await p.mouse.down(); await wait(620); if (i === 2) return; await p.mouse.up(); await wait(260); } },
+  async cuddlepile(p) { for (let i = 0; i < 22; i++) { const a = i * 2.1; await drag(p, [195, 300], [195 + Math.cos(a) * 170, 440 + Math.sin(a) * 170]); await p.mouse.up(); await wait(400); } },
+  async gumpanic(p) { for (const [x, y] of [[100, 260], [280, 300], [180, 480], [300, 560]]) { await p.mouse.move(x, y); await p.mouse.down(); await wait(560); if (y < 560) await p.mouse.up(); await wait(100); } },
+  async loopsheep(p) {
+    for (let i = 0; i < 3; i++) {
+      const s = await p.evaluate(() => { const h = globalThis.app.g.info.herd.filter((o) => o.kind === 'white'); const near = (a) => h.filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 58).length; const o = h.sort((a, b) => near(b) - near(a))[0]; return [o.x, o.y]; });
+      const at = (a) => [s[0] + Math.cos(a) * 66, s[1] + Math.sin(a) * 66];
+      await p.mouse.move(...at(0)); await p.mouse.down();
+      for (let j = 1; j <= 15; j++) { await p.mouse.move(...at((j / 15) * 6.6)); if (i === 2 && j === 12) return; }
+      await p.mouse.up(); await wait(200);
+    }
+  },
 };
 await Promise.all(ids.map(async (id) => {
   const p = await phone(id);
@@ -38,7 +46,7 @@ await Promise.all(ids.map(async (id) => {
   if ((await p.evaluate(() => globalThis.app.state)) === 'paused') await p.click('.paused'); else problems.push(`${id}: does not pause`);
   await wait(150);
   if ((await p.evaluate(() => globalThis.app.k.score)) < before) problems.push(`${id}: lost the score in the pause`);
-  if (id === 'huddle' && !(await p.evaluate(() => globalThis.app.g.balls.every((b) => Number.isFinite(b.x))))) problems.push('huddle: animals got lost');
+  if (id === 'cuddlepile' && !(await p.evaluate(() => globalThis.app.g.balls.every((b) => Number.isFinite(b.x))))) problems.push('cuddlepile: animals got lost');
   const score = await p.evaluate(() => globalThis.app.k.score);
   if (!score) problems.push(`${id}: played by touch, but the score is still 0`);
   await p.evaluate(() => globalThis.app.k.over({ note: 'Test' }));
@@ -51,6 +59,18 @@ await Promise.all(ids.map(async (id) => {
   const s = await phone(id, 375, 667); // the smallest iPhone still sold and used
   await s.click('.home .btn'); await wait(500);
   await s.screenshot({ path: `shots/${id}-small.png` });
+  // The other pages, and how it looks for somebody who has played for a while.
+  await s.evaluate(() => { globalThis.app.k.over({ note: 'Test' }); }); await wait(1100);
+  await s.screenshot({ path: `shots/${id}-smallover.png` });
+  await s.evaluate((g) => { localStorage.setItem(`${g}.progress`, JSON.stringify({ xp: 100, level: 7, tiers: {}, active: [1, 2, 3], next: 4, have: [0, 0, 0] })); localStorage.setItem(`${g}.best.main`, '1234'); localStorage.setItem(`${g}.games`, '20'); }, id);
+  await s.reload(); await wait(500);
+  await s.click('.small button:has-text("Looks")'); await wait(350);
+  await s.screenshot({ path: `shots/${id}-looks.png` });
+  await s.click('.looks button:nth-child(3)'); await s.click('.page .btn:has-text("Done")'); await wait(400);
+  await s.screenshot({ path: `shots/${id}-played.png` });
+  await s.click('.small button:has-text("Privacy")'); await s.click('.page .btn:has-text("Done")');
+  await s.click('.home .btn:has-text("Today")'); await wait(300);
+  if ((await s.evaluate(() => globalThis.app.k.mode)) !== 'daily') problems.push(`${id}: today's run does not start`);
   await s.close();
 }));
 await browser.close();

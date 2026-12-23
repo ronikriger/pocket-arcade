@@ -7,20 +7,20 @@ await mkdir('icons', { recursive: true });
 const browser = await chromium.launch();
 // What to photograph, in game units: centre x, centre y (0 to 1 of the height, plus an offset) and width.
 const shots = {
-  halve: { x: 195, h: 0.54, dy: 0, w: 370, set: (a) => { a.g.cutAt([90, 200], [300, 660]); } },
-  silk: { x: 172, h: 0.4, dy: 72, w: 250 },
-  huddle: { x: 195, h: 0.53, dy: 0, w: 235, wait: 1500 },
-  puff: { x: 262, h: 0, dy: 412, w: 215, set: (a) => { const b = a.g.info.bugs; b.length = 1; Object.assign(b[0], { x: 205, y: 348, vx: 0.01, vy: 0 }); } },
-  rockfall: { x: 195, h: 0, dy: 0, w: 178, board: true },
+  cleancut: { x: 195, w: 370, set: (a) => { const y = a.k.slot.y; a.g.cutAt([110, y - 230], [280, y + 230]); } },
+  dangle: { x: 174, dy: -5, w: 178, set: (a) => { Object.defineProperty(a.k, 'slot', { value: { y: 500, h: 170 } }); a.home(); } },
+  cuddlepile: { x: 195, dy: 10, w: 250, wait: 1500 },
+  gumpanic: { x: 240, dy: -20, w: 215, set: (a) => { const b = a.g.info.bugs; b.length = 1; Object.assign(b[0], { x: 163, y: a.k.slot.y - 98, vx: 0.01, vy: 0 }); } },
+  loopsheep: { x: 185, w: 265 },
 };
 await Promise.all(Object.entries(shots).map(async ([id, s]) => {
   const page = await browser.newPage({ viewport: { width: 2340, height: 4680 } });
   await page.goto(pathToFileURL(`dist/${id}/index.html`).href);
   await page.addStyleTag({ content: '.panel,.hud,.corner{display:none!important}' });
+  await page.evaluate(() => globalThis.app.home());
   await page.evaluate(`(${s.set || (() => {})})(globalThis.app)`);
   await page.waitForTimeout(s.wait || 480);
-  const H = await page.evaluate(() => globalThis.app.k.H);
-  const cy = s.board ? await page.evaluate(() => { const l = globalThis.app.g.layout(); return l.Y + l.S * 6; }) : H * s.h + s.dy;
+  const cy = (await page.evaluate(() => globalThis.app.k.slot.y)) + (s.dy || 0);
   const url = await page.evaluate(({ x, cy, w }) => {
     const from = document.querySelector('canvas'), q = from.width / 390, to = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 });
     const c = to.getContext('2d', { alpha: false }); c.imageSmoothingQuality = 'high';

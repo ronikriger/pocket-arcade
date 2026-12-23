@@ -1,0 +1,190 @@
+// Dangle: a spider swings from lantern to lantern. Hold to hang on, let go to fly. Every 12 lanterns a new place with a new danger.
+import font from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2';
+import { TAU, W, clamp } from '../kit.js';
+
+const G = 1150, REACH = 330;
+export const burnTime = (i) => Math.max(1.2, 3 - i * 0.03); // seconds a lantern lasts
+const SKY = [['#1b1440', '#4b2a78'], ['#132a55', '#2b6a8f'], ['#3b1d4f', '#c2476b'], ['#5a2a4a', '#ff9e57'], ['#0d2f3f', '#2fa07f']];
+const mix = (a, b, t) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t))})`; };
+
+export const SPAN = 12;
+const PLACES = [['Rooftops', '', []], ['Harbour', 'The lanterns sway', ['bob']], ['Belfry', 'Mind the bats', ['bats']], ['The pass', 'Hold on, it’s windy', ['wind']], ['Old mine', 'Lights out', ['dark']]];
+const EXTRA = ['bob', 'bats', 'wind', 'dark'];
+// After the last place they come round again, two dangers at a time.
+export function place(s) {
+  if (s < PLACES.length) return PLACES[s];
+  const a = EXTRA[s % 4], b = EXTRA[(s + 1 + (Math.floor(s / 4) % 3)) % 4];
+  return [`Night ${s - PLACES.length + 2}`, 'Two troubles at once', a === b ? [a] : [a, b]];
+}
+
+export default {
+  id: 'dangle', name: 'Dangle', tag: 'Swing from lantern to lantern. Don’t look down.', hint: 'Hold to hang on. Let go to fly.', oneTouch: true,
+  font: { name: 'Baloo', url: font },
+  theme: { bg: '#1b1440', ink: '#fff4dc', accent: '#ffc44d', accentInk: '#3a1c4a', edge: '#c77d1d', r: '999px', veil: 'rgba(20,12,48,.74)' },
+  par: 60,
+  goals: [
+    { stat: 'lamps', total: true, text: 'Pass {n} lanterns', steps: [20, 80, 200, 400, 800] },
+    { stat: 'skips', text: 'Skip {n} lanterns in one round', steps: [2, 5, 10, 16, 24] },
+    { stat: 'flies', total: true, text: 'Catch {n} fireflies', steps: [10, 40, 100, 250, 500] },
+    { stat: 'stage', text: 'Reach place {n}', steps: [2, 3, 4, 5, 6, 8, 10] },
+    { stat: 'score', text: 'Score {n} in one round', steps: [25, 60, 120, 200, 350, 600] },
+    { stat: 'combo', text: 'Skip {n} times in a row', steps: [2, 3, 4, 5, 6] },
+  ],
+  looks: [
+    { name: 'Coral', at: 1, dot: '#ff6f61', body: '#ff6f61', legs: '#ffd3c2', thread: '#fff4dc' },
+    { name: 'Mint', at: 3, dot: '#5fe0b0', body: '#5fe0b0', legs: '#d4ffef', thread: '#b8ffe4' },
+    { name: 'Bumble', at: 6, dot: '#ffd23f', body: '#ffd23f', legs: '#fff', thread: '#ffd23f', stripes: '#3a1c4a' },
+    { name: 'Ghost', at: 10, dot: '#f4f1ff', body: '#f4f1ff', legs: '#cfc6ff', thread: '#cfc6ff' },
+    { name: 'Neon', at: 15, dot: '#ff3df0', body: '#ff3df0', legs: '#3dfff0', thread: '#3dfff0', stripes: '#3dfff0' },
+  ],
+  create(k) {
+    let stage, here, flies, bats, wind, gust, combo, dark, stun;
+    let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
+    const floor = () => k.H + 30;
+    function lamp(i) {
+      const prev = lamps[lamps.length - 1], hard = Math.min(i / 55, 1), gap = 165 + hard * 85 + k.rand() * 60;
+      const x = prev ? prev.x + gap : 235, y = k.H * (0.2 + k.rand() * (0.16 + hard * 0.12)), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      if (prev && !k.home) {
+        const mid = (x + prev.x) / 2, low = Math.max(y, prev.y);
+        if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });
+        if (has.includes('bats') && k.rand() < 0.6) bats.push({ x: mid, y0: low + 40 + k.rand() * 90, y: -99, s: k.rand() * 6 });
+      }
+      return { x, y, y0: y, bob: has.includes('bob') ? 26 + hard * 22 : 0, i, lit: 0, burn: 0, life: burnTime(i) };
+    }
+    const fill = () => { while (lamps[lamps.length - 1].x < cam + W * 2.4) lamps.push(lamp(lamps.length ? lamps[lamps.length - 1].i + 1 : 0)); };
+    function target() { // the lantern the next thread would reach
+      let best = null, bd = 1e9;
+      for (const l of lamps) {
+        if (l.burn >= l.life) continue;
+        const dx = l.x - p.x, d = Math.hypot(dx, l.y - p.y);
+        if (d < REACH && dx > -30 && l.y < p.y + 20) { const v = d + (dx < 20 ? 160 : 0); if (v < bd) { bd = v; best = l; } }
+      }
+      return best;
+    }
+    function grab() {
+      const l = target();
+      if (!l) { k.sfx.tick(); return; }
+      rope = { l, len: Math.max(50, Math.hypot(l.x - p.x, l.y - p.y)) };
+      flight = 0;
+      k.sfx.note((passed % 10) + 1, 0.1); k.buzz('light');
+    }
+    function drop() {
+      if (!rope) return;
+      rope = null; p.vx *= 1.06; p.vy *= 1.06; if (p.vy < 0) p.vy -= 40;
+      k.sfx.whoosh();
+    }
+    const api = {
+      reset() {
+        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = 0; lamps = []; lamps.push(lamp(0)); if (k.home) lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.28; fill(); rope = null; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
+        p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
+        hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
+      },
+      revive() {
+        const l = lamps.find((q) => q.x > p.x - 60 && q.x > cam + 120) || lamps[lamps.length - 2];
+        l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; waiting = true; trail = []; flight = 0; stun = combo = 0; bats = bats.filter((b) => Math.abs(b.x - p.x) > 260);
+      },
+      down() { waiting = false; grab(); },
+      up() { drop(); },
+      jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); k.sub(place(stage)[0]); },
+      get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
+      update(dt, state) {
+        time += dt; dark += ((here.includes('dark') ? 1 : 0) - dark) * Math.min(1, dt * 1.5);
+        for (const l of lamps) if (l.bob) l.y = l.y0 + Math.sin(time * 1.7 + l.i * 2) * l.bob;
+        for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
+        if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
+        if (state === 'home' || waiting) return;
+        dt *= 1 + Math.min(passed / 160, 0.4);
+        stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
+        for (let s = 0; s < 3; s++) {
+          const h = dt / 3; p.vx += wind * h;
+          p.vy += G * h;
+          if (rope) {
+            const v = Math.hypot(p.vx, p.vy) || 1, push = v < 620 ? 330 : 0;
+            p.vx += (p.vx / v) * push * h; p.vy += (p.vy / v) * push * h;
+            rope.len = Math.max(60, rope.len - 34 * h);
+          }
+          p.x += p.vx * h; p.y += p.vy * h;
+          if (rope) {
+            const dx = p.x - rope.l.x, dy = p.y - rope.l.y, d = Math.hypot(dx, dy);
+            if (d > rope.len) {
+              const nx = dx / d, ny = dy / d, out = p.vx * nx + p.vy * ny;
+              p.x = rope.l.x + nx * rope.len; p.y = rope.l.y + ny * rope.len;
+              if (out > 0) { p.vx -= out * nx; p.vy -= out * ny; }
+            }
+          }
+        }
+        if (rope) {
+          rope.l.lit = 1; rope.l.burn += dt;
+          if (rope.l.burn >= rope.l.life) { k.pop(rope.l.x - cam, rope.l.y + 40, 'Burnt out!', '#ffc44d', 24); k.burst(rope.l.x - cam, rope.l.y, '#ff8a3d', 16); drop(); }
+        }
+        for (const l of lamps) {
+          if (l.done || l.x > p.x) continue;
+          l.done = true; passed++; k.count('lamps');
+          if (!l.lit) flight++;
+          const skip = !l.lit && !rope; combo = skip ? combo + 1 : l.lit ? combo : 0;
+          const bonus = skip ? 1 + Math.min(combo, 5) : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
+          k.add(bonus);
+          if (bonus > 1) { k.pop(l.x - cam, l.y - 36, `Skipped! +${bonus}`, '#fff', 26); k.sfx.note(passed % 10 + 4); k.shake(5); k.buzz('medium'); k.burst(l.x - cam, l.y, ['#ffc44d', '#fff'], 18); }
+          if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line); k.sub(name); k.peak('stage', stage + 1); }
+        }
+        flies = flies.filter((f) => {
+          if (Math.hypot(f.x - p.x, f.y - p.y) < 30) { k.add(1); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); k.burst(f.x - cam, f.y, '#d8ff7a', 5, 110, 4); return false; }
+          return f.x > cam - 60;
+        });
+        for (const b of bats) if (stun <= 0 && Math.hypot(b.x - p.x, b.y - p.y) < 27) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; k.pop(p.x - cam, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
+        bats = bats.filter((b) => b.x > cam - 60);
+        cam += (p.x - W * 0.3 - cam) * Math.min(1, dt * 9);
+        lamps = lamps.filter((l) => l.x > cam - 120); fill();
+        trail.push([p.x, p.y]); if (trail.length > 16) trail.shift();
+        if (passed === 2) k.sub(place(0)[0]);
+        if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); k.over(); }
+      },
+      draw(c) {
+        const phase = passed / SPAN, a = SKY[Math.floor(phase) % SKY.length], b = SKY[(Math.floor(phase) + 1) % SKY.length], f = clamp((phase % 1) * 3 - 2, 0, 1);
+        const sky = c.createLinearGradient(0, 0, 0, k.H); sky.addColorStop(0, mix(a[0], b[0], f)); sky.addColorStop(1, mix(a[1], b[1], f));
+        c.fillStyle = sky; c.fillRect(-20, -20, W + 40, k.H + 40);
+        c.fillStyle = 'rgba(255,244,220,.55)';
+        for (let i = 0; i < 40; i++) { const x = (((i * 97.3 - cam * 0.06) % (W + 20)) + W + 20) % (W + 20); c.fillRect(x, (i * 53.7) % (k.H * 0.6), 2, 2); }
+        hills.forEach(({ s, seed }, j) => { // rooftops of a sleeping town
+          c.fillStyle = `rgba(12,6,34,${0.34 + j * 0.3})`;
+          const w = 74 + j * 22, off = cam * s, first = Math.floor(off / w);
+          for (let i = first - 1; i < first + 9; i++) {
+            const q = Math.abs(Math.sin(i * 12.9 + seed) * 43758) % 1, h = k.H * (0.17 - j * 0.07) + q * 70, x = i * w - off, y = k.H - h;
+            c.beginPath(); c.moveTo(x, k.H + 30); c.lineTo(x, y); c.lineTo(x + w / 2, y - 18 - q * 26); c.lineTo(x + w, y); c.lineTo(x + w, k.H + 30); c.fill();
+          }
+        });
+        c.save(); c.translate(-cam, 0);
+        const aim = k.playing && !rope ? target() : null;
+        for (const l of lamps) {
+          const left = 1 - l.burn / l.life, sway = Math.sin(time * 1.4 + l.i) * 3;
+          c.strokeStyle = 'rgba(12,6,34,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(l.x, -20); c.lineTo(l.x + sway, l.y - 16); c.stroke();
+          if (left > 0) {
+            const R = 34 + (l === aim ? 22 : 0) + l.lit * 26, gl = c.createRadialGradient(l.x + sway, l.y, 4, l.x + sway, l.y, R);
+            gl.addColorStop(0, `rgba(255,196,77,${0.35 + 0.35 * left})`); gl.addColorStop(1, 'rgba(255,196,77,0)'); c.fillStyle = gl; c.fillRect(l.x - R - 4, l.y - R, R * 2 + 8, R * 2);
+          }
+          c.fillStyle = left > 0 ? (l.lit ? '#ffd97a' : '#ff9a4a') : '#4a3a5c';
+          c.beginPath(); c.ellipse(l.x + sway, l.y, 14, 16, 0, 0, TAU); c.fill();
+          c.fillStyle = '#5b2333'; c.fillRect(l.x + sway - 7, l.y - 18, 14, 4); c.fillRect(l.x + sway - 7, l.y + 14, 14, 4);
+          if (l === aim) { c.strokeStyle = '#fff4dc'; c.lineWidth = 2.5; c.beginPath(); c.arc(l.x, l.y, 25 + Math.sin(time * 7) * 2, 0, TAU); c.stroke(); }
+        }
+        for (const f of flies) { const y = f.y + Math.sin(time * 4 + f.x) * 3; c.fillStyle = 'rgba(216,255,122,.25)'; c.beginPath(); c.arc(f.x, y, 9, 0, TAU); c.fill(); c.fillStyle = '#d8ff7a'; c.beginPath(); c.arc(f.x, y, 3.6, 0, TAU); c.fill(); }
+        for (const b of bats) { const w = Math.sin(time * 14 + b.s) * 9; c.fillStyle = '#0c0622'; c.beginPath(); c.moveTo(b.x, b.y - 5); c.quadraticCurveTo(b.x - 14, b.y - 16 - w, b.x - 27, b.y - w); c.quadraticCurveTo(b.x - 14, b.y - 2, b.x, b.y + 8); c.quadraticCurveTo(b.x + 14, b.y - 2, b.x + 27, b.y - w); c.quadraticCurveTo(b.x + 14, b.y - 16 - w, b.x, b.y - 5); c.fill(); c.strokeStyle = 'rgba(255,154,138,.8)'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#ff5a4a'; c.beginPath(); c.arc(b.x - 4, b.y, 2, 0, TAU); c.arc(b.x + 4, b.y, 2, 0, TAU); c.fill(); }
+        trail.forEach(([x, y], i) => { c.globalAlpha = (i / trail.length) * 0.4; c.fillStyle = '#fff4dc'; c.beginPath(); c.arc(x, y, (i / trail.length) * 8, 0, TAU); c.fill(); });
+        c.globalAlpha = 1;
+        if (rope) { c.strokeStyle = k.look.thread; c.lineWidth = 2.5; c.beginPath(); c.moveTo(rope.l.x, rope.l.y); c.lineTo(p.x, p.y - 8); c.stroke(); }
+        { // the spider: round, big-eyed, and leaning into its flight
+          c.save(); c.translate(p.x, p.y); c.rotate(clamp(p.vx / 1500, -0.4, 0.4)); c.strokeStyle = k.look.legs; c.lineWidth = 3.4; c.lineCap = 'round';
+          for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const w = Math.sin(time * 12 + i) * 2; c.beginPath(); c.moveTo(s * 8, -4 + i * 4); c.quadraticCurveTo(s * 20, -14 + i * 7 + w, s * 24, -2 + i * 7 + w); c.stroke(); }
+          c.fillStyle = k.look.body; c.beginPath(); c.arc(0, 0, 15, 0, TAU); c.fill(); if (k.look.stripes) { c.fillStyle = k.look.stripes; c.fillRect(-10, -10, 4, 20); c.fillRect(-3, 5, 4, 9); }
+          c.fillStyle = '#fff'; c.beginPath(); c.arc(-1, -3, 5.5, 0, TAU); c.arc(9, -3, 5, 0, TAU); c.fill();
+          c.fillStyle = '#120a2a'; c.beginPath(); c.arc(1, -2.5, 2.6, 0, TAU); c.arc(11, -2.5, 2.4, 0, TAU); c.fill();
+          c.fillStyle = '#5a1230'; c.beginPath(); c.arc(4, 6, 2.6, 0, Math.PI); c.fill(); c.restore();
+        }
+        c.restore();
+        if (Math.abs(wind) > 60) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; for (let j = 0; j < 9; j++) { const x = ((((j * 71 + time * wind * 2.4) % 460) + 460) % 460) - 30, y = ((j * 137) % 100) / 100 * k.H * 0.8 + 60; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sign(wind) * 46, y); c.stroke(); } }
+        if (dark > 0.02) { const g = c.createRadialGradient(p.x - cam, p.y, 60, p.x - cam, p.y, 270); g.addColorStop(0, 'rgba(5,3,16,0)'); g.addColorStop(1, `rgba(5,3,16,${0.95 * dark})`); c.fillStyle = g; c.fillRect(-20, k.top - 10, W + 40, k.H); }
+      },
+    };
+    return api;
+  },
+};

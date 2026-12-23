@@ -1,10 +1,25 @@
 {
   "bundlePrefix": "com.ronikriger",
   "games": {
-    "halve": { "name": "Halve", "bg": "#14694f" },
-    "silk": { "name": "Silk", "bg": "#1b1440" },
-    "huddle": { "name": "Huddle", "bg": "#bfe3f2" },
-    "puff": { "name": "Puff", "bg": "#fff0c9" },
-    "rockfall": { "name": "Rockfall", "bg": "#2a2320" }
+    "loopsheep": {
+      "name": "Loop the Sheep",
+      "bg": "#a5d64c"
+    },
+    "cuddlepile": {
+      "name": "Cuddle Pile",
+      "bg": "#bfe3f2"
+    },
+    "gumpanic": {
+      "name": "Gum Panic",
+      "bg": "#fff0c9"
+    },
+    "dangle": {
+      "name": "Dangle",
+      "bg": "#1b1440"
+    },
+    "cleancut": {
+      "name": "Clean Cut",
+      "bg": "#14694f"
+    }
   }
 }

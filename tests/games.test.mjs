@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bots, halve, kit, median, puff, rock, start } from './harness.mjs';
+import { bots, cut, dangle, games, gum, kit, median, pile, progress, sheep, start } from './harness.mjs';
 
 test('ads: none in the first games, never two close together', () => {
   assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9 }), false);
@@ -22,62 +22,96 @@ test('day number changes at local midnight', () => {
   assert.equal(kit.dayNumber(new Date(2027, 0, 1, 12)), 13);
 });
 
-test('halve: the two sides always add up to the whole shape', () => {
-  for (let i = 0; i < 300; i++) {
-    const r = kit.rng(i), p = halve.makeShape(r), whole = halve.area(p), t = r() * 6.28, o = (r() - 0.5) * 100;
-    const a = [Math.cos(t) * 300 + o, Math.sin(t) * 300], b = [-Math.cos(t) * 300 + o, -Math.sin(t) * 300];
-    const sum = halve.area(halve.side(p, a, b, 1)) + halve.area(halve.side(p, a, b, -1));
-    assert.ok(whole > 5000 && Math.abs(sum - whole) < whole * 1e-6, `shape ${i}: ${sum} of ${whole}`);
+test('clean cut: the two sides always add up, and a fair line exists at every angle', () => {
+  for (let i = 0; i < 200; i++) {
+    const r = kit.rng(i), p = cut.makeShape(r), whole = cut.area(p), share = [50, 30, 25][i % 3], [a, b] = cut.solve(p, r() * 6.28, share);
+    const one = cut.area(cut.side(p, a, b, 1)), two = cut.area(cut.side(p, a, b, -1));
+    assert.ok(whole > 5000 && Math.abs(one + two - whole) < whole * 1e-6, `shape ${i}`);
+    assert.ok(Math.abs((Math.min(one, two) / whole) * 100 - share) < 0.1, `shape ${i}: ${(one / whole) * 100} instead of ${share}`);
   }
 });
 
-test('halve: the daily puzzle is the same for everyone and ends after five', () => {
-  const [a, b] = [start('halve', 1, { mode: 'daily' }), start('halve', 2, { mode: 'daily' })];
+test('clean cut: the daily five are the same for everyone and end after five', () => {
+  const [a, b] = [start('cleancut', 1, { mode: 'daily' }), start('cleancut', 2, { mode: 'daily' })];
   assert.deepEqual(a.g.polygon, b.g.polygon);
-  bots.halve(a, 1, 60);
-  assert.ok(a.k.ended.share.includes('/500') && a.k.score > 250 && a.k.score <= 500, `${a.k.score}`);
+  bots.cleancut(a, 1, 90);
+  assert.ok(a.k.ended.share.includes('/500') && a.k.score > 200 && a.k.score <= 500, `${a.k.score}`);
 });
 
-test('rockfall: pieces fall whole, and rest on others', () => {
-  const g = new Array(64).fill(null);
-  g[3] = g[4] = { c: 0, id: 1 }; // two wide, high up
-  g[60] = { c: 1, id: 2 }; // a single one on the floor under its right half
-  const r = rock.settle(g);
-  assert.ok(r.grid[51]?.id === 1 && r.grid[52]?.id === 1 && r.grid[60]?.id === 2);
-  assert.equal(r.grid.filter(Boolean).length, 3);
+test('loop the sheep: more sheep in one loop are worth more than one by one', () => {
+  assert.ok(sheep.worth(6) > 3 * sheep.worth(3) && sheep.worth(1) === 1);
 });
 
-test('rockfall: full rows and columns are both found', () => {
-  const g = new Array(64).fill(null);
-  for (let i = 0; i < 8; i++) { g[56 + i] = { id: 1 }; g[i * 8] = { id: 1 }; }
-  const { hit, lines } = rock.fullLines(g);
-  assert.equal(lines, 2); assert.equal(hit.size, 15);
+test('loop the sheep: a square around a point holds it, and crossing lines are found', () => {
+  const q = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  assert.ok(sheep.inside(q, 5, 5) && !sheep.inside(q, 15, 5));
+  assert.deepEqual(sheep.crossing([0, 0], [10, 10], [0, 10], [10, 0]), [5, 5]);
+  assert.equal(sheep.crossing([0, 0], [1, 1], [5, 0], [5, 9]), null);
 });
 
-test('puff: every goal can be reached with the breaths there are', () => {
-  for (let lv = 1; lv < 60; lv++) assert.ok(puff.goal(lv) / puff.breaths(lv) < 5, `level ${lv}`);
+test('loop the sheep: looping a wolf costs a heart, looping sheep scores', () => {
+  const { k, g } = start('loopsheep', 3), s = g.info;
+  const loop = () => { g.down(150, 350); for (const p of [[250, 350], [250, 450], [150, 450]]) g.move(...p); for (let i = 0; i < 8; i++) g.move(150, 440 - i * 11); g.up(152, 352); };
+  s.herd.forEach((o) => { o.x = 40; o.y = 200; }); s.herd[0].x = 200; s.herd[0].y = 400; s.herd[1].x = 210; s.herd[1].y = 405;
+  loop();
+  assert.equal(k.score, 3); assert.equal(g.info.hearts, 3);
+  Object.assign(g.info.herd[0], { kind: 'wolf', x: 200, y: 400 });
+  loop();
+  assert.equal(g.info.hearts, 2); assert.equal(k.score, 3);
 });
 
-test('huddle: twelve animals sent in from all sides end up packed around the fire', () => {
+test('gum panic: every goal can be reached with the breaths there are', () => {
+  for (let lv = 1; lv < 60; lv++) if (!gum.jackpot(lv)) assert.ok(gum.goal(lv) / gum.breaths(lv) < 5, `level ${lv}`);
+});
+
+test('every game brings something new again and again', () => {
+  const differs = (f, n, what) => { for (let i = 1; i < n; i++) assert.notDeepEqual(f(i), f(i + 1), `${what} ${i} and ${i + 1} are the same`); };
+  differs((n) => sheep.day(n), 10, 'day'); differs((n) => pile.night(n), 9, 'night'); differs((n) => dangle.place(n)[2], 12, 'place');
+  for (const id of Object.keys(bots)) { const run = start(id, 4); bots[id](run, 0.5, 90); assert.ok(run.k.stages.length >= 1 && run.k.stages[0][0] <= 30, `${id}: first news after ${run.k.stages[0]?.[0]} seconds`); }
+});
+
+test('goals: finished ones are replaced, others keep their count, experience adds up to levels', () => {
+  for (const { goals, id } of games) {
+    let p = progress.fresh(), levels = 0;
+    for (let i = 0; i < 300; i++) {
+      const run = Object.fromEntries(goals.map((g) => [g.stat, 40]));
+      const r = progress.finish(p, goals, run, 100, 100); levels += r.levels; p = r.state;
+      assert.equal(new Set(p.active).size, 3, id); assert.ok(p.xp >= 0 && p.xp < progress.needed(p.level));
+    }
+    assert.equal(p.level, 1 + levels); assert.ok(p.level > 10, `${id}: level ${p.level}`);
+  }
+  const goals = games[0].goals, r = progress.finish(progress.fresh(), goals, { sheep: 7 }, 10, 100);
+  assert.equal(r.done, 0); assert.equal(r.state.have[0], 7);
+});
+
+test('every goal uses a count that its game really makes', () => {
+  for (const g of games) {
+    const seen = new Set(['score']);
+    for (let i = 0; i < 12; i++) { const run = start(g.id, i * 7 + 2); bots[g.id](run, i % 2 ? 1 : 0.5, 150); Object.keys(run.k.run).forEach((s) => seen.add(s)); }
+    for (const goal of g.goals) assert.ok(seen.has(goal.stat), `${g.id}: nothing ever counts "${goal.stat}"`);
+  }
+});
+
+test('cuddle pile: twelve animals sent in from all sides end up packed around the fire', () => {
   for (let seed = 1; seed < 20; seed++) {
-    const { k, g, step } = start('huddle', seed);
+    const { k, g, step } = start('cuddlepile', seed);
     for (let i = 0; i < 12; i++) { g.shoot(i * 2.1); for (let j = 0; j < 30; j++) step(); }
     for (let j = 0; j < 180; j++) step();
     assert.equal(k.ended, null);
     const far = Math.max(...g.balls.map((b) => Math.hypot(b.x, b.y)));
-    assert.ok(far < 110, `seed ${seed}: one is ${far.toFixed(0)} away`);
+    assert.ok(far < 115, `seed ${seed}: one is ${far.toFixed(0)} away`);
   }
 });
 
 // Every round has to end, and a beginner's has to last long enough to be fun and be short enough to try again.
-for (const [id, least, most] of [['halve', 8, 60], ['silk', 6, 60], ['huddle', 20, 180], ['puff', 20, 180], ['rockfall', 40, 400]]) {
+for (const [id, least, most] of [['loopsheep', 20, 150], ['cuddlepile', 40, 240], ['gumpanic', 20, 180], ['dangle', 6, 60], ['cleancut', 8, 60]]) {
   test(`${id}: a beginner's round lasts ${least} to ${most} seconds`, () => {
     const t = Array.from({ length: 15 }, (_, i) => { const run = start(id, i * 31 + 1); bots[id](run, 0, 600); return run.k.time; });
     assert.ok(median(t) >= least && median(t) <= most, `median ${median(t).toFixed(1)}`);
   });
 }
 
-for (const id of ['halve', 'silk', 'huddle', 'puff', 'rockfall']) {
+for (const id of ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut']) {
   test(`${id}: goes on after a revive, and saving keeps everything`, () => {
     const run = start(id, 9);
     bots[id](run, 0, 600);

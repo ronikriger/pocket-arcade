@@ -1,6 +1,6 @@
-import halve from './halve.js';
-import silk from './silk.js';
-import huddle from './huddle.js';
-import puff from './puff.js';
-import rockfall from './rockfall.js';
-export default [halve, silk, huddle, puff, rockfall];
+import loopsheep from './loopsheep.js';
+import cuddlepile from './cuddlepile.js';
+import gumpanic from './gumpanic.js';
+import dangle from './dangle.js';
+import cleancut from './cleancut.js';
+export default [loopsheep, cuddlepile, gumpanic, dangle, cleancut];

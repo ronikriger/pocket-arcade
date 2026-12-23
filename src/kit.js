@@ -1,7 +1,9 @@
 // The engine every game shares: canvas, loop, touch, sound, haptics, saving, menus, ads.
-// A game is an object: { id, name, tag, hint, font, theme, modes, create(k) }.
+// A game is an object: { id, name, tag, hint, font, theme, modes, par, goals, looks, create(k) }.
+// par is a normal score, goals are in progress.js, looks are colours that unlock with levels.
 // create(k) returns { reset(mode), update(dt), draw(ctx), down(x,y), move(x,y), up(x,y), revive?(), save?(), load?(data) }.
 import * as native from './native.js';
+import { finish, fresh, goalsNow, needed } from './progress.js';
 
 export const W = 390;
 export const TAU = Math.PI * 2;
@@ -87,20 +89,31 @@ const CSS = `
 .pa .corner{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 10px);min-width:44px;height:44px;font-size:15px;padding:0 14px}
 .pa .corner svg{width:24px;height:24px;display:block;margin:auto}
 .pa .l{left:4px}.pa .r{right:4px}
-.pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 13vh) 28px calc(env(safe-area-inset-bottom,0px) + 34px);text-align:center}
-.pa .panel.dim{background:var(--veil)}
+.pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center}
+.pa .panel.dim{background:var(--veil)}.pa .panel.solid{background:var(--bg)}
 .pa h1{font-size:min(76px,19vw);line-height:.92;font-weight:inherit;letter-spacing:-.01em}
 .pa .tag{font-size:18px;margin-top:12px;max-width:17em;line-height:1.3;text-wrap:balance}
 .pa .gap{flex:1}
 .pa .notch{position:absolute;visibility:hidden;height:env(safe-area-inset-top,0px)}
-.pa .stats{display:flex;gap:30px;margin:0 0 18px;font-size:14px}
-.pa .stats b{display:block;font-size:26px;font-weight:inherit;font-variant-numeric:tabular-nums}
-.pa .big{font-size:104px;line-height:1;font-variant-numeric:tabular-nums}
+.pa .goal.top{font-size:15px;padding-bottom:5px}
+.pa .card{width:100%;max-width:300px;background:var(--card);border-radius:14px;padding:10px 14px;font:600 13px/1.3 ui-rounded,system-ui,sans-serif;text-align:left}
+.pa .goal{display:flex;gap:10px;padding:3px 0}.pa .goal span{flex:1}.pa .goal b{font-variant-numeric:tabular-nums}
+.pa .goal.done{color:var(--good)}
+.pa .level{display:flex;align-items:center;gap:10px;margin-top:6px}
+.pa .bar{flex:1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.pa .bar i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);transition:width .7s ease-out}
+.pa .small{display:flex;justify-content:center;gap:4px;margin-top:8px}.pa .small button{min-height:44px;padding:0 11px;font:600 14px ui-rounded,system-ui,sans-serif;opacity:.9}
+.pa .looks{display:grid;gap:10px;width:100%;max-width:300px;margin-top:22px}
+.pa .looks button{display:flex;align-items:center;gap:14px;min-height:56px;border-radius:14px;background:var(--card);padding:0 14px;font-size:18px;text-align:left}
+.pa .looks i{width:32px;height:32px;border-radius:50%;flex:none;border:3px solid var(--ink)}.pa .looks span{flex:1}.pa .looks small{font:600 13px system-ui}
+.pa .looks [aria-pressed=true]{outline:3px solid var(--accent)}.pa .looks :disabled{opacity:.55}
+.pa .long{font:400 15px/1.5 system-ui;text-align:left;max-width:310px;margin-top:18px}
+.pa .big{font-size:min(96px,13vh);line-height:1;font-variant-numeric:tabular-nums}
 .pa .note{font-size:18px;line-height:1.35;margin-top:8px;white-space:pre-line}
-.pa .btn{display:block;width:100%;max-width:300px;min-height:62px;font-size:24px;border-radius:var(--r);background:var(--accent);color:var(--accentInk);margin-top:12px;padding:8px 18px;box-shadow:0 5px 0 var(--edge);transition:transform .06s,box-shadow .06s}
+.pa .btn{display:block;width:100%;max-width:300px;min-height:58px;font-size:23px;border-radius:var(--r);background:var(--accent);color:var(--accentInk);margin-top:12px;padding:8px 18px;box-shadow:0 5px 0 var(--edge);transition:transform .06s,box-shadow .06s}
 .pa .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--edge)}
-.pa .btn.alt{background:var(--soft);color:var(--ink);box-shadow:none;font-size:18px;min-height:50px}
-.pa .toast{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);background:var(--ink);color:var(--bg);font:500 14px system-ui;padding:9px 14px;border-radius:10px;white-space:nowrap}
+.pa .btn.alt{background:var(--soft);color:var(--ink);box-shadow:none;font-size:17px;min-height:46px;margin-top:9px}
+.pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
+.pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .pa [hidden]{display:none!important}
 @keyframes pa-in{from{opacity:0;transform:translateY(14px)}}
 .pa .in>*{animation:pa-in .28s backwards}.pa .in>:nth-child(2){animation-delay:.05s}.pa .in>:nth-child(3){animation-delay:.1s}
@@ -114,20 +127,20 @@ const ICON = {
 
 export function mount(game, { onExit } = {}) {
   const key = (name) => `${game.id}.${name}`;
-  const modes = game.modes || [{ id: 'main', label: 'Play' }];
+  const modes = game.modes || [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's run", seeded: true }];
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   if (!document.getElementById('pa-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'pa-css', textContent: CSS }));
   const root = document.createElement('div');
   root.className = 'pa';
-  const theme = { r: '18px', soft: 'rgba(255,255,255,.18)', veil: 'rgba(0,0,0,.45)', ...game.theme };
+  const theme = { card: 'rgba(0,0,0,.28)', good: '#8df0a8', r: '18px', soft: 'rgba(255,255,255,.18)', veil: 'rgba(0,0,0,.45)', ...game.theme };
   for (const [name, value] of Object.entries(theme)) root.style.setProperty(`--${name}`, value);
   root.style.setProperty('--font', `"${game.font.name}"`);
-  new FontFace(game.font.name, `url(${game.font.url})`).load().then((f) => document.fonts.add(f)).catch(() => {});
+  new FontFace(game.font.name, `url(${game.font.url})`).load().then((f) => { document.fonts.add(f); if (state === 'home' && !$('.home').hidden) home(); }).catch(() => {});
   root.innerHTML = `<div class="stage"><i class="notch"></i><canvas></canvas>
     <div class="hud"><div class="score"></div><div class="sub"></div></div>
     <button class="corner l back" aria-label="Back">${ICON.back}</button>
-    <div class="panel home in"></div><div class="panel over dim in" hidden></div>
+    <div class="panel home in"></div><div class="panel over dim in" hidden></div><div class="panel page solid in" hidden></div>
     <div class="panel paused dim" hidden><div class="gap"></div><h1>Paused</h1><p class="tag">Tap to go on</p><div class="gap"></div></div>
     <button class="corner r mute" aria-label="Sound"></button></div>`;
   document.body.append(root);
@@ -135,12 +148,26 @@ export function mount(game, { onExit } = {}) {
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d');
 
   let state = 'home', mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, endedAt = 0, gone = false;
-  let parts = [], pops = [];
+  let parts = [], pops = [], run = {}, told = 0, slot = null;
+  let prog = { ...fresh(), ...store.get(key('progress'), {}) };
 
   const k = {
     W, H: 780, top: 100, rand: Math.random, store: { get: (n, f) => store.get(key(n), f), set: (n, v) => store.set(key(n), v) },
-    sfx, get newbie() { return store.get(key('games'), 0) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; }, get score() { return score; }, get mode() { return mode; },
+    sfx, dailyRand: () => rng(dayNumber() * 7919 + 13), get newbie() { return store.get(key('games'), 0) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; },
+    // On the home screen: the free space between the title and the buttons, for the picture.
+    get slot() {
+      if (slot) return slot;
+      const above = ($('.home .tag') || $('.home h1'))?.getBoundingClientRect(), below = $('.home .gap')?.getBoundingClientRect();
+      if (!above?.height || !below) return { y: k.H * 0.5, h: 340 };
+      const y0 = above.bottom / scale + 10, y1 = below.bottom / scale - 8;
+      return (slot = { y: (y0 + y1) / 2, h: Math.max(60, y1 - y0) });
+    }, get score() { return score; }, get mode() { return mode; },
     setScore(n) { if (n !== score && n) { const s = $('.score'); s.classList.add('bump'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('bump'))); } score = n; $('.score').textContent = n; },
+    // What happened, for the goals: count adds up, peak keeps the highest.
+    count(stat, n = 1) { run[stat] = (run[stat] || 0) + n; goalCheck(); },
+    peak(stat, n) { if (n > (run[stat] || 0)) { run[stat] = n; goalCheck(); } },
+    get look() { return looks.find((l) => l.name === chosen && l.at <= prog.level) || looks[0]; },
+    stage(name, line = '') { pops.push({ x: W / 2, y: k.H * 0.3, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: k.H * 0.3 + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
     add(n) { k.setScore(score + n); },
     sub(text) { const s = $('.sub'); if (s.textContent !== text) s.textContent = text; },
     shake(n) { if (!calm) shake = Math.max(shake, n); },
@@ -156,6 +183,13 @@ export function mount(game, { onExit } = {}) {
     pop(x, y, text, color, size = 30) { pops.push({ x: clamp(x, 50, W - 50), y, text, color, size, life: 1 }); },
     over(result = {}) { if (state === 'play') end(result); },
   };
+  const looks = game.looks || [{ name: 'Classic', at: 1 }];
+  let chosen = store.get(key('look'), looks[0].name);
+  function goalCheck() {
+    if (state !== 'play') return;
+    const now = goalsNow(prog, game.goals, run);
+    now.forEach((o, i) => { if (o.done && !(told & (1 << i))) { told |= 1 << i; toast(`Goal done: ${o.text}`); sfx.note(9); native.haptic('success'); } });
+  }
   const g = game.create(k);
 
   function resize() {
@@ -168,6 +202,7 @@ export function mount(game, { onExit } = {}) {
     canvas.height = Math.round(vh * dpr);
     k.H = vh / scale;
     k.top = 100 + $('.notch').offsetHeight / scale; // games draw below the score, and the score sits below the notch
+    slot = null;
     g.resize?.();
   }
 
@@ -182,40 +217,102 @@ export function mount(game, { onExit } = {}) {
   const gap = () => text('gap', '', 'div');
   const best = (m = mode) => k.store.get(`best.${m}`, 0);
   const streakNow = () => { const s = k.store.get('streak', {}); return s.last >= dayNumber() - 1 ? s.count : 0; };
-  const show = (name) => { for (const p of ['home', 'over', 'paused']) $(`.${p}`).hidden = p !== name; };
+  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page']) $(`.${p}`).hidden = p !== name; };
 
   function home() {
     state = 'home';
     score = 0;
+    run = {};
     mode = modes[0].id;
-    g.reset(mode);
+    k.rand = Math.random;
+    slot = null;
     parts = []; pops = [];
     $('.hud').hidden = true;
     $('.back').hidden = !onExit;
     $('.mute').hidden = false;
     const p = $('.home');
-    const stats = text('stats', '', 'div');
-    for (const [label, value] of [['best', best()], ['day streak', streakNow()]]) {
-      if (!value) continue;
-      const d = text('', '', 'div');
-      d.append(text('', value, 'b'), label);
-      stats.append(d);
+    p.replaceChildren(text('', game.name, 'h1'));
+    if (!k.store.get('games', 0)) p.append(text('tag', game.tag), gap());
+    else {
+      p.append(gap()); // somebody new sees only the game and one big button
+      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), days = streakNow();
+      top.append(text('', `Best ${best()}`, 'b'), text('', '', 'span'), text('', days > 1 ? `${days} day streak` : '', 'b'));
+      card.prepend(top);
+      p.append(card);
     }
-    p.replaceChildren(text('', game.name, 'h1'), text('tag', game.tag), gap(), stats);
     const saved = g.load && k.store.get('saved', null);
     if (saved) p.append(button('Continue', () => play(modes[0].id, saved)));
     modes.forEach((m, i) => {
       const done = m.daily && k.store.get('daily', {});
+      const today = m.seeded && k.store.get('today', {});
       if (done && done.day === dayNumber()) p.append(button(`Today: ${done.score}. Share it`, (b) => share(done.share, b), true));
-      else p.append(button(saved ? 'New game' : m.label, () => play(m.id), i > 0 || !!saved));
+      else p.append(button(saved && !i ? 'New game' : today && today.day === dayNumber() ? `${m.label}: ${today.score}` : m.label, () => play(m.id), i > 0 || !!saved));
     });
+    const row = text('small', '', 'div');
+    const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); };
+    if (looks.length > 1) link('Looks', looksPage);
+    if (native.hasBoards()) link('Ranking', () => native.showBoards());
+    if (native.isNative) link(k.store.get('remind', false) ? 'Reminder on' : 'Remind me', async (b) => {
+      const on = !k.store.get('remind', false), ok = await native.remind(on, game.name);
+      k.store.set('remind', on && ok);
+      b.textContent = on && ok ? 'Reminder on' : 'Remind me';
+      toast(!on ? 'Reminder off' : ok ? "We'll tell you when a new run is ready" : 'Allow notifications in Settings');
+    });
+    link('Privacy', privacyPage);
+    p.append(row);
     show('home');
+    g.reset(mode);
+    if (native.isNative && k.store.get('remind', false)) native.remind(true, game.name); // moves the next week of reminders along
+  }
+
+  function goalCard(now, xp) {
+    const card = text('card', '', 'div');
+    for (const o of now) {
+      const row = text(o.done ? 'goal done' : 'goal', '', 'div');
+      row.append(text('', o.text, 'span'), text('', o.done ? 'Done' : `${o.have}/${o.n}`, 'b'));
+      card.append(row);
+    }
+    const level = text('level', '', 'div'), bar = text('bar', '', 'div'), fill = document.createElement('i');
+    bar.append(fill);
+    level.append(text('', `Level ${prog.level}`, 'b'), bar);
+    if (xp) level.append(text('', `+${xp}`, 'b'));
+    card.append(level);
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${(prog.xp / needed(prog.level)) * 100}%`; }));
+    return card;
+  }
+
+  function looksPage() {
+    const list = text('looks', '', 'div');
+    for (const l of looks) {
+      const b = document.createElement('button'), dot = document.createElement('i'), open = l.at <= prog.level;
+      dot.style.background = l.dot;
+      b.disabled = !open;
+      b.setAttribute('aria-pressed', k.look === l);
+      b.append(dot, text('', l.name, 'span'), text('', open ? (k.look === l ? 'On' : '') : `Level ${l.at}`, 'small'));
+      b.onclick = () => { chosen = l.name; k.store.set('look', chosen); sfx.note(4); looksPage(); };
+      list.append(b);
+    }
+    $('.page').replaceChildren(text('', 'Looks', 'h1'), text('tag', 'New ones come with new levels.'), list, gap(), button('Done', home));
+    $('.back').hidden = true; $('.mute').hidden = true;
+    show('page');
+  }
+
+  function privacyPage() {
+    const parts = [text('', 'Privacy', 'h1'), text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Google AdMob, which uses device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')];
+    if (native.isNative) parts.push(text('long', 'Full text: github.com/ronikriger/pocket-arcade, file PRIVACY.md'));
+    parts.push(gap());
+    if (native.privacyChoices()) parts.push(button('Ad choices', () => native.openPrivacyChoices(), true));
+    $('.page').replaceChildren(...parts, button('Done', home));
+    $('.back').hidden = true; $('.mute').hidden = true;
+    show('page');
   }
 
   function play(m, saved) {
     mode = m;
     revived = false;
-    parts = []; pops = [];
+    parts = []; pops = []; run = saved?.run || {}; told = 0;
+    goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
+    k.rand = modes.find((x) => x.id === m)?.seeded ? rng(dayNumber() * 7919 + [...game.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7)) : Math.random;
     state = 'play'; // before reset: games set up a demo scene when nobody is playing
     k.setScore(0);
     k.sub(k.newbie ? game.hint : '');
@@ -231,28 +328,49 @@ export function mount(game, { onExit } = {}) {
   function end({ note = '', canRevive = true, share: shareText } = {}) {
     state = 'over';
     endedAt = performance.now();
-    const isDaily = modes.find((m) => m.id === mode)?.daily, old = best(), record = !isDaily && score > old;
-    if (!isDaily) k.store.set(`best.${mode}`, Math.max(old, score));
+    const isDaily = modes.find((m) => m.id === mode)?.daily, seeded = modes.find((m) => m.id === mode)?.seeded, today = k.store.get('today', {}), old = seeded ? (today.day === dayNumber() ? today.score : 0) : best(), record = !isDaily && score > old;
+    if (seeded) k.store.set('today', { day: dayNumber(), score: Math.max(old, score) });
+    else if (!isDaily) k.store.set(`best.${mode}`, Math.max(old, score));
     else k.store.set('daily', { day: dayNumber(), score, share: shareText });
     k.store.set('games', k.store.get('games', 0) + 1);
+    const firstToday = k.store.get('streak', {}).last !== dayNumber();
     k.store.set('streak', nextStreak(k.store.get('streak', {}), dayNumber()));
+    k.peak('score', score);
+    pending = { run, score, dayBonus: firstToday ? 20 * Math.min(streakNow(), 5) : 0 };
+    native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
     k.store.set('saved', null);
     if (record && old) setTimeout(() => { if (gone) return; sfx.win(); k.burst(W / 2, k.H * 0.3, [theme.accent, '#fff', theme.ink], 60, 420, 9); native.haptic('success'); }, 350);
     setTimeout(() => { if (state === 'over' && !gone) results({ note, canRevive, isDaily, record, old, shareText }); }, 650);
   }
 
+  // Experience is handed out once per round: on the result screen, or after a second chance on the next one.
+  let pending = null;
+  function reward() {
+    const r = finish(prog, game.goals, pending.run, pending.score, game.par, pending.dayBonus);
+    prog = r.state;
+    k.store.set('progress', prog);
+    pending = null;
+    return r;
+  }
+
   function results({ note, canRevive, isDaily, record, old, shareText }) {
-    const p = $('.over');
-    const line = isDaily ? '' : record ? (old ? `New best! You beat ${old}` : 'Your first best score') : old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for a new best` : `Best ${old}`;
-    p.replaceChildren(text('big', score, 'div'), text('note', [line, note].filter(Boolean).join('\n')), gap());
-    if (canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady()) {
+    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
+    const r = reward(), unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
+    if (r.levels) setTimeout(() => { if (!gone) { sfx.win(); native.haptic('success'); } }, 500);
+    const card = goalCard(r.now, r.gained);
+    if (r.levels) toast(unlocked.length ? `Level ${prog.level}! New look: ${unlocked.map((l) => l.name).join(', ')}` : `Level ${prog.level}!`, 3200);
+    if (record && old && k.store.get('games', 0) >= 8 && !store.get('asked', false)) { store.set('asked', true); setTimeout(() => native.askForReview(), 1500); }
+    const line = isDaily ? '' : record ? (old ? `New best! You beat ${old}` : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for a new best` : `Best ${old}`;
+    p.replaceChildren(text('big', score, 'div'), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
+    if (offer) {
       p.append(button('Keep going (ad)', async (b) => {
         b.disabled = true;
         if (!(await native.rewarded(toast))) { b.disabled = false; toast('No ad right now'); return; }
         if (state !== 'over' || gone) return;
         revived = true;
-        g.revive();
+        run = {}; told = 0; // what this round already earned is paid out
         state = 'play';
+        g.revive();
         show(null);
       }, true));
     }
@@ -278,14 +396,14 @@ export function mount(game, { onExit } = {}) {
     if (how === 'copied') { const was = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = was; }, 1200); }
     if (how === 'failed') toast(message);
   }
-  function toast(message) {
+  function toast(message, time = 1900) {
     $('.toast')?.remove();
-    const t = text('toast', message, 'div');
+    const t = text(state === 'play' ? 'toast low' : 'toast', message, 'div');
     stage.append(t);
-    setTimeout(() => t.remove(), 1800);
+    setTimeout(() => t.remove(), time);
   }
 
-  const save = () => { if (state === 'play' || state === 'paused') { const data = score > 0 && g.save?.(); if (data) k.store.set('saved', { game: data, score, revived }); } };
+  const save = () => { if (state === 'play' || state === 'paused') { const data = score > 0 && g.save?.(); if (data) k.store.set('saved', { game: data, score, revived, run }); } };
   const hide = () => { if (!document.hidden) return; save(); if (state === 'play') { g.up?.(0, 0, true); state = 'paused'; show('paused'); } };
   $('.back').onclick = () => { if (state === 'home') return onExit?.(); save(); home(); };
   $('.paused').onclick = () => { state = 'play'; last = 0; show(null); };
@@ -340,8 +458,9 @@ export function mount(game, { onExit } = {}) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const p of pops) {
-      const grow = 1 + Math.max(0, p.life - 0.85) * 3;
+      const grow = 1 + Math.min(0.4, Math.max(0, p.life - 0.85) * 3);
       ctx.globalAlpha = clamp(p.life * 2, 0, 1);
+      ctx.lineJoin = 'round';
       ctx.fillStyle = p.color;
       ctx.font = `${p.size * grow}px "${game.font.name}", system-ui`;
       ctx.fillText(p.text, p.x, p.y);
@@ -355,7 +474,7 @@ export function mount(game, { onExit } = {}) {
   raf = requestAnimationFrame(frame);
   native.init();
   return {
-    k, g, get state() { return state; }, play,
+    k, g, get state() { return state; }, play, home,
     destroy() {
       save();
       gone = true;

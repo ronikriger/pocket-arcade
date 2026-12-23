@@ -12,3 +12,4 @@ dist/
 shots/
 build/
 DerivedData/
+__pycache__/

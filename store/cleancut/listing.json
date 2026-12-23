@@ -1,0 +1,32 @@
+{
+ "bundleId": "com.ronikriger.cleancut",
+ "version": "1.0",
+ "build": "1",
+ "copyright": "2026 Roni Kriger",
+ "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
+ "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
+ "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.",
+ "ageRating": {
+  "messagingAndChat": false,
+  "sharedLocation": false,
+  "datingAndRelationships": false,
+  "userGeneratedContent": false,
+  "socialMedia": false,
+  "unrestrictedWebAccess": false,
+  "advertising": true,
+  "gambling": false,
+  "lootBox": false,
+  "healthOrWellnessTopics": false,
+  "parentalControls": false,
+  "ageAssurance": false
+ },
+ "locales": {
+  "en-US": {
+   "name": "Clean Cut: Slice in Half",
+   "subtitle": "Perfect split, daily puzzle",
+   "keywords": "shape,divide,equal,precision,brain,geometry,fifty,knife,swipe,eye,test,offline,casual,relaxing,quick",
+   "promotionalText": "Everyone thinks they can see the middle. Can you?",
+   "description": "One swipe, two halves. The game shows you to a tenth of a percent how good your eye is.\nFive shapes a day are the same for everyone. Share your result, not the answer.\n\nEASY TO START, NEVER THE SAME FOR LONG\n• Shapes that turn while you aim\n• Cut off exactly 30 percent, not half\n• Nails your blade must not touch\n• Shapes that fade, so you cut from memory\n\nREASONS TO COME BACK\n• Five new shapes every day, the same for everyone\n• Goals that grow with you\n• New cutting mats from Denim to Sunset, unlocked by playing\n• Game Center rankings\n\nPlay it with one finger, with or without a connection. The game is free and paid for by ads. You see none in your first rounds, and never one in the middle of a round.\n\nYour scores stay on your phone. No account, nothing to sign up for."
+  }
+ }
+}

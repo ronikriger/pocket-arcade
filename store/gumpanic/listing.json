@@ -1,0 +1,32 @@
+{
+ "bundleId": "com.ronikriger.gumpanic",
+ "version": "1.0",
+ "build": "1",
+ "copyright": "2026 Roni Kriger",
+ "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
+ "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
+ "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.",
+ "ageRating": {
+  "messagingAndChat": false,
+  "sharedLocation": false,
+  "datingAndRelationships": false,
+  "userGeneratedContent": false,
+  "socialMedia": false,
+  "unrestrictedWebAccess": false,
+  "advertising": true,
+  "gambling": false,
+  "lootBox": false,
+  "healthOrWellnessTopics": false,
+  "parentalControls": false,
+  "ageAssurance": false
+ },
+ "locales": {
+  "en-US": {
+   "name": "Gum Panic: Bubble Blow",
+   "subtitle": "Hold, grow, don't pop",
+   "keywords": "balloon,inflate,wasp,bee,fill,arcade,risk,one touch,offline,casual,quick,reflex,satisfying,candy",
+   "promotionalText": "Just a little bigger. What could go wrong?",
+   "description": "Hold to blow a bubble. Let go before a wasp gets there.\nBig bubbles are worth far more than small ones, and you only have so many breaths.\n\nEASY TO START, NEVER THE SAME FOR LONG\n• Swallow stars for extra breaths\n• Tacks pop whatever touches them\n• Hornets come after your bubble\n• Every fifth level is a jackpot: three breaths, triple points\n\nREASONS TO COME BACK\n• A new run every day, the same for everyone, with its own ranking\n• Goals that grow with you\n• New flavours from Bubblegum to Lava, unlocked by playing\n• Game Center rankings\n\nPlay it with one finger, with or without a connection. The game is free and paid for by ads. You see none in your first rounds, and never one in the middle of a round.\n\nYour scores stay on your phone. No account, nothing to sign up for."
+  }
+ }
+}

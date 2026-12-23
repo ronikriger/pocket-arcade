@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [halve, silk, huddle, puff, rockfall]
+        game: [loopsheep, cuddlepile, gumpanic, dangle, cleancut]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -36,16 +36,29 @@ jobs:
             -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || { grep -E "error:|FAILED" build.log | sort -u | head -40; exit 1; }
           tail -3 build.log
       - name: Start it on an iPhone
+        env:
+          APP: com.ronikriger.${{ matrix.game }}
         run: |
           cd build/${{ matrix.game }}/ios/App
+          say() { echo "::$1 title=${{ matrix.game }}::$2"; }
           PHONE=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro \(' | tail -1 | sed -nE 's/.*\(([0-9A-F-]{36})\).*/\1/p')
-          xcrun simctl boot "$PHONE" && xcrun simctl bootstatus "$PHONE" -b > /dev/null
-          xcrun simctl install "$PHONE" dd/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch --console-pty "$PHONE" com.ronikriger.${{ matrix.game }} > app.log 2>&1 &
-          sleep 45
+          xcrun simctl boot "$PHONE" || true
+          xcrun simctl bootstatus "$PHONE" -b > /dev/null
+          for i in 1 2 3; do xcrun simctl install "$PHONE" dd/Build/Products/Debug-iphonesimulator/App.app && break; sleep 10; done
+          # A fresh simulator can take minutes before it starts anything, so try until the app is up.
+          UP=0
+          for i in 1 2 3 4 5 6; do
+            xcrun simctl launch --console-pty "$PHONE" "$APP" > app.log 2>&1 &
+            for j in 1 2 3 4 5 6; do sleep 5; if xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null; then UP=1; break 2; fi; done
+          done
+          [ $UP = 1 ] || { say error "never started: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
+          sleep 40
           xcrun simctl io "$PHONE" screenshot screen.png
-          xcrun simctl spawn "$PHONE" launchctl list | grep -q com.ronikriger.${{ matrix.game }} || { echo "The app is not running any more"; tail -40 app.log; exit 1; }
-          grep -E "ad ready|rror" app.log | head -20 || true
+          say notice "log: $(grep -E 'ad ready|Game Center:|rror' app.log | cut -c1-160 | sort | uniq -c | head -12 | tr '\n' ';')"
+          # The picture, small, in pieces: annotations can be read where artifacts can't.
+          sips -Z 520 -s format jpeg -s formatOptions 35 screen.png --out small.jpg > /dev/null
+          base64 -i small.jpg | tr -d '\n' | fold -w 3900 | head -8 | nl -n rz -w 2 -s : | while read -r PART; do say notice "picture $PART"; done
+          xcrun simctl spawn "$PHONE" launchctl list | grep "$APP" > /dev/null || { say error "stopped by itself: $(tail -c 600 app.log | tr '\n' ' ')"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

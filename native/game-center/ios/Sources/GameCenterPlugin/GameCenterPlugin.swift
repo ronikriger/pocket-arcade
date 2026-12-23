@@ -1,0 +1,62 @@
+import Capacitor
+import GameKit
+import StoreKit
+
+/// Leaderboard ids are the bundle id plus ".best" or ".daily", so every game finds its own.
+@objc(GameCenterPlugin)
+public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControllerDelegate {
+    public let identifier = "GameCenterPlugin"
+    public let jsName = "GameCenter"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "signIn", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "submit", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "askForReview", returnType: CAPPluginReturnPromise)
+    ]
+    private var waiting: CAPPluginCall?
+
+    @objc public func signIn(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.waiting = call
+            // Apple calls this again whenever the player signs in or out, but a call can only be answered once.
+            GKLocalPlayer.local.authenticateHandler = { [weak self] screen, _ in
+                if let screen = screen {
+                    self?.bridge?.viewController?.present(screen, animated: true)
+                    return
+                }
+                self?.waiting?.resolve(["signedIn": GKLocalPlayer.local.isAuthenticated])
+                self?.waiting = nil
+            }
+        }
+    }
+
+    @objc public func submit(_ call: CAPPluginCall) {
+        guard let board = call.getString("board"), let score = call.getInt("score"), let app = Bundle.main.bundleIdentifier else {
+            call.reject("board and score are needed")
+            return
+        }
+        GKLeaderboard.submitScore(score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: ["\(app).\(board)"]) { error in
+            if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+        }
+    }
+
+    @objc public func show(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let screen = GKGameCenterViewController(state: .leaderboards)
+            screen.gameCenterDelegate = self
+            self.bridge?.viewController?.present(screen, animated: true)
+            call.resolve()
+        }
+    }
+
+    public func gameCenterViewControllerDidFinish(_ screen: GKGameCenterViewController) {
+        screen.dismiss(animated: true)
+    }
+
+    @objc public func askForReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let scene = self.bridge?.viewController?.view.window?.windowScene { SKStoreReviewController.requestReview(in: scene) }
+            call.resolve()
+        }
+    }
+}

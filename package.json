@@ -12,8 +12,8 @@
     "@fontsource/baloo-2": "^5.3.1",
     "@fontsource/bricolage-grotesque": "^5.3.2",
     "@fontsource/chango": "^5.3.1",
+    "@fontsource/chewy": "^5.3.1",
     "@fontsource/grandstander": "^5.3.1",
-    "@fontsource/russo-one": "^5.3.1",
     "esbuild": "^0.28.2"
   },
   "dependencies": {
@@ -21,6 +21,8 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.1",
-    "@capacitor/share": "^9.0.3"
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
+    "pa-game-center": "file:native/game-center"
   }
 }
