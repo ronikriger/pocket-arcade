@@ -39,7 +39,7 @@ export function makeShape(r, which = Math.floor(r() * SHAPES.length)) {
   return p;
 }
 // How far off still counts, in percent points. Stricter with every cut.
-export const margin = (n) => Math.max(1.5, 9 * 0.972 ** n);
+export const margin = (n) => (n < 4 ? 12 : Math.max(1.5, 9 * 0.972 ** n));
 export const points = (off) => Math.round(clamp(100 - off * 6, 0, 100));
 export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11)); // 0: no hurry yet
 
@@ -66,6 +66,7 @@ export default {
   theme: { bg: '#14694f', ink: '#ffffff', accent: '#ffd23f', accentInk: '#123c2f', edge: '#c99a10', r: '8px', veil: 'rgba(8,58,43,.88)' },
   modes: [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's five", daily: true }],
   par: 45,
+  unit: 'stage',
   goals: [
     { stat: 'cuts', total: true, text: 'Good cuts: {n}', steps: [15, 50, 120, 250, 500] },
     { stat: 'perfect', total: true, text: 'Perfect cuts: {n}', steps: [1, 4, 10, 25, 50] },
@@ -120,6 +121,7 @@ export default {
       share = has('ratio') ? [30, 40, 25, 35][Math.floor(r() * 4)] : 50;
       spin = has('spin') ? (r() < 0.5 ? -1 : 1) * Math.min(0.12 + Math.max(0, n - 2 * SPAN) * 0.035, 1.1) * calm() : 0;
       kind = n === 0 && k.mode !== 'daily' ? 0 : (kind + 1 + Math.floor(r() * (SHAPES.length - 1))) % SHAPES.length; // never the same kind twice in a row
+      if (n < 4 && k.mode !== 'daily' && (kind === 2 || kind === 8)) kind = 4; // corners and crosses later: they fool beginners
       shape = makeShape(r, kind);
       if (has('drift')) shape = shape.map(([x, y]) => [x * 0.78, y * 0.78]);
       if (has('nails')) for (let go = 0; go < 80 && nails.length < Math.min(1 + Math.floor(s / 4), 3) - k.has('nails'); go++) {
@@ -132,14 +134,15 @@ export default {
       if (!k.playing) return;
       if (k.mode === 'daily') { k.sub(`${n + 1} of ${DAILY}${twist[0] ? `: ${TWISTS[twist[0]]}` : ''}`); if (twist[0]) k.pop(W / 2, cy() + 200, TWISTS[twist[0]], '#ffd23f', 26); }
       else {
-        k.sub(n ? `Miss limit: ${allowed(n).toFixed(1)}%` : 'Swipe across the shape');
+        k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `  +${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
+        if (n === 12 && !quiet) k.pop(W / 2, cy() + 205, 'Now against the clock', '#ffd23f', 24);
         k.peak('stage', s + 1);
         if (k.newbie && n === 2 * SPAN) tries = Math.max(tries, 1);
         if (n && n % SPAN === 0 && !quiet) k.stage(`Stage ${s + 1}`, s < ORDER.length ? TWISTS[ORDER[s][0]] : twist.map((x) => TWISTS[x]).join(' + '), true);
       }
     }
     function lose(text) {
-      if (tries > 0 && k.mode !== 'daily') { tries--; streak = 0; st = 'cut'; t = 0; k.sfx.thud(); k.buzz('medium'); k.pop(W / 2, cy() - 170, 'Forgiven, once', '#ffd23f', 22); k.pop(W / 2, cy() - 204, text, '#fff', 28); return; }
+      if (tries > 0 && k.mode !== 'daily') { tries--; streak = 0; st = 'cut'; t = 0; k.sfx.thud(); k.buzz('medium'); k.pop(W / 2, cy() - 170, 'Free miss used', '#ffd23f', 22); k.pop(W / 2, cy() - 204, text, '#fff', 28); return; }
       dead = true; why = text; streak = 0; st = 'cut'; t = 0; k.sfx.fail(); k.buzz('error'); k.shake(8); k.pop(W / 2, cy() - 190, text, '#fff', 32); }
     function cut(a, b) {
       const p = turned(), one = side(p, a, b, 1), two = side(p, a, b, -1), A = area(one), B = area(two), pc = (A / (A + B)) * 100;
@@ -154,7 +157,9 @@ export default {
         ideal = gap(l1) < gap(l2) ? l1 : l2; n++; lose('Too far off'); return;
       }
       st = 'cut'; t = 0;
-      if (great) { k.freeze(0.09); k.shake(9); k.burst(W / 2, cy(), [color, '#fff', '#ffd23f'], 46, 420, 7); k.buzz('success'); } else k.buzz('medium');
+      if (great) { k.freeze(0.09); k.shake(9); k.burst(W / 2, cy(), [color, '#fff', '#ffd23f'], 26, 460, 6); k.buzz('success'); } else k.buzz('medium');
+      const gain = (great ? 5 + k.has('perfect') * 5 : close ? 3 : 1) + Math.min(Math.max(0, (close ? streak + 1 : 0) - 1), 6);
+      k.pop(W / 2, cy() + 205, `Wanted ${share}, got ${(Math.abs(pc - share) < Math.abs(100 - pc - share) ? pc : 100 - pc).toFixed(1)}${k.mode === 'daily' ? `: ${points(off)} points` : `: +${gain}`}`, '#fff', 21);
       k.pop(W / 2, cy() - 190, great ? 'Perfect!' : close ? 'So close' : off < 4 ? 'Nice' : 'Phew', '#fff', great ? 44 : 32);
       streak = close ? streak + 1 : 0;
       if (k.mode === 'daily') { const v = points(off); marks.push(v); k.add(v); setTimeout(() => k.sfx.note(Math.floor(v / 12)), 120); } else {
@@ -175,9 +180,9 @@ export default {
         if (st === 'in' && t > 0.25) st = 'aim';
         if (st !== 'cut') { angle += spin * dt; if (has('drift')) dx = Math.sin(clock * (0.9 + n * 0.012) * calm()) * 50; }
         if (left && st === 'aim' && k.playing) { left -= dt; if (left <= 0) { left = 0; line = null; n++; lose('Too slow'); return; } }
-        if (st === 'cut' && t > (dead ? 0.6 : ideal ? 1.5 : 0.95)) {
+        if (st === 'cut' && t > (dead ? 0.6 : ideal ? 1.3 : 0.74)) {
           if (!k.playing) return;
-          if (dead) { k.over({ note: halves ? `${halves[0].pc.toFixed(1)} / ${halves[1].pc.toFixed(1)}. ${why}` : why }); return; }
+          if (dead) { k.over({ cause: why, note: halves ? `Wanted ${share} / ${100 - share}, got ${Math.min(halves[0].pc, halves[1].pc).toFixed(1)} / ${Math.max(halves[0].pc, halves[1].pc).toFixed(1)}` : '' }); return; }
           if (k.mode === 'daily' && n >= DAILY) {
             const squares = marks.map((v) => (v >= 97 ? '🟩' : v >= 85 ? '🟨' : v >= 60 ? '🟧' : '🟥')).join('');
             k.over({ note: `out of 500\n${squares}\nNew shapes tomorrow`, share: `Clean Cut ${dayNumber()}: ${k.score}/500 ${squares}` });
@@ -202,7 +207,7 @@ export default {
         const path = (p, ox = 0, oy = 0) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x + ox, y + oy) : c.moveTo(x + ox, y + oy))); c.closePath(); };
         c.textAlign = 'center'; c.textBaseline = 'middle';
         if (halves && !(dead && !k.playing && t > 2.3)) {
-          const ease = 1 - (1 - clamp(t / 0.35, 0, 1)) ** 3, leave = Math.max(0, t - (ideal ? 1.25 : 0.72)) * 2600 * (dead ? 0 : 1);
+          const ease = 1 - (1 - clamp(t / 0.35, 0, 1)) ** 3, leave = Math.max(0, t - (ideal ? 1.1 : 0.54)) * 2600 * (dead ? 0 : 1);
           for (const h of halves) {
             const ox = h.nx * (ease * 17 + leave), oy = h.ny * (ease * 17 + leave);
             path(h.p, ox + 3, oy + 7); c.fillStyle = 'rgba(0,10,10,.3)'; c.fill();
@@ -211,7 +216,7 @@ export default {
             for (let i = 0, j = h.p.length - 1; i < h.p.length; j = i++) { const q = h.p[j][0] * h.p[i][1] - h.p[i][0] * h.p[j][1]; s += q; sx += (h.p[j][0] + h.p[i][0]) * q; sy += (h.p[j][1] + h.p[i][1]) * q; }
             const tx = clamp(sx / (3 * s) + ox, 44, W - 44), ty = sy / (3 * s) + oy; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(tx - 39, ty - 21, 78, 40, 10); c.fill(); c.fillStyle = L.ink; c.font = '28px Bricolage, system-ui'; c.fillText(h.pc.toFixed(1), tx, ty);
           }
-          if (ideal) { const u = clamp((t - 0.25) / 0.3, 0, 1); c.strokeStyle = '#ffd23f'; c.lineWidth = 4; c.lineCap = 'round'; c.setLineDash([10, 9]); c.globalAlpha = u; c.beginPath(); c.moveTo(...ideal[0]); c.lineTo(...ideal[1]); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+          if (ideal) { const u = clamp((t - 0.25) / 0.3, 0, 1); c.strokeStyle = '#ffd23f'; c.lineWidth = 4; c.lineCap = 'round'; c.setLineDash([10, 9]); c.globalAlpha = u; c.beginPath(); { const [a, b] = ideal, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(b[0] - a[0], b[1] - a[1]), at = ((W / 2 - mx) * (b[0] - a[0]) + (cy() - my) * (b[1] - a[1])) / l, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l; c.moveTo(mx + ux * (at - 165), my + uy * (at - 165)); c.lineTo(mx + ux * (at + 165), my + uy * (at + 165)); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
         } else if (!halves) {
           const p = turned(), z = st === 'in' ? 1 - (1 - clamp(t / 0.25, 0, 1)) ** 3 : 1, fit = k.home ? Math.min(1, k.slot.h / 330) : 1;
           c.save(); c.translate(W / 2, cy()); c.scale(z * fit, z * fit); c.translate(-W / 2, -cy());

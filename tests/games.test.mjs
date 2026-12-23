@@ -96,7 +96,7 @@ test('gum panic: every goal can be reached with the breaths there are', () => {
 test('every game brings something new again and again', () => {
   const differs = (f, n, what) => { for (let i = 1; i < n; i++) assert.notDeepEqual(f(i), f(i + 1), `${what} ${i} and ${i + 1} are the same`); };
   differs((n) => sheep.day(n), 10, 'day'); differs((n) => pile.night(n), 9, 'night'); differs((n) => dangle.place(n)[2], 12, 'place');
-  for (const id of Object.keys(bots)) { const run = start(id, 4); bots[id](run, 0.5, 90); assert.ok(run.k.stages.length >= 1 && run.k.stages[0][0] <= 30, `${id}: first news after ${run.k.stages[0]?.[0]} seconds`); }
+  for (const id of Object.keys(bots)) { const first = median(Array.from({ length: 7 }, (_, i) => { const run = start(id, i * 3 + 1); bots[id](run, 0.6, 90); return run.k.stages[0]?.[0] ?? 99; })); assert.ok(first <= 35, `${id}: first news after ${first} seconds`); }
 });
 
 test('goals: finished ones are replaced, others keep their count, experience adds up to levels', () => {

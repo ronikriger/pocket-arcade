@@ -40,6 +40,7 @@ export default {
   font: { name: 'Chewy', url: font },
   theme: { bg: '#a5d64c', ink: '#21340c', accent: '#ff6b1a', accentInk: '#ffffff', edge: '#b84100', soft: 'rgba(33,52,12,.16)', card: 'rgba(255,255,255,.62)', good: '#1b7a2f', r: '22px', veil: 'rgba(165,214,76,.88)' },
   par: 300,
+  unit: 'day',
   goals: [
     { stat: 'sheep', total: true, text: 'Loop {n} sheep', steps: [20, 60, 150, 300, 600] },
     { stat: 'one', text: 'Loop {n} in a single loop', steps: [3, 4, 5, 6, 7, 8] },
@@ -56,7 +57,7 @@ export default {
     { id: "calm", name: "Calm sheep", text: "They walk slower and don’t run away", max: 2 },
     { id: "big", name: "Big loops pay", text: "Half as much again for 5 or more", max: 2, at: 2 },
     { id: "iron", name: "Iron rope", text: "Bulls and hedges can’t break it", max: 1, at: 3 },
-    { id: "call", name: "Dinner bell", text: "Sheep come to your finger", max: 1, at: 5 },
+    { id: "call", name: "Dinner bell", text: "Sheep follow while you draw. So do wolves", max: 1, at: 5 },
     { id: "pass", name: "Wolf whisperer", text: "One wolf a day is forgiven", max: 1, at: 8 },
   ],
   upgrades: [
@@ -72,7 +73,7 @@ export default {
     { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f' },
   ],
   create(k) {
-    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false;
+    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9;
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: k.H - 34 });
     const animal = (kind, edge) => {
       const f = field(), a = k.rand() * TAU, side = [0, 1, 3][Math.floor(k.rand() * 3)]; // never from above: that is where the numbers are
@@ -97,7 +98,7 @@ export default {
     }
     function hurt(text, x, y) {
       hearts--; chain = 0; k.sfx.fail(); k.shake(13); k.freeze(0.08); k.buzz('error'); k.pop(x, y, text, '#c9184a', 34);
-      if (hearts <= 0) k.over({ note: `Day ${n}` });
+      if (hearts <= 0) k.over({ cause: 'The wolf got you', note: `Day ${n}: ${got} of ${d.need}` });
     }
     function close(loop) {
       const mx = loop.reduce((s, q) => s + q[0], 0) / loop.length, my = loop.reduce((s, q) => s + q[1], 0) / loop.length;
@@ -109,7 +110,7 @@ export default {
       if (all.some((o) => o.kind === 'wolf') && k.has('pass') && !forgiven) { forgiven = true; k.pop(cx, cy, 'Good wolf', '#21340c', 28); return; }
       if (all.some((o) => o.kind === 'wolf')) { const w = all.find((o) => o.kind === 'wolf'); k.blame(w.x, w.y); left -= 2; hurt('Wolf!', cx, cy); return; }
       if (all.some((o) => o.kind === 'bull')) { chain = 0; k.pop(cx, cy, 'Too strong!', '#21340c', 28); k.sfx.thud(); return; }
-      if (all.some((o) => !wanted(o))) { chain = 0; k.pop(cx, cy, 'Wrong wool!', '#21340c', 28); k.sfx.tick(); k.buzz('medium'); return; }
+      if (all.some((o) => !wanted(o))) { chain = 0; left -= 1; k.pop(cx, cy, 'Wrong wool! -1 s', '#21340c', 28); k.sfx.tick(); k.buzz('medium'); return; }
       chain++; chainT = 4;
       const gold = all.filter((o) => o.kind === 'gold').length, m = all.length, pts = worth(m) * (1 + Math.min(chain - 1, 9) * 0.25) * (1 + gold) * (m >= 5 ? 1 + k.has('big') * 0.5 : 1) | 0;
       k.add(pts); k.count('sheep', m); k.peak('one', m); k.peak('chain', chain); if (gold) k.count('gold', gold);
@@ -141,7 +142,7 @@ export default {
       revive() { hearts = Math.max(hearts, 1); left = Math.max(left, 15); path = []; label(); },
       boosted(id) { const was = full; tune(); left += full - was; if (id === 'heart') hearts++; },
       down(x, y) { if (st === 'play') { path = [[x, y]]; cutOff = false; started = true; } },
-      move(x, y) { if (st === 'play' && path.length) add([x, y]); },
+      move(x, y) { if (st === 'play' && path.length) { const e = path[path.length - 1]; if (Math.hypot(e[0] - x, e[1] - y) >= 5) moved = time; add([x, y]); } },
       up(x, y, cancelled) {
         if (!cancelled && path.length > 7 && Math.hypot(path[0][0] - x, path[0][1] - y) < 64) { const loop = path; path = []; close(loop); }
         else if (!cancelled && path.length > 14 && n < 4) k.pop(x, y - 30, cutOff ? 'Rope too short' : 'Close the loop', '#21340c', 22);
@@ -157,7 +158,7 @@ export default {
         if (state === 'play' && st === 'play') {
           if (started) left -= dt; chainT -= dt; if (chainT <= 0) chain = 0;
           if (left < warned - 1 && left < 6) { warned = Math.ceil(left); k.sfx.tick(); k.buzz('light'); }
-          if (left <= 0) { left = 0; k.sfx.fail(); k.buzz('error'); k.over({ note: `Day ${n}: ${got} of ${d.need}` }); return; }
+          if (left <= 0) { left = 0; k.sfx.fail(); k.buzz('error'); k.over({ cause: 'Time’s up', note: `Day ${n}: ${got} of ${d.need}` }); return; }
         }
         if (st === 'clear' && t > 1.3) start(n + 1);
         for (const o of herd) {
@@ -166,8 +167,9 @@ export default {
           let v = o.kind === 'wolf' ? d.pace * 1.15 : o.kind === 'bull' ? d.pace * 0.8 : o.kind === 'gold' ? d.pace * 1.9 : d.pace, ax = Math.cos(o.a), ay = Math.sin(o.a);
           if (o.kind === 'wolf') { // slinks towards the flock, so it ends up among the sheep
             let near = null, q = 1e9; for (const s of herd) if (s.kind !== 'wolf' && s.kind !== 'bull') { const e = Math.hypot(s.x - o.x, s.y - o.y); if (e < q) { q = e; near = s; } }
+            if (k.has('call') && tip && time - moved < 0.3) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (e < 150) { ax -= ((o.x - tip[0]) / e) * 1.2; ay -= ((o.y - tip[1]) / e) * 1.2; } }
             if (near && q > 46) { ax += ((near.x - o.x) / q) * 0.9; ay += ((near.y - o.y) / q) * 0.9; }
-          } else if (o.kind !== 'bull' && tip && (d.shy || k.has('call'))) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (k.has('call') && e < 130 && e > 24) { ax -= ((o.x - tip[0]) / e) * 1.5; ay -= ((o.y - tip[1]) / e) * 1.5; } else if (e < 62) { ax += ((o.x - tip[0]) / e) * 1.6; ay += ((o.y - tip[1]) / e) * 1.6; v += d.shy; } }
+          } else if (o.kind !== 'bull' && tip && (d.shy || k.has('call'))) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (k.has('call') && time - moved < 0.3 && e < 125 && e > 24) { ax -= ((o.x - tip[0]) / e) * 1.5; ay -= ((o.y - tip[1]) / e) * 1.5; } else if (e < 62) { ax += ((o.x - tip[0]) / e) * 1.6; ay += ((o.y - tip[1]) / e) * 1.6; v += d.shy; } }
           if (o.scare) v += 130;
           const run = d.rules.includes('run') && o.kind !== 'bull' && !k.home;
           if (run) { ax = wayX + Math.cos(o.a) * 0.25; ay = Math.sin(o.a) * 0.45; v *= 1.35; if (wayX > 0 ? o.x > f.x1 + 34 : o.x < f.x0 - 34) { o.x = wayX > 0 ? f.x0 - 34 : f.x1 + 34; o.y = f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40); } }
@@ -218,6 +220,11 @@ export default {
         if (rope.length > 1) {
           const line = () => { c.beginPath(); rope.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p))); c.stroke(); };
           c.lineJoin = c.lineCap = 'round'; c.strokeStyle = night > 0.5 ? '#ffb86b' : L.rope; c.lineWidth = 7; line(); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.setLineDash([5, 8]); line(); c.setLineDash([]);
+        }
+        if (!k.home && path.length > 2) { // how much rope is left, as a ring around the finger
+          let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+          const share = clamp(1 - len / d.rope, 0, 1), e = path[path.length - 1]; c.lineWidth = 6; c.strokeStyle = 'rgba(33,52,12,.25)'; c.beginPath(); c.arc(e[0], e[1], 40, 0, TAU); c.stroke();
+          c.strokeStyle = share < 0.25 ? '#c9184a' : '#ff6b1a'; c.beginPath(); c.arc(e[0], e[1], 40, -Math.PI / 2, -Math.PI / 2 + TAU * share); c.stroke();
         }
         if (k.home) return;
         const y = k.top + 6, low = left < 6; c.fillStyle = 'rgba(33,52,12,.2)'; c.beginPath(); c.roundRect(16, y, 222, 14, 7); c.fill();

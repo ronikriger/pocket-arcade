@@ -10,7 +10,7 @@ const ids = ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut'].filter
 const CHUNK = 20;
 // How much worse than the bots the crowd is at each game. Set so that it gets as far as the playtesters did:
 // a crowd that is too good is exact about the wrong people.
-const LEVEL = { loopsheep: 0.5, cuddlepile: 0.5, gumpanic: 4.5, dangle: 0.75, cleancut: 0.85, ...JSON.parse(process.env.LEVEL || '{}') };
+const LEVEL = { loopsheep: 0.5, cuddlepile: 0.6, gumpanic: 4.5, dangle: 0.75, cleancut: 0.85, ...JSON.parse(process.env.LEVEL || '{}') };
 // What a player would complain about. A complaint many of them share is a problem of the game.
 const COMPLAINTS = {
   'over before it began (two of the first four rounds under 10 s)': (p) => p.rounds.slice(0, 4).filter((r) => r.time < 10).length >= 2,
@@ -22,7 +22,7 @@ const COMPLAINTS = {
 };
 if (from === undefined) {
   const jobs = ids.flatMap((id) => Array.from({ length: Math.ceil(players / CHUNK) }, (_, i) => [players, rounds, id, i * CHUNK])), all = {};
-  await Promise.all(Array.from({ length: Math.max(1, cpus().length - 1) }, async () => {
+  await Promise.all(Array.from({ length: cpus().length }, async () => {
     for (let j; (j = jobs.shift());) await new Promise((done) => execFile(process.execPath, [fileURLToPath(import.meta.url), ...j.map(String)], { maxBuffer: 1e8 }, (e, o, err) => { if (e) console.error(err.slice(-500)); else (all[j[2]] ||= []).push(...JSON.parse(o)); done(); }));
   }));
   const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)], mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;

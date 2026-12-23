@@ -19,6 +19,7 @@ export default {
   font: { name: 'Chango', url: font },
   theme: { bg: '#fff0c9', ink: '#4a1942', accent: '#ff3d8b', accentInk: '#ffffff', edge: '#b81d5f', soft: 'rgba(74,25,66,.12)', r: '31px', card: 'rgba(255,255,255,.72)', good: '#1b7a2f', veil: 'rgba(255,240,201,.9)' },
   par: 1500,
+  unit: 'level',
   goals: [
     { stat: 'big', total: true, text: 'Blow {n} big bubbles', steps: [10, 40, 100, 250, 500] },
     { stat: 'level', text: 'Reach level {n}', steps: [3, 5, 7, 10, 13, 16, 20] },
@@ -72,17 +73,17 @@ export default {
       const b = grow; grow = null; if (!b) return;
       bubbles.push({ ...b, squash: 0.3 });
       const pc = ((Math.PI * b.r * b.r) / (box.w * box.h)) * 100, isBig = pc > 5; big = isBig ? big + 1 : 0;
-      const inBubble = stars.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) < b.r), pts = Math.max(1, Math.round((pc ** 2.35 * 0.38 + pc) * (jackpot(lv) ? 3 : 1) * (1 + Math.min(Math.max(0, big - 1), 8) * 0.15) * (isBig ? 1 + k.has('greed') * 0.25 : 1))) + inBubble.length * 10 * lv;
+      const inBubble = stars.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) < b.r), pts = Math.max(1, Math.round((pc * 3 + pc ** 1.6 * 0.8) * (jackpot(lv) ? 3 : 1) * (1 + Math.min(Math.max(0, big - 1), 8) * 0.15) * (isBig ? 1 + k.has('greed') * 0.25 : 1))) + inBubble.length * 10 * lv;
       if (isBig) k.count('big'); k.peak('streak', big); k.peak('size', Math.floor(pc));
       if (inBubble.length) { k.count('stars', inBubble.length); stars = stars.filter((s) => !inBubble.includes(s)); if (!jackpot(lv)) { air += inBubble.length; label(); } k.pop(b.x, b.y - 30, jackpot(lv) ? 'Star!' : 'Star! +1 breath', '#b81d5f', 22); k.sfx.win(); for (const s of inBubble) k.burst(s.x, s.y, ['#ffd23f', '#fff'], 14, 240); }
       // Brave and clever bubbles pay more than safe ones.
       const near = bugs.filter((w) => { const e = Math.hypot(w.x - b.x, w.y - b.y) - b.r; return e < 26 && e > 0; }).length;
       const snug = bubbles.slice(0, -1).filter((o) => Math.hypot(o.x - b.x, o.y - b.y) < o.r + b.r + 7).length + [b.x - box.x, box.x + box.w - b.x, b.y - box.y, box.y + box.h - b.y].filter((e) => e < b.r + 7).length;
       if (near && pc > 2) { const extra = near * (6 + lv * 2); k.add(extra); k.count('close', near); k.pop(b.x, b.y - 34, `Close call! +${extra}`, '#b81d5f', 20); k.sfx.note(11); }
-      if (snug > 1 && pc > 2) { const extra = (snug - 1) * (5 + lv); k.add(extra); k.pop(b.x, b.y + 32, `Snug fit! +${extra}`, '#4a1942', 18); }
+      if (snug > 1 && pc > 2) { const extra = (snug - 1) * (8 + lv * 3); k.add(extra); k.pop(b.x, b.y + 32, `Snug fit! +${extra}`, '#4a1942', 18); }
       small = pc < 3 ? small + 1 : 0; if (small > 1 && lv < 3) { small = 0; k.pop(W / 2, box.y + box.h * 0.3, 'Go bigger!', '#ff3d8b', 34); }
       if (big > 2) k.pop(b.x, b.y + 28, `${big} big in a row`, '#b81d5f', 17);
-      fill += pc; k.add(pts); k.sfx.note(Math.min(12, Math.round(pc))); k.buzz(pc > 6 ? 'heavy' : 'light');
+      fill += jackpot(lv) ? pc : Math.min(pc, target() * 0.42); k.add(pts); // even a giant fills less than half the bar k.sfx.note(Math.min(12, Math.round(pc))); k.buzz(pc > 6 ? 'heavy' : 'light');
       if (pc > 5) { k.pop(b.x, b.y, pc > 13 ? `Huge! +${pts}` : `+${pts}`, '#4a1942', 20 + pc); k.shake(pc * 0.5); }
       if (jackpot(lv) ? air <= 0 : fill >= target()) {
         st = 'clear'; t = 0; k.sfx.win(); k.buzz('success');
@@ -93,7 +94,7 @@ export default {
     function gasp() { // out of breath before the box is full: costs a life, gives a second wind
       if (air > 0 || lives <= 0) return;
       lives--; clean = false; k.sfx.fail(); k.buzz('error'); k.shake(8);
-      if (lives <= 0) { k.over({ note: `Out of breath on level ${lv}` }); return; }
+      if (lives <= 0) { k.over({ cause: 'You ran out of breath', note: `Level ${lv}` }); return; }
       air = 4; label(); k.pop(W / 2, box.y + box.h / 2, 'Out of breath!', '#ff3d8b', 30);
     }
     return {
@@ -143,7 +144,7 @@ export default {
         if (hit && tough) { tough = 0; k.pop(grow.x, grow.y, 'Bounced!', '#b81d5f', 26); if (hit.vx !== undefined) { hit.vx *= -1; hit.vy *= -1; } keep(); return; }
         if (hit) {
           big = 0; clean = false; if (!jackpot(lv)) lives--; k.burst(grow.x, grow.y, [grow.c, '#fff'], 30, 340, 8); k.shake(13); k.freeze(0.07); k.sfx.fail(); k.buzz('error'); k.pop(grow.x, grow.y, spikes.includes(hit) ? 'Tack!' : hit.r ? 'The queen!' : 'Stung!', '#ff3d8b', 36); k.blame(hit.x, hit.y); grow = null; label();
-          if (lives <= 0) k.over({ note: `Level ${lv}` }); else if (jackpot(lv)) { if (air <= 0) { st = 'clear'; t = 0; } } else gasp();
+          if (lives <= 0) k.over({ cause: spikes.includes(hit) ? 'You touched a tack' : hit.r ? 'The queen got it' : hit.angry ? 'A hornet got it' : 'A wasp got it', note: `Level ${lv}` }); else if (jackpot(lv)) { if (air <= 0) { st = 'clear'; t = 0; } } else gasp();
           return;
         }
         const wall = Math.min(grow.x - box.x, box.x + box.w - grow.x, grow.y - box.y, box.y + box.h - grow.y);
@@ -160,6 +161,11 @@ export default {
         for (const s of stars) { const q = 11 + Math.sin(time * 5 + s.x) * 1.5; c.fillStyle = '#ffb400'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * 0.6283, e = i % 2 ? q * 0.48 : q; c.lineTo(s.x + Math.cos(a) * e, s.y + Math.sin(a) * e); } c.closePath(); c.stroke(); c.fill(); }
         for (const s of spikes) { c.fillStyle = '#4a1942'; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, e = i % 2 ? 6 : 13; c.lineTo(s.x + Math.cos(a) * e, s.y + Math.sin(a) * e); } c.closePath(); c.fill(); c.fillStyle = '#ff3d8b'; c.beginPath(); c.arc(s.x, s.y, 3.6, 0, TAU); c.fill(); }
         bubbles.forEach((b) => gum(b)); if (grow) gum(grow, true);
+        if (grow) {
+          const close = Math.min(...bugs.map((w) => (Math.hypot(w.x - grow.x, w.y - grow.y) - grow.r - (w.r || 9)) / (Math.hypot(w.vx, w.vy) + 80))), bigR = Math.sqrt((0.05 * box.w * box.h) / Math.PI);
+          if (close < 0.32) { c.strokeStyle = '#e0123c'; c.lineWidth = 5 + Math.sin(time * 50) * 2; c.beginPath(); c.arc(grow.x, grow.y, grow.r + 5, 0, TAU); c.stroke(); } // a wasp is almost there
+          if (lv < 4 && grow.r < bigR) { c.strokeStyle = 'rgba(74,25,66,.55)'; c.lineWidth = 2.5; c.setLineDash([5, 7]); c.beginPath(); c.arc(grow.x, grow.y, bigR, 0, TAU); c.stroke(); c.setLineDash([]); c.fillStyle = '#4a1942'; c.font = '14px Chango, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BIG', grow.x, grow.y - bigR - 11); }
+        }
         for (const w of bugs) {
           c.save(); c.translate(w.x, w.y); c.scale(w.vx < 0 ? -1 : 1, 1); c.rotate(Math.sin(time * 9 + w.x * 0.02) * 0.15);
           c.fillStyle = 'rgba(255,255,255,.85)'; const f = Math.sin(time * 60) * 0.5; c.beginPath(); c.ellipse(-2, -10, 5, 10, -0.5 + f, 0, TAU); c.ellipse(4, -10, 4.5, 9, 0.4 + f, 0, TAU); c.fill();

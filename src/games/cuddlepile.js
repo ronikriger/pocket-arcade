@@ -3,18 +3,18 @@
 import font from '@fontsource/grandstander/files/grandstander-latin-800-normal.woff2';
 import { TAU, W, clamp } from '../kit.js';
 
-export const R = [14, 19, 25, 32, 40, 49, 59, 70, 83], RING = 150, PULL = 950, SNOW = -1;
+export const R = [14, 19, 25, 32, 40, 49, 59, 70, 83], RING = 144, PULL = 950, SNOW = -1;
 export const rad = (b) => (b.t === SNOW ? 17 : R[b.t]);
 // What each night asks for and how it makes life hard.
 export function night(n) {
   const steps = [[2, 3], [3, 3], [4, 2], [4, 3], [5, 2], [5, 3], [6, 1], [4, 5], [5, 4], [6, 2]];
   const later = [[7, 1], [4, 5], [6, 1], [5, 4], [3, 6], [6, 2]], [want, need] = n <= steps.length ? steps[n - 1] : later[(n - steps.length - 1) % later.length];
   // How many animals may come before the storm: as many as the wish takes when every one finds its partner, and some to spare.
-  const calm = Math.ceil(((need * 2 ** want) / 2.7) * Math.max(0.8, SPARE[0] - n * SPARE[1]) + SPARE[2]);
-  return { want, need, calm, ring: Math.max(130, RING - (n - 1) * 2), snow: n < 2 ? 0 : Math.max(8, 13 - n), ice: n < 3 ? 0 : Math.min(0.1 + n * 0.012, 0.24), spin: n < 4 ? 0 : Math.min(0.1 + n * 0.03, 0.55) * (n % 2 ? 1 : -1), roam: n >= 6 && n % 2 === 0 ? Math.min(16 + n * 2, 44) : 0, gust: n >= 7 && n % 2 === 1 ? Math.max(3.2, 7.5 - n * 0.2) : 0, patience: Math.max(1.3, 1.7 - n * 0.03) };
+  const calm = Math.ceil(((need * 2 ** want) / 2.7) * Math.max(0.8, SPARE[0] - n * SPARE[1] + (want > 5 ? 0.35 : 0)) + SPARE[2]);
+  return { want, need, calm, ring: Math.max(126, RING - (n - 1) * 2), snow: n < 2 ? 0 : Math.max(8, 13 - n), ice: n < 3 ? 0 : Math.min(0.1 + n * 0.012, 0.24), spin: n < 4 ? 0 : Math.min(0.1 + n * 0.03, 0.55) * (n % 2 ? 1 : -1), roam: n >= 6 && n % 2 === 0 ? Math.min(16 + n * 2, 44) : 0, gust: n >= 7 && n % 2 === 1 ? Math.max(3.2, 7.5 - n * 0.2) : 0, patience: Math.max(1.3, 1.7 - n * 0.03) };
 }
 export const SPARE = [1.1, 0.02, 2];
-const NEWS = { 2: 'Snowballs! Merge next to them', 3: 'Some are frozen stiff', 4: 'The wind turns everything', 6: 'The fire won’t stay put', 7: 'Hold tight: gusts!' };
+const NEWS = { 2: 'Snowballs are coming. Merge next to them', 3: 'Some arrive frozen. Merge next to them', 4: 'The wind turns everything', 6: 'The fire won’t stay put', 7: 'Hold tight: gusts!' };
 const KIND = [
   { c: '#ffd84a', e: 'beak', n: 'chick' }, { c: '#b9bccb', e: 'round', n: 'mouse' }, { c: '#f3a6b8', e: 'pig', n: 'piglet' },
   { c: '#ffffff', e: 'long', n: 'bunny' }, { c: '#ff9b45', e: 'point', n: 'cat' }, { c: '#c98a5a', e: 'flop', n: 'dog' },
@@ -55,9 +55,11 @@ export default {
   font: { name: 'Grandstander', url: font },
   theme: { bg: '#bfe3f2', ink: '#23395b', accent: '#e8432e', accentInk: '#ffffff', edge: '#a32414', soft: 'rgba(255,255,255,.7)', r: '24px', card: 'rgba(255,255,255,.68)', good: '#1b7a2f', veil: 'rgba(191,227,242,.88)' },
   par: 3000,
+  unit: 'night',
   goals: [
     { stat: 'merges', total: true, text: 'Merge {n} times', steps: [25, 100, 300, 700, 1500] },
     { stat: 'night', text: 'Reach night {n}', steps: [2, 3, 4, 5, 6, 8, 10] },
+    { stat: 'aimed', total: true, text: 'Send {n} straight to a friend', steps: [10, 40, 120, 300] },
     { stat: 'chain', text: 'Get a x{n} chain', steps: [3, 4, 5, 6, 8] },
     { stat: 'home', total: true, text: 'Bring {n} friends home', steps: [2, 8, 20, 50, 100] },
     { stat: 'score', text: 'Score {n} in one round', steps: [1000, 2500, 5000, 8000, 12000] },
@@ -87,7 +89,7 @@ export default {
     { name: 'Lilac', at: 15, dot: '#cdbbf5', sky: ['#c0abf2', '#f3eeff'], floor: '#fdfcff', ring: '#8f74d8' },
   ],
   create(k) {
-    let calm = 0, close = 0, fx = 0, fy = 0, gustT = 0, blow = null, nightNo, now, got, ring, shots, heldIce, homes, balls, aim, held, next, cool, time, chain, chainT, danger, flakes;
+    let aimed = 0, tracks = [], calm = 0, close = 0, fx = 0, fy = 0, gustT = 0, blow = null, nightNo, now, got, ring, shots, nextIce = false, heldIce, homes, balls, aim, held, next, cool, time, chain, chainT, danger, flakes;
     const cx = W / 2, cy = () => (k.home ? k.slot.y : k.H * 0.53), roll = () => { const v = k.rand(); if (k.rand() < k.has('grown') * 0.2) return v < 0.6 ? 2 : 3; return v < 0.38 ? 0 : v < 0.68 ? 1 : v < 0.89 ? 2 : 3; };
     const ball = (t, x, y, vx = 0, vy = 0) => ({ t, x, y, vx, vy, a: 0, w: 0, age: 0, squash: 0.35, out: 0, ice: false });
     const label = () => k.sub(nightNo === 1 && k.newbie ? 'Drag to aim, let go to send' : `Night ${nightNo}`);
@@ -107,7 +109,7 @@ export default {
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
       reset() {
-        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = false; homes = []; ring = RING; fx = fy = 0; blow = null; nightNo = 1; tune(); got = 0; calm = now.calm; chain = 0; chainT = 0; danger = 0;
+        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = nextIce = false; homes = []; ring = RING; tracks = []; aimed = 0; fx = fy = 0; blow = null; nightNo = 1; tune(); got = 0; calm = now.calm; chain = 0; chainT = 0; danger = 0;
         flakes = Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * 900, r: 1 + Math.random() * 2.6 }));
         if (!k.playing) [[4, 0, 6], [2, -62, 18], [3, 58, -34], [1, -30, -52], [0, 42, 42], [5, -52, 88]].forEach(([t, x, y]) => balls.push(ball(t, x, y)));
         else begin(1);
@@ -123,8 +125,11 @@ export default {
       up(x, y, cancelled) {
         if (cancelled || cool > 0) return;
         const d = ring + 14, vx = -Math.cos(aim) * 420, vy = -Math.sin(aim) * 420;
-        balls.push({ ...ball(held, Math.cos(aim) * d, Math.sin(aim) * d, vx, vy), ice: heldIce });
-        held = next; next = roll(); cool = 0.38; shots++; calm--; if (calm <= 0) storm(); else if (calm === 3) k.pop(cx, cy() - ring - 34, 'A storm is coming', '#e8432e', 20); heldIce = k.rand() < now.ice;
+        balls.push({ ...ball(held, Math.cos(aim) * d, Math.sin(aim) * d, vx, vy), ice: heldIce, sent: true });
+        held = next; next = roll(); cool = 0.38; shots++; calm--;
+        const worn = tracks.filter((a) => Math.abs(Math.atan2(Math.sin(a - aim), Math.cos(a - aim))) < 0.42).length; // the same way in, over and over, brings the snow down
+        if (worn >= 2) { balls.push(ball(SNOW, Math.cos(aim + 0.24) * d, Math.sin(aim + 0.24) * d, vx * 0.8, vy * 0.8)); if (worn === 2) k.pop(cx + Math.cos(aim) * ring * 0.8, cy() + Math.sin(aim) * ring * 0.8, 'Loose snow! Try another side', '#23395b', 17); k.count('drifts'); }
+        tracks.push(aim); if (tracks.length > 5) tracks.shift(); if (calm <= 0) storm(); else if (calm === 3) k.pop(cx, cy() - ring - 34, 'A storm is coming', '#e8432e', 20); heldIce = nextIce; nextIce = k.rand() < now.ice;
         if (now.snow && shots % now.snow === 0) { const a = k.rand() * TAU; balls.push(ball(SNOW, Math.cos(a) * d, Math.sin(a) * d, -Math.cos(a) * 300, -Math.sin(a) * 300)); } k.sfx.whoosh(); k.buzz('light'); if (shots === 6) k.sub(`Night ${nightNo}`);
       },
       shoot(angle) { aim = angle; this.up(0, 0); },
@@ -165,18 +170,19 @@ export default {
         }
         close -= dt; danger = 0;
         for (const b of balls) {
-          b.age += dt; b.squash = Math.max(0, b.squash - dt * 1.6);
+          b.age += dt; if (b.sent && b.age > 1) { b.sent = false; aimed = 0; } b.squash = Math.max(0, b.squash - dt * 1.6);
           b.out = b.age > 1 && Math.hypot(b.x, b.y) + rad(b) > ring + 3 ? b.out + dt : 0; danger = Math.max(danger, b.out);
         }
         if (danger > 0.35 && close <= 0 && state === 'play') { close = 3; const b = balls.find((q) => q.out === danger); if (b) { k.pop(cx + b.x, cy() + b.y - 30, 'Too cold out here!', '#e8432e', 20); k.buzz('medium'); k.sfx.tick(); } }
         if (danger > now.patience && state === 'play') { const b = balls.find((q) => q.out === danger); if (b) k.blame(cx + b.x, cy() + b.y); }
-        if (danger > now.patience && state === 'play') { k.sfx.fail(); k.shake(12); k.buzz('error'); k.over({ note: `Night ${nightNo}` }); }
+        if (danger > now.patience && state === 'play') { k.sfx.fail(); k.shake(12); k.buzz('error'); k.over({ cause: 'Somebody froze outside the ring', note: `Night ${nightNo}` }); }
       },
       draw(c) {
         const y0 = cy(), bg = c.createLinearGradient(0, 0, 0, k.H); bg.addColorStop(0, k.look.sky[0]); bg.addColorStop(1, k.look.sky[1]);
         c.fillStyle = bg; c.fillRect(-20, -20, W + 40, k.H + 40);
         c.save(); if (k.home) { const z = Math.min(1, k.slot.h / 340); c.translate(cx, y0); c.scale(z, z); c.translate(-cx, -y0); }
         c.fillStyle = k.look.floor; c.beginPath(); c.arc(cx, y0, ring, 0, TAU); c.fill();
+        for (const a of tracks) { const n = tracks.filter((b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.42).length; c.fillStyle = n > 1 ? '#fff' : 'rgba(255,255,255,.7)'; c.strokeStyle = n > 1 ? '#e8432e' : '#b8d8e8'; c.lineWidth = 2; c.beginPath(); c.arc(cx + Math.cos(a) * ring, y0 + Math.sin(a) * ring, 5 + n * 3, 0, TAU); c.fill(); c.stroke(); }
         const flick = Math.sin(time * 9) * 5 + Math.sin(time * 23) * 3, glow = c.createRadialGradient(cx + fx, y0 + fy, 8, cx + fx, y0 + fy, 150 + flick);
         glow.addColorStop(0, 'rgba(255,150,50,.75)'); glow.addColorStop(0.5, 'rgba(255,190,90,.28)'); glow.addColorStop(1, 'rgba(255,200,120,0)');
         c.fillStyle = glow; c.beginPath(); c.arc(cx, y0, ring, 0, TAU); c.fill();
@@ -199,10 +205,10 @@ export default {
           // The wish, in words and pictures, and how much calm is left.
           c.textAlign = 'left'; c.fillStyle = '#23395b'; c.font = '17px Grandstander, system-ui'; c.fillText(`Make ${now.need - got}`, 14, k.top + 23);
           face(c, now.want, 92, k.top + 22, 17);
-          c.fillStyle = calm < 4 && Math.sin(time * 10) > 0 ? '#e8432e' : '#23395b'; c.fillText(`Storm in ${calm}`, 14, k.top + 52);
+          c.fillStyle = calm < 4 && Math.sin(time * 10) > 0 ? '#e8432e' : '#23395b'; c.fillText(`Storm after ${calm}`, 14, k.top + 52);
           const top = Math.min(R.length - 1, Math.max(now.want, 4)); // who becomes whom, up to the wish
           for (let i = 0; i <= top; i++) { const q = W / 2 + (i - top / 2) * 36; c.globalAlpha = i === now.want ? 1 : 0.6; face(c, i, q, Math.min(k.H - 30, cy() + ring + 74), 11); c.globalAlpha = 1; if (i < top) { c.fillStyle = 'rgba(35,57,91,.55)'; c.beginPath(); c.arc(q + 18, Math.min(k.H - 30, cy() + ring + 74), 2, 0, TAU); c.fill(); } }
-          c.fillStyle = '#23395b'; c.font = '16px Grandstander, system-ui'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText('next', W - 52, k.top + 22); face(c, next, W - 28, k.top + 22, 14);
+          c.fillStyle = '#23395b'; c.font = '16px Grandstander, system-ui'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText('next', W - 52, k.top + 22); face(c, next, W - 28, k.top + 22, 14); if (nextIce) ice(c, W - 28, k.top + 22, 14);
         }
         c.fillStyle = '#fff'; for (const f of flakes) { c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.fill(); }
       },
@@ -210,6 +216,7 @@ export default {
     function ice(c, x, y, r) { c.fillStyle = 'rgba(150,215,255,.5)'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.cos(i * 1.047 + 0.3) * r * 1.16, y + Math.sin(i * 1.047 + 0.3) * r * 1.16); c.closePath(); c.fill(); c.stroke(); }
     function merge(a, b) {
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, t = a.t + 1; chain++; chainT = 0.9; k.count('merges'); k.peak('chain', chain);
+      if ((a.sent && a.age < 1) || (b.sent && b.age < 1)) { aimed++; const extra = a.t * 4 + Math.min(aimed, 8) * 6; k.add(extra); k.count('aimed'); if (aimed > 1) k.pop(cx + x, cy() + y + 26, `Good aim x${aimed} +${extra}`, '#1b7a2f', 18); }
       const pts = ((t * (t + 1)) / 2) * (1 + (chain - 1) * (1 + k.has('chain'))); k.add(pts);
       for (const o of balls) { // warmth spreads: ice cracks, snowballs melt
         if (o.gone || Math.hypot(o.x - x, o.y - y) > rad(o) + R[a.t] * 1.6 + 26 + k.has('warm') * 30 + k.up('warm') * 5) continue;
