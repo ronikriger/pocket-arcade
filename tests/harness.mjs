@@ -64,7 +64,7 @@ export const bots = {
       const eta = (x, y, r) => Math.min(...s.bugs.map((w) => (Math.hypot(w.x - x, w.y - y) - r - 7) / (Math.hypot(w.vx, w.vy) + 90)));
       if (s.grow) { if (s.spikes.some((q) => Math.hypot(q.x - s.grow.x, q.y - s.grow.y) < s.grow.r + 13 + skill * 6) || eta(s.grow.x, s.grow.y, s.grow.r) < 0.1 + (k.rand() - 0.5) * (0.06 + (1 - skill) * 0.22)) { g.up(); think = (0.2 + (1 - skill) * 0.4) * (k.slow || 1); } } else if (s.st === 'play' && think <= 0) {
         let best = null, bv = 0.25;
-        for (let i = 0; i < 6 + skill * 30; i++) {
+        for (let i = 0; i < Math.max(3, 6 + skill * 30); i++) {
           const x = s.box.x + 10 + k.rand() * (s.box.w - 20), y = s.box.y + 10 + k.rand() * (s.box.h - 20);
           const room = Math.min(x - s.box.x, s.box.x + s.box.w - x, y - s.box.y, s.box.y + s.box.h - y, ...s.bubbles.map((b) => Math.hypot(b.x - x, b.y - y) - b.r), ...s.spikes.map((b) => (Math.hypot(b.x - x, b.y - y) - 14) * 1.0));
           const v = room > 8 ? Math.min(room / 60, eta(x, y, 5)) : 0; if (v > bv) { bv = v; best = [x, y]; }
@@ -80,7 +80,7 @@ export const bots = {
       if (g.phase !== 'aim') continue;
       for (let i = 0; i < (70 - skill * 25) * (k.slow || 1); i++) step();
       if (g.phase !== 'aim') continue;
-      const p = g.polygon, tries = Array.from({ length: 1 + Math.round(skill * 8) }, () => cut.solve(p, k.rand() * 6.28, g.share));
+      const p = g.polygon, tries = Array.from({ length: Math.max(1, 1 + Math.round(skill * 8)) }, () => cut.solve(p, k.rand() * 6.28, g.share));
       const [a, b] = tries.sort((x, y) => Math.min(99, ...g.nails.map((n) => cut.reach(n, y))) - Math.min(99, ...g.nails.map((n) => cut.reach(n, x))))[0];
       const slip = () => ((k.rand() + k.rand() + k.rand()) / 1.5 - 1) * (4 + (1 - skill) * 19), sx = slip(), sy = slip();
       g.cutAt([a[0] + sx, a[1] + sy], [b[0] + sx + slip() * 0.4, b[1] + sy + slip() * 0.4]);
@@ -98,7 +98,7 @@ export const bots = {
         const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : n / (0.5 + r / 90); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
       }
       if (!best) continue;
-      const [x, y, r] = best, steps = Math.round((r * 6.5) / (8 + skill * 9)), a0 = k.rand() * 6;
+      const [x, y, r] = best, steps = Math.round((r * 6.5) / Math.max(4, 8 + skill * 9)), a0 = k.rand() * 6;
       g.down(x + Math.cos(a0) * r, y + Math.sin(a0) * r);
       for (let i = 1; i <= steps + 2; i++) { const a = a0 + (i / steps) * 6.28; g.move(x + Math.cos(a) * r, y + Math.sin(a) * r); step(); if (k.ended) return; }
       g.up(x + Math.cos(a0) * r, y + Math.sin(a0) * r);

@@ -8,9 +8,9 @@ import { fileURLToPath } from 'node:url';
 const [players = 1000, rounds = 12, only = 'all', from] = process.argv.slice(2);
 const ids = ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut'].filter((id) => only === 'all' || only === id);
 const CHUNK = 20;
-// How good the crowd is at each game, from 0 to 1 of what the bots could do. Set so that first rounds end where the
-// playtesters' first rounds ended: a crowd that is too good is exact about the wrong people.
-const LEVEL = { loopsheep: 1, cuddlepile: 1, gumpanic: 1, dangle: 1, cleancut: 1, ...JSON.parse(process.env.LEVEL || '{}') };
+// How much worse than the bots the crowd is at each game. Set so that it gets as far as the playtesters did:
+// a crowd that is too good is exact about the wrong people.
+const LEVEL = { loopsheep: 0.5, cuddlepile: 0.5, gumpanic: 4.5, dangle: 0.75, cleancut: 0.85, ...JSON.parse(process.env.LEVEL || '{}') };
 // What a player would complain about. A complaint many of them share is a problem of the game.
 const COMPLAINTS = {
   'over before it began (two of the first four rounds under 10 s)': (p) => p.rounds.slice(0, 4).filter((r) => r.time < 10).length >= 2,
@@ -27,25 +27,34 @@ if (from === undefined) {
   }));
   const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)], mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
   const spread = (a) => { const m = mean(a), sd = Math.sqrt(mean(a.map((x) => (x - m) ** 2))); return `${m.toFixed(1)} ± ${(1.96 * sd / Math.sqrt(a.length)).toFixed(1)}`; };
-  const report = {};
+  const report = {}, every = (crowd) => crowd.flatMap((p) => p.rounds);
   for (const id of ids) {
-    const crowd = all[id], every = crowd.flatMap((p) => p.rounds), stages = {};
-    for (const r of every) r.stages.forEach(([n, sec, passed]) => { const s = (stages[n] ||= { t: [], passed: 0, tried: 0 }); s.tried++; if (passed) { s.passed++; s.t.push(sec); } });
-    report[id] = { players: crowd.length, rounds: every.length, stages: Object.fromEntries(Object.entries(stages).map(([n, s]) => [n, { tried: s.tried, passed: s.passed / s.tried, seconds: s.t.length ? q(s.t, 0.5) : null }])) };
-    console.log(`\n${id}: ${crowd.length} players, ${every.length} rounds`);
+    const crowd = all[id], rows = every(crowd), stages = {};
+    for (const r of rows) r.stages.forEach(([n, sec, passed]) => { const s = (stages[n] ||= { t: [], passed: 0, tried: 0 }); s.tried++; if (passed) { s.passed++; s.t.push(sec); } });
+    report[id] = { players: crowd.length, rounds: rows.length, stages: Object.fromEntries(Object.entries(stages).map(([n, s]) => [n, { tried: s.tried, passed: s.passed / s.tried, seconds: s.t.length ? q(s.t, 0.5) : null }])) };
+    console.log(`\n${id}: ${crowd.length} players, ${rows.length} rounds`);
     console.log(`  first round      ${q(crowd.map((p) => p.rounds[0].time), 0.1)} / ${q(crowd.map((p) => p.rounds[0].time), 0.5)} / ${q(crowd.map((p) => p.rounds[0].time), 0.9)} s (lowest tenth / middle / top tenth)`);
     console.log(`  average round    ${spread(crowd.map((p) => mean(p.rounds.map((r) => r.time))))} s (95% range of the average)`);
-    console.log(`  over in < 10 s   ${(100 * mean(every.map((r) => +(r.time < 10)))).toFixed(0)}% of rounds, ${(100 * mean(crowd.map((p) => +(p.rounds[0].time < 10)))).toFixed(0)}% of first rounds`);
+    console.log(`  over in < 10 s   ${(100 * mean(rows.map((r) => +(r.time < 10)))).toFixed(0)}% of rounds, ${(100 * mean(crowd.map((p) => +(p.rounds[0].time < 10)))).toFixed(0)}% of first rounds`);
     console.log(`  best stage       first round ${spread(crowd.map((p) => p.rounds[0].best))}, last round ${spread(crowd.map((p) => p.rounds.at(-1).best))}`);
     console.log(`  new best / close ${(100 * mean(crowd.flatMap((p) => p.rounds.slice(3).map((r) => +r.record)))).toFixed(0)}% / ${(100 * mean(crowd.flatMap((p) => p.rounds.slice(3).map((r) => +r.close)))).toFixed(0)}% of rounds after the third`);
-    console.log(`  something new    in ${(100 * mean(every.map((r) => +r.fresh))).toFixed(0)}% of rounds; longest wait ${spread(crowd.map((p) => p.wait))} rounds`);
+    console.log(`  something new    in ${(100 * mean(rows.map((r) => +r.fresh))).toFixed(0)}% of rounds; longest wait ${spread(crowd.map((p) => p.wait))} rounds`);
     report[id].complaints = Object.fromEntries(Object.entries(COMPLAINTS).map(([name, test]) => [name, mean(crowd.map((p) => +test(p)))]));
     for (const [name, share] of Object.entries(report[id].complaints)) if (share >= 0.05) { const e = 196 * Math.sqrt((share * (1 - share)) / crowd.length); console.log(`  ${share >= 0.25 ? 'AGREED ' : '       '} ${(100 * share).toFixed(0)}% ± ${e.toFixed(0)}  ${name}`); }
     const walls = Object.entries(stages).map(([n, s]) => [+n, s.passed / s.tried, s.tried]).filter(([, , t]) => t >= 100);
     walls.forEach(([n, pass], i) => { const around = [walls[i - 1], walls[i + 1]].filter(Boolean).map((w) => w[1]); if (around.length === 2 && pass < Math.min(...around) - 0.15) console.log(`  WALL    stage ${n}: ${(100 * pass).toFixed(0)}% get past it, the ones around it ${around.map((x) => (100 * x).toFixed(0)).join('% and ')}%`); });
     console.log('  stage: passed, seconds   ' + Object.entries(stages).filter(([, s]) => s.tried >= 30).slice(0, 14).map(([n, s]) => `${n}: ${(100 * s.passed / s.tried).toFixed(0)}% ${s.t.length ? q(s.t, 0.5).toFixed(0) : '-'}s`).join(' | '));
   }
-  writeFileSync('dist/players.json', JSON.stringify(report));
+  // For charts: how rounds and players are spread.
+  for (const id of ids) {
+    const crowd = all[id], count = (list, step, most) => { const h = Array(Math.ceil(most / step) + 1).fill(0); for (const v of list) h[Math.min(h.length - 1, Math.floor(v / step))]++; return h; };
+    Object.assign(report[id], {
+      firstRound: count(crowd.map((p) => p.rounds[0].time), 10, 300), averageRound: count(crowd.map((p) => mean(p.rounds.map((r) => r.time))), 5, 300),
+      bestStage: count(crowd.map((p) => Math.max(...p.rounds.map((r) => r.best))), 1, 30), byRound: Array.from({ length: +rounds }, (_, i) => ({ stage: mean(crowd.map((p) => p.rounds[i].best)), time: q(crowd.map((p) => p.rounds[i].time), 0.5) })),
+      summary: { first: [0.1, 0.5, 0.9].map((x) => q(crowd.map((p) => p.rounds[0].time), x)), mean: mean(crowd.map((p) => mean(p.rounds.map((r) => r.time)))), record: mean(crowd.flatMap((p) => p.rounds.slice(3).map((r) => +r.record))), close: mean(crowd.flatMap((p) => p.rounds.slice(3).map((r) => +r.close))), fresh: mean(every(crowd).map((r) => +r.fresh)), quick: mean(crowd.map((p) => +(p.rounds[0].time < 10))) },
+    });
+  }
+  writeFileSync(process.env.OUT || 'dist/players.json', JSON.stringify(report));
 } else {
   const { bots, games, kit, progress, start } = await import('../tests/harness.mjs');
   const id = ids[0], game = games.find((g) => g.id === id), out = [];
@@ -57,7 +66,7 @@ if (from === undefined) {
       const run = start(id, p * 1000 + n, { level: prog.level, upgrades: Math.floor(Object.values(bought).reduce((a, b) => a + b, 0) / 3) }), k = run.k;
       k.newbie = n < 3; k.slow = slow; if (k.newbie) run.g.reset('main');
       const marks = [0], stage = k.stage; k.stage = (...a) => { marks.push(k.time); stage(...a); };
-      bots[id](run, LEVEL[id] * (limit - (limit - first) * Math.exp(-n / learns)), 420);
+      bots[id](run, limit - (limit - first) * Math.exp(-n / learns) - LEVEL[id], 420);
       k.run.score = k.score;
       const was = prog.level, f = progress.finish(prog, game.goals, k.run, k.score, game.par); prog = f.state; coins += progress.coinsFor(k.score, game.par, marks.length);
       let fresh = f.done > 0 || [...game.boosts, ...game.looks].some((x) => (x.at || 1) > was && (x.at || 1) <= prog.level) || marks.length > seen.stage;

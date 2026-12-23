@@ -65,6 +65,12 @@ test('dangle: a blind steady rhythm doesn’t get far', () => {
   assert.ok(median(seen) > median(far) * 2.5, `watching ${median(seen)} lanterns, blind ${median(far)}`);
 });
 
+test('cuddle pile: sending everyone from the same spot loses to aiming', () => {
+  const seeds = Array.from({ length: 9 }, (_, i) => i * 7 + 3), nights = (f) => median(seeds.map((x) => { const r = start('cuddlepile', x); f(r); return r.k.run.night || 1; }));
+  const blind = nights((r) => { while (!r.k.ended && r.k.time < 200) { r.g.shoot(-1.57); for (let j = 0; j < 45 && !r.k.ended; j++) r.step(); } }), aimed = nights((r) => bots.cuddlepile(r, 0.6, 200));
+  assert.ok(aimed >= blind + 3, `aimed night ${aimed}, blind night ${blind}`);
+});
+
 test('loop the sheep: a square around a point holds it, and crossing lines are found', () => {
   const q = [[0, 0], [10, 0], [10, 10], [0, 10]];
   assert.ok(sheep.inside(q, 5, 5) && !sheep.inside(q, 15, 5));
