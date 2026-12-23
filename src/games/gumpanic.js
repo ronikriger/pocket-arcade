@@ -5,13 +5,13 @@ import { TAU, W, clamp } from '../kit.js';
 
 export const queen = (lv) => lv % 10 === 0;
 export const jackpot = (lv) => lv % 10 === 5;
-export const drift = (lv) => (lv < 8 || lv % 2 || queen(lv) ? 0 : Math.min(8 + lv, 32)); // how fast tacks move, on every other level
-export const tight = (lv) => lv > 5 && lv % 4 === 2 && !queen(lv);
+export const drift = (lv) => (lv < 9 || lv % 2 === 0 || queen(lv) ? 0 : Math.min(8 + lv, 32)); // how fast tacks move, on every other level
+export const tight = (lv) => lv > 7 && lv % 4 === 0 && !queen(lv); // never together with something new
 export const tacks = (lv) => (lv < 3 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 3) / 4), 4));
-export const hornets = (lv) => (lv < 6 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 6) / 8), 2));
+export const hornets = (lv) => (lv < 7 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 7) / 8), 2));
 export const goal = (lv) => (queen(lv) ? 30 : Math.min(33 + lv * 0.6, 40) - (tight(lv) ? 3 : 0));
 export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 - Math.floor(lv / 6), 12) - Math.min(Math.floor(Math.max(0, lv - 24) / 6), 4) + (tight(lv) ? 2 : 0));
-export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 2) / 4), 5) - (hornets(lv) > 1 ? 1 : 0));
+export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 1) / 4), 5) - (hornets(lv)));
 export const speed = (lv) => Math.min(140 + lv * 7, 270) + Math.max(0, lv - 24) * 7;
 
 export default {
@@ -65,7 +65,7 @@ export default {
       const count = wasps(n) + hornets(n);
       bugs = Array.from({ length: count }, (_, i) => { const a = k.rand() * TAU; return { x: box.x + 30 + k.rand() * (box.w - 60), y: box.y + 30 + k.rand() * (box.h * 0.5), vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace(), angry: i >= wasps(n) }; });
       if (queen(n) && !k.home) bugs.push({ x: box.x + box.w / 2, y: box.y + 50, vx: pace() * 0.5, vy: pace() * 0.35, r: 24, lay: 5 });
-      if (k.playing) { label(); k.peak('level', n); if (n > 1) k.stage(jackpot(n) ? 'Jackpot!' : queen(n) ? 'The queen' : `Level ${n}`, queen(n) ? 'Fill the box before she fills it' : n === 8 ? 'The tacks are moving' : jackpot(n) ? '3 breaths, triple points' : n === 3 ? 'Don’t touch the tacks' : n === 6 ? 'Hornets chase your bubble' : tight(n) ? 'A tight box' : '', n % 2 === 1); }
+      if (k.playing) { label(); k.peak('level', n); if (n > 1) k.stage(jackpot(n) ? 'Jackpot!' : queen(n) ? 'The queen' : `Level ${n}`, queen(n) ? 'Fill the box before she fills it' : n === 9 ? 'The tacks are moving' : jackpot(n) ? '3 breaths, triple points' : n === 3 ? 'Don’t touch the tacks' : n === 7 ? 'Hornets chase your bubble' : tight(n) ? 'A tight box' : '', n % 2 === 1); }
       if (k.playing) label();
     }
     const label = () => k.sub(lv === 1 && k.newbie && bubbles.length < 3 ? 'Hold to blow. Bigger fills faster.' : `${jackpot(lv) ? 'Jackpot' : queen(lv) ? 'Queen' : `Level ${lv}`}: ${air === 1 ? '1 breath' : `${air} breaths`} left`);
@@ -87,6 +87,7 @@ export default {
       if (pc > 5) { k.pop(b.x, b.y, pc > 13 ? `Huge! +${pts}` : `+${pts}`, '#4a1942', 20 + pc); k.shake(pc * 0.5); }
       if (jackpot(lv) ? air <= 0 : fill >= target()) {
         st = 'clear'; t = 0; k.sfx.win(); k.buzz('success');
+        if (jackpot(lv) && lives < 3) { lives++; k.pop(W / 2, box.y + box.h / 2 + 50, '+1 life', '#ff3d8b', 24); }
         if (clean && lives < 3 && !jackpot(lv)) { lives++; k.pop(W / 2, box.y + box.h / 2 + 50, 'No pops: +1 life', '#ff3d8b', 22); }
         k.pop(W / 2, box.y + box.h / 2, jackpot(lv) ? 'Sweet!' : 'Cleared!', '#4a1942', 46);
       } else gasp();
@@ -144,7 +145,7 @@ export default {
         if (hit && tough) { tough = 0; k.pop(grow.x, grow.y, 'Bounced!', '#b81d5f', 26); if (hit.vx !== undefined) { hit.vx *= -1; hit.vy *= -1; } keep(); return; }
         if (hit) {
           big = 0; clean = false; if (!jackpot(lv)) lives--; k.burst(grow.x, grow.y, [grow.c, '#fff'], 30, 340, 8); k.shake(13); k.freeze(0.07); k.sfx.fail(); k.buzz('error'); k.pop(grow.x, grow.y, spikes.includes(hit) ? 'Tack!' : hit.r ? 'The queen!' : 'Stung!', '#ff3d8b', 36); k.blame(hit.x, hit.y); grow = null; label();
-          if (lives <= 0) k.over({ cause: spikes.includes(hit) ? 'You touched a tack' : hit.r ? 'The queen got it' : hit.angry ? 'A hornet got it' : 'A wasp got it', note: `Level ${lv}` }); else if (jackpot(lv)) { if (air <= 0) { st = 'clear'; t = 0; } } else gasp();
+          if (lives <= 0) k.over({ cause: spikes.includes(hit) ? 'You touched a tack' : hit.r ? 'The queen got it' : hit.angry ? 'A hornet got it' : 'A wasp got it', note: `Level ${lv}` }); else if (jackpot(lv)) { if (air <= 0) { st = 'clear'; t = 0; if (lives < 3) lives++; } } else gasp();
           return;
         }
         const wall = Math.min(grow.x - box.x, box.x + box.w - grow.x, grow.y - box.y, box.y + box.h - grow.y);
