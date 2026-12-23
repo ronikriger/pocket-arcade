@@ -159,9 +159,10 @@ If Apple shows a new agreement under **Business**, the account holder accepts th
 | Advertising Data | ads |
 | Crash Data | the ad software |
 | Performance Data | the ad software |
+| Other Diagnostic Data | the ad software |
 
-4. For each: purposes **Third-Party Advertising** and **Analytics**. Used for tracking: **No**.
-5. Linked to the person: compare with Google's list on that day: https://developers.google.com/admob/ios/privacy/data-disclosure
+4. Purposes: **Third-Party Advertising**, **Developer's Advertising** and **Analytics**. Crash Data: only **Analytics**. Used for tracking: **No**, because the games never ask for the advertising identifier. Google's file says yes for Device ID, so Roni decides that one.
+5. Linked to the person, from the privacy file in Google's ad software 13.13.0: **Yes** for Coarse Location, Device ID, Product Interaction and Advertising Data, **No** for the three diagnostics. After an update of the ad software compare again, also with Google's list: https://developers.google.com/admob/ios/privacy/data-disclosure
 6. **Publish**.
 
 ### E5. European trader status

@@ -3,7 +3,12 @@
   "games": {
     "loopsheep": {
       "name": "Loop the Sheep",
-      "bg": "#a5d64c"
+      "bg": "#a5d64c",
+      "ads": {
+        "app": "ca-app-pub-4889662896908102~3591363125",
+        "interstitial": "ca-app-pub-4889662896908102/9203295806",
+        "rewarded": "ca-app-pub-4889662896908102/8917868116"
+      }
     },
     "cuddlepile": {
       "name": "Cuddle Pile",

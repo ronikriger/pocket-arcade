@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Arcade: one-finger games for iPhone</title>
+<meta name="description" content="Quick one-finger games for iPhone. First up: Loop the Sheep, where you draw a loop around sheep and never around a wolf.">
+<link rel="icon" href="loopsheep.png">
+<style>
+  :root { --grass: #a5d64c; --ink: #20340f; --cream: #fffbe9; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--grass); color: var(--ink); font: 18px/1.5 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 56px 20px 40px; }
+  .top { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+  .top img { width: 132px; border-radius: 30px; }
+  .top div { flex: 1 1 320px; }
+  h1 { font-size: clamp(38px, 8vw, 64px); line-height: 1; letter-spacing: -.02em; text-wrap: balance; }
+  .lead { margin-top: 14px; font-size: 21px; max-width: 34em; }
+  .soon { display: inline-block; margin-top: 18px; padding: 8px 16px; border-radius: 99px; background: var(--ink); color: var(--cream); font-weight: 600; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 44px 0; }
+  .shots img { width: 100%; display: block; border-radius: 18px; }
+  footer { border-top: 2px solid var(--ink); padding-top: 18px; display: flex; gap: 8px 24px; flex-wrap: wrap; font-size: 16px; }
+  a { color: inherit; }
+  @media (max-width: 520px) { .shots { gap: 8px; } .shots img { border-radius: 10px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <img src="loopsheep.png" alt="Loop the Sheep app icon" width="132" height="132">
+    <div>
+      <h1>Loop the Sheep</h1>
+      <p class="lead">Draw a loop with your finger. Every sheep inside is yours. Wait for one more and it's worth far more, unless the wolf gets there first.</p>
+      <span class="soon">Coming to iPhone, free with ads</span>
+    </div>
+  </div>
+  <div class="shots">
+    <img src="shot1.jpg" alt="Screenshot 1 of Loop the Sheep">
+    <img src="shot2.jpg" alt="Screenshot 2 of Loop the Sheep">
+    <img src="shot3.jpg" alt="Screenshot 3 of Loop the Sheep">
+  </div>
+  <footer>
+    <span>Pocket Arcade by Roni Kriger</span>
+    <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md">Privacy</a>
+    <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md">Help</a>
+  </footer>
+</main>
+</body>
+</html>

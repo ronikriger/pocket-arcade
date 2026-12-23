@@ -7,7 +7,7 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 ## Once for all games (Roni)
 1. The secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` in this repo (Settings, Secrets and variables, Actions). The same three as for Orbit.
 2. An AdMob account.
-3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. AdMob limits ads without it.
+3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. AdMob limits ads without it. The site is in `site/`; from there: `npx firebase-tools deploy --only hosting`.
 
 ## Once per game
 1. `GAME=<game>`, `UPLOAD=0`, `STEPS=register`: the bundle ID `com.ronikriger.<game>` with Game Center.
@@ -25,4 +25,4 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 Release the games one at a time, a few days apart. Several alike from one account in one day look like spam to Apple (guideline 4.3).
 
 ## Privacy answers
-We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data.
+We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data, other diagnostic data. Which are linked to the person: `docs/setup-admob-apple.md`, E4.
