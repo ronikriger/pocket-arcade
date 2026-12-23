@@ -9,6 +9,15 @@ const plugin = (name) => plugins[name];
 // Google's public test ads. The real ids replace them per game, when Roni has an AdMob account.
 const ADS = globalThis.PA_ADS || { interstitial: 'ca-app-pub-3940256099942544/4411468910', rewarded: 'ca-app-pub-3940256099942544/1712485313', test: true };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const said = [];
+function say(line) {
+  console.log(line);
+  if (!globalThis.PA_DEBUG) return;
+  said.push(line);
+  let box = document.getElementById('pa-debug');
+  if (!box) document.body.append(box = Object.assign(document.createElement('pre'), { id: 'pa-debug', style: 'position:fixed;z-index:99;left:0;right:0;top:120px;margin:0;padding:8px;background:#000;color:#fff;font:15px/1.3 monospace;white-space:pre-wrap' }));
+  box.textContent = said.slice(-14).join('\n');
+}
 let started = false, canAsk = false, signedIn = false, choices = false;
 const ready = { interstitial: false, rewarded: false };
 
@@ -27,7 +36,7 @@ export async function restore() {
 export async function init() {
   if (!isNative || started) return;
   started = true;
-  plugin('GameCenter').signIn().then((r) => { signedIn = r.signedIn; console.log(`Game Center: ${signedIn}`); }).catch(() => {});
+  plugin('GameCenter').signIn().then((r) => { signedIn = r.signedIn; say(`Game Center: ${signedIn}`); }).catch(() => {});
   startAds();
 }
 
@@ -42,24 +51,24 @@ async function startAds() {
   try {
     // Consent first (Google's form where the law wants one), ads after.
     let c;
-    console.log('ads: asking for consent');
+    say('ads: asking for consent');
     try {
       c = await within(15000, ad.requestConsentInfo(), 'consent');
       if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
     } catch (e) {
-      console.log(`consent check failed: ${e?.message}`);
+      say(`consent check failed: ${e?.message}`);
       if (!ADS.test) throw e; // real ads never without an answer
       c = { canRequestAds: true };
     }
-    console.log(`ads: consent ${c.status}, allowed ${c.canRequestAds}`);
+    say(`ads: consent ${c.status}, allowed ${c.canRequestAds}`);
     choices = c.privacyOptionsRequirementStatus === 'REQUIRED';
-    if (!c.canRequestAds) { console.log('no ads: no consent'); return; }
+    if (!c.canRequestAds) { say('no ads: no consent'); return; }
     await within(30000, ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' }), 'start');
-    console.log('ads: started');
+    say('ads: started');
     canAsk = true;
     load('interstitial');
     load('rewarded');
-  } catch (e) { console.log(`ads: not started, ${e?.message}`); setTimeout(startAds, 60000); } // probably offline: the games work without ads, and this tries again
+  } catch (e) { say(`ads: not started, ${e?.message}`); setTimeout(startAds, 60000); } // probably offline: the games work without ads, and this tries again
 }
 
 async function load(kind) {
@@ -69,8 +78,8 @@ async function load(kind) {
     const options = { adId: ADS[kind], isTesting: ADS.test };
     await within(60000, kind === 'rewarded' ? plugin('AdMob').prepareRewardVideoAd(options) : plugin('AdMob').prepareInterstitial(options), 'load');
     ready[kind] = true;
-    console.log(`${kind} ad ready`);
-  } catch (e) { console.log(`${kind} ad failed: ${e?.message}`); setTimeout(() => load(kind), 60000); }
+    say(`${kind} ad ready`);
+  } catch (e) { say(`${kind} ad failed: ${e?.message}`); setTimeout(() => load(kind), 60000); }
 }
 
 export async function interstitial(toast) {

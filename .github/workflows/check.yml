@@ -30,7 +30,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci && npm run build && node scripts/ios.mjs ${{ matrix.game }}
+      - run: npm ci && npm run build && PA_DEBUG=1 node scripts/ios.mjs ${{ matrix.game }}
       - name: Build
         run: |
           cd build/${{ matrix.game }}/ios/App
