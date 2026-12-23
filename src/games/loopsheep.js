@@ -21,7 +21,7 @@ export function day(n) {
 }
 const NEWS = { 1: 'Draw a loop around them', 2: 'Never loop a wolf', 3: 'Black sheep only', 4: 'The bull snaps your rope', 5: 'It’s getting dark', 7: 'Hedges tear the rope', 9: 'Stampede!' };
 const WORDS = { black: 'Black sheep only', night: 'Lights out', hedge: 'Mind the hedges', run: 'Stampede' };
-export const worth = (n) => (n * (n + 1)) / 2;
+export const worth = (n) => (n < 3 ? (n * (n + 1)) / 2 : n * n); // waiting for one more has to pay
 
 export function inside(p, x, y) {
   let hit = false;
@@ -103,11 +103,11 @@ export default {
       const mx = loop.reduce((s, q) => s + q[0], 0) / loop.length, my = loop.reduce((s, q) => s + q[1], 0) / loop.length;
       // A sheep on the line counts as in. A wolf on the line doesn't.
       const all = herd.filter((o) => { if (inside(loop, o.x, o.y)) return true; const e = Math.hypot(mx - o.x, my - o.y) || 1; return o.kind !== 'wolf' && o.kind !== 'bull' && wanted(o) && inside(loop, o.x + ((mx - o.x) / e) * 13, o.y + ((my - o.y) / e) * 13); });
-      if (!all.length) { let size = 0; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) size += loop[j][0] * loop[i][1] - loop[i][0] * loop[j][1]; if (Math.abs(size) > 1800) { k.pop(mx, my, 'Nobody in there', '#21340c', 22); k.sfx.tick(); } return; }
+      if (!all.length) { let size = 0; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) size += loop[j][0] * loop[i][1] - loop[i][0] * loop[j][1]; if (Math.abs(size) > 1800) { const cost = n < 2 && k.newbie ? 0.5 : 2; left -= cost; chain = 0; k.pop(mx, my, cost > 1 ? `Empty! -${cost} s` : 'Nobody in there', '#c9184a', 24); k.sfx.thud(); } return; } // or else blind scribbling wins
       const cx = all.reduce((s, o) => s + o.x, 0) / all.length, cy = all.reduce((s, o) => s + o.y, 0) / all.length;
       for (const o of all) o.scare = 0.9;
       if (all.some((o) => o.kind === 'wolf') && k.has('pass') && !forgiven) { forgiven = true; k.pop(cx, cy, 'Good wolf', '#21340c', 28); return; }
-      if (all.some((o) => o.kind === 'wolf')) { const w = all.find((o) => o.kind === 'wolf'); k.blame(w.x, w.y); hurt('Wolf!', cx, cy); return; }
+      if (all.some((o) => o.kind === 'wolf')) { const w = all.find((o) => o.kind === 'wolf'); k.blame(w.x, w.y); left -= 2; hurt('Wolf!', cx, cy); return; }
       if (all.some((o) => o.kind === 'bull')) { chain = 0; k.pop(cx, cy, 'Too strong!', '#21340c', 28); k.sfx.thud(); return; }
       if (all.some((o) => !wanted(o))) { chain = 0; k.pop(cx, cy, 'Wrong wool!', '#21340c', 28); k.sfx.tick(); k.buzz('medium'); return; }
       chain++; chainT = 4;

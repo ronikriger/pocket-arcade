@@ -48,6 +48,23 @@ test('loop the sheep: more sheep in one loop are worth more than one by one', ()
   assert.ok(sheep.worth(6) > 3 * sheep.worth(3) && sheep.worth(1) === 1);
 });
 
+test('loop the sheep: aimed loops beat blind scribbling by far', () => {
+  const play = (seed, blind) => {
+    const run = start('loopsheep', seed), { k, g, step } = run;
+    if (!blind) bots.loopsheep(run, 0.35, 120);
+    else while (!k.ended && k.time < 120) { const x = 70 + k.rand() * 250, y = 200 + k.rand() * 500; g.down(x + 62, y); for (let i = 1; i <= 16; i++) { g.move(x + Math.cos(i * 0.4) * 62, y + Math.sin(i * 0.4) * 62); step(); } g.up(x + 62, y); step(); }
+    return k.score;
+  };
+  const seeds = Array.from({ length: 25 }, (_, i) => i * 3 + 1), aimed = median(seeds.map((s) => play(s, false))), blind = median(seeds.map((s) => play(s, true)));
+  assert.ok(aimed > blind * 3, `aimed ${aimed}, blind ${blind}`);
+});
+
+test('dangle: a blind steady rhythm doesn’t get far', () => {
+  const far = Array.from({ length: 25 }, (_, i) => { const { k, g, step } = start('dangle', i * 5 + 2); while (!k.ended && k.time < 60) { g.down(0, 0); for (let j = 0; j < 35; j++) step(); g.up(0, 0); for (let j = 0; j < 14; j++) step(); } return k.run.lamps || 0; });
+  const seen = Array.from({ length: 25 }, (_, i) => { const run = start('dangle', i * 5 + 2); bots.dangle(run, 0.5, 60); return run.k.run.lamps || 0; });
+  assert.ok(median(seen) > median(far) * 2.5, `watching ${median(seen)} lanterns, blind ${median(far)}`);
+});
+
 test('loop the sheep: a square around a point holds it, and crossing lines are found', () => {
   const q = [[0, 0], [10, 0], [10, 10], [0, 10]];
   assert.ok(sheep.inside(q, 5, 5) && !sheep.inside(q, 15, 5));
