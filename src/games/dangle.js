@@ -34,20 +34,20 @@ export default {
     { stat: 'combo', text: 'Skip {n} times in a row', steps: [2, 3, 4, 5, 6] },
   ],
   boosts: [
-    { id: "net", name: "Safety net", text: "Catches you once", max: 3 },
-    { id: "burn", name: "Slow wicks", text: "Lanterns last 25% longer", max: 2 },
-    { id: "reach", name: "Long thread", text: "Reach lanterns further away", max: 2 },
-    { id: "lure", name: "Firefly lure", text: "They come to you", max: 2 },
-    { id: "skip", name: "Show-off", text: "One more point per skip", max: 3 },
-    { id: "light", name: "Feather", text: "You fall more slowly", max: 2, at: 2 },
-    { id: "bats", name: "Bat friend", text: "Bats leave you alone", max: 1, at: 3 },
-    { id: "oil", name: "Lamp oil", text: "See more in the dark", max: 1, at: 5 },
-    { id: "gold", name: "Golden flies", text: "Fireflies are worth 2", max: 1, at: 8 },
+    { id: "net", icon: "🥅", name: "Safety net", text: "Catches you once", max: 3 },
+    { id: "burn", icon: "🕯️", name: "Slow wicks", text: "Lanterns last 25% longer", max: 2 },
+    { id: "reach", icon: "🧵", name: "Long thread", text: "Reach lanterns further away", max: 2 },
+    { id: "lure", icon: "✨", name: "Firefly lure", text: "They come to you", max: 2 },
+    { id: "skip", icon: "😎", name: "Show-off", text: "One more point per skip", max: 3 },
+    { id: "light", icon: "🪶", name: "Feather", text: "You fall more slowly", max: 2, at: 2 },
+    { id: "bats", icon: "🦇", name: "Bat friend", text: "Bats leave you alone", max: 1, at: 3 },
+    { id: "oil", icon: "🔦", name: "Lamp oil", text: "See more in the dark", max: 1, at: 5 },
+    { id: "gold", icon: "🪙", name: "Golden flies", text: "Fireflies are worth 2", max: 1, at: 8 },
   ],
   upgrades: [
-    { id: "reach", name: "Silk glands", text: "A longer reach" },
-    { id: "burn", name: "Good wax", text: "Lanterns last longer" },
-    { id: "lure", name: "Sweet smell", text: "Fireflies come closer" },
+    { id: "reach", icon: "🕸️", name: "Silk glands", text: "A longer reach" },
+    { id: "burn", icon: "🕯️", name: "Good wax", text: "Lanterns last longer" },
+    { id: "lure", icon: "🌸", name: "Sweet smell", text: "Fireflies come closer" },
   ],
   looks: [
     { name: 'Coral', at: 1, dot: '#ff6f61', body: '#ff6f61', legs: '#ffd3c2', thread: '#fff4dc' },
@@ -176,12 +176,14 @@ export default {
         c.fillStyle = sky; c.fillRect(-20, -20, W + 40, k.H + 40);
         c.fillStyle = 'rgba(255,244,220,.55)';
         for (let i = 0; i < 40; i++) { const x = (((i * 97.3 - cam * 0.06) % (W + 20)) + W + 20) % (W + 20); c.fillRect(x, (i * 53.7) % (k.H * 0.6), 2, 2); }
+        if (!k.home || k.slot.h > 190) { const x = W * (k.home ? 0.2 : 0.8) - ((cam * 0.012) % (W * 1.5)), at = x < -60 ? x + W * 1.5 : x, y = k.home ? k.slot.y - k.slot.h * 0.28 : k.H * 0.13 + 34; const g = c.createRadialGradient(at, y, 20, at, y, 110); g.addColorStop(0, 'rgba(255,244,220,.2)'); g.addColorStop(1, 'rgba(255,244,220,0)'); c.fillStyle = g; c.fillRect(at - 110, y - 110, 220, 220); c.fillStyle = 'rgba(240,232,255,.3)'; c.beginPath(); c.arc(at, y, 33, 0, TAU); c.fill(); c.fillStyle = 'rgba(40,20,80,.13)'; for (const [mx, my, r] of [[-10, -8, 8], [11, 6, 6], [-4, 14, 5]]) { c.beginPath(); c.arc(at + mx, y + my, r, 0, TAU); c.fill(); } }
         hills.forEach(({ s, seed }, j) => { // rooftops of a sleeping town
           c.fillStyle = `rgba(12,6,34,${0.34 + j * 0.3})`;
           const w = 74 + j * 22, off = cam * s, first = Math.floor(off / w);
           for (let i = first - 1; i < first + 9; i++) {
             const q = Math.abs(Math.sin(i * 12.9 + seed) * 43758) % 1, h = k.H * (0.17 - j * 0.07) + q * 70, x = i * w - off, y = k.H - h;
             c.beginPath(); c.moveTo(x, k.H + 30); c.lineTo(x, y); c.lineTo(x + w / 2, y - 18 - q * 26); c.lineTo(x + w, y); c.lineTo(x + w, k.H + 30); c.fill();
+            const was = c.fillStyle; c.fillStyle = `rgba(255,196,77,${0.2 + j * 0.22})`; for (let e = 0; e < 4; e++) if ((q * 1000 * (e + 3)) % 5 < 1.7) c.fillRect(x + w * (0.26 + (e % 2) * 0.36), y + 16 + Math.floor(e / 2) * 24, 7 + j * 2, 9 + j * 2); c.fillStyle = was; // somebody is still up
           }
         });
         c.save(); c.translate(-cam, 0);

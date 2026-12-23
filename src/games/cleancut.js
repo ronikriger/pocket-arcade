@@ -76,20 +76,20 @@ export default {
     { stat: 'nailed', total: true, text: 'Cut past {n} nails', steps: [5, 15, 40, 80] },
   ],
   boosts: [
-    { id: "hand", name: "Steady hand", text: "A bit more room for error", max: 3 },
-    { id: "again", name: "Second try", text: "One bad cut is forgiven", max: 3 },
-    { id: "clock", name: "No rush", text: "2 more seconds per cut", max: 2 },
-    { id: "perfect", name: "Perfectionist", text: "Perfect cuts pay 5 more", max: 3 },
-    { id: "wide", name: "Sharp eye", text: "More cuts count as perfect", max: 2 },
-    { id: "slow", name: "Slow motion", text: "Shapes move 35% slower", max: 2, at: 2 },
-    { id: "nails", name: "Pliers", text: "One nail less", max: 1, at: 3 },
-    { id: "ghost", name: "Good memory", text: "Shapes stay visible longer", max: 1, at: 5 },
-    { id: "dot", name: "Centre dot", text: "Shows the balance point", max: 1, at: 8 },
+    { id: "hand", icon: "✋", name: "Steady hand", text: "A bit more room for error", max: 3 },
+    { id: "again", icon: "🔁", name: "Second try", text: "One bad cut is forgiven", max: 3 },
+    { id: "clock", icon: "⏳", name: "No rush", text: "2 more seconds per cut", max: 2 },
+    { id: "perfect", icon: "💯", name: "Perfectionist", text: "Perfect cuts pay 5 more", max: 3 },
+    { id: "wide", icon: "👁️", name: "Sharp eye", text: "More cuts count as perfect", max: 2 },
+    { id: "slow", icon: "🐌", name: "Slow motion", text: "Shapes move 35% slower", max: 2, at: 2 },
+    { id: "nails", icon: "🔧", name: "Pliers", text: "One nail less", max: 1, at: 3 },
+    { id: "ghost", icon: "🧠", name: "Good memory", text: "Shapes stay visible longer", max: 1, at: 5 },
+    { id: "dot", icon: "🎯", name: "Centre dot", text: "Shows the balance point", max: 1, at: 8 },
   ],
   upgrades: [
-    { id: "hand", name: "Practice", text: "More room for error" },
-    { id: "clock", name: "Calm", text: "More time per cut" },
-    { id: "wide", name: "Better glasses", text: "More cuts count as perfect" },
+    { id: "hand", icon: "📐", name: "Practice", text: "More room for error" },
+    { id: "clock", icon: "🧘", name: "Calm", text: "More time per cut" },
+    { id: "wide", icon: "👓", name: "Better glasses", text: "More cuts count as perfect" },
   ],
   looks: [
     { name: 'Cutting mat', at: 1, dot: '#14694f', bg: '#14694f', paper: ['#ffd23f', '#ff7a5c', '#f7f3e8', '#8fd3ff', '#ffa7cf', '#c9f26b'], ink: '#123c2f' },
@@ -100,7 +100,7 @@ export default {
   ],
   create(k) {
     const allowed = (i) => margin(i) * (1 + k.has('hand') * 0.16 + k.up('hand') * 0.04), hurry = (i) => (seconds(i) ? seconds(i) + k.has('clock') * 2 + k.up('clock') * 0.25 : 0);
-    let tries, r, n, shape, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null, kind = 0, ideal = null;
+    let slash = null, tries, r, n, shape, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null, kind = 0, ideal = null;
     const calm = () => 1 - k.has('slow') * 0.35;
     const cy = () => (k.home ? k.slot.y : k.H * 0.54);
     const has = (x) => twist.includes(x);
@@ -149,7 +149,7 @@ export default {
       if (pc < 2 || pc > 98) return;
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len, off = Math.min(Math.abs(pc - share), Math.abs(100 - pc - share));
       halves = [{ p: one, nx, ny, pc }, { p: two, nx: -nx, ny: -ny, pc: 100 - pc }];
-      k.sfx.whoosh();
+      k.sfx.whoosh(); slash = { a, b, t: 0 };
       if (nails.map(spot()).some((q) => reach(q, [a, b]) < 7)) { n++; if (k.mode === 'daily') { marks.push(0); st = 'cut'; t = 0; k.sfx.fail(); k.pop(W / 2, cy() - 190, 'Nail!', '#fff', 34); } else lose('Nail!'); return; }
       const great = off < 0.6 + k.has('wide') * 0.3 + k.up('wide') * 0.05, close = off < 2, ok = k.mode === 'daily' || off <= allowed(n);
       if (!ok) { // show where the blade should have gone
@@ -176,7 +176,7 @@ export default {
       revive() { dead = false; n = Math.max(0, n - 1); fresh(); },
       boosted(id) { if (id === 'again') tries++; fresh(true); },
       update(dt) {
-        t += dt; clock += dt;
+        t += dt; clock += dt; if (slash && (slash.t += dt) > 0.26) slash = null;
         if (st === 'in' && t > 0.25) st = 'aim';
         if (st !== 'cut') { angle += spin * dt; if (has('drift')) dx = Math.sin(clock * (0.9 + n * 0.012) * calm()) * 50; }
         if (left && st === 'aim' && k.playing) { left -= dt; if (left <= 0) { left = 0; line = null; n++; lose('Too slow'); return; } }
@@ -205,13 +205,14 @@ export default {
         for (let y = cy() % 30; y < k.H; y += 30) { c.moveTo(0, y); c.lineTo(W, y); }
         c.stroke();
         const path = (p, ox = 0, oy = 0) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x + ox, y + oy) : c.moveTo(x + ox, y + oy))); c.closePath(); };
+        const shine = () => { const y = cy(), g = c.createLinearGradient(W / 2 - 90, y - 150, W / 2 + 90, y + 150); g.addColorStop(0, 'rgba(255,255,255,.3)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,20,30,.13)'); c.fillStyle = g; c.fill(); };
         c.textAlign = 'center'; c.textBaseline = 'middle';
         if (halves && !(dead && !k.playing && t > 2.3)) {
           const ease = 1 - (1 - clamp(t / 0.35, 0, 1)) ** 3, leave = Math.max(0, t - (ideal ? 1.1 : 0.54)) * 2600 * (dead ? 0 : 1);
           for (const h of halves) {
             const ox = h.nx * (ease * 17 + leave), oy = h.ny * (ease * 17 + leave);
             path(h.p, ox + 3, oy + 7); c.fillStyle = 'rgba(0,10,10,.3)'; c.fill();
-            path(h.p, ox, oy); c.fillStyle = color; c.fill();
+            path(h.p, ox, oy); c.fillStyle = color; c.fill(); shine();
             let sx = 0, sy = 0, s = 0; // centre of mass, for the number
             for (let i = 0, j = h.p.length - 1; i < h.p.length; j = i++) { const q = h.p[j][0] * h.p[i][1] - h.p[i][0] * h.p[j][1]; s += q; sx += (h.p[j][0] + h.p[i][0]) * q; sy += (h.p[j][1] + h.p[i][1]) * q; }
             const tx = clamp(sx / (3 * s) + ox, 44, W - 44), ty = sy / (3 * s) + oy; c.fillStyle = '#fff'; c.beginPath(); c.roundRect(tx - 39, ty - 21, 78, 40, 10); c.fill(); c.fillStyle = L.ink; c.font = '28px Bricolage, system-ui'; c.fillText(h.pc.toFixed(1), tx, ty);
@@ -222,7 +223,17 @@ export default {
           c.save(); c.translate(W / 2, cy()); c.scale(z * fit, z * fit); c.translate(-W / 2, -cy());
           c.globalAlpha = has('ghost') ? clamp(2.4 - clock * (k.has('ghost') ? 0.7 : 1.4), 0, 1) : 1;
           path(p, 3, 7); c.fillStyle = 'rgba(0,10,10,.3)'; c.fill();
-          path(p); c.fillStyle = color; c.fill(); c.restore(); c.globalAlpha = 1;
+          path(p); c.fillStyle = color; c.fill(); shine();
+          if (k.home) { // only here: in the game a face would give the middle away
+            const x = W / 2, y = cy() - 14, shut = clock % 3.4 < 0.13, look = Math.sin(clock * 0.9) * 5; c.lineCap = 'round';
+            for (const e of [-1, 1]) { if (shut) { c.strokeStyle = L.ink; c.lineWidth = 5; c.beginPath(); c.moveTo(x + e * 34 - 12, y); c.lineTo(x + e * 34 + 12, y); c.stroke(); } else { c.fillStyle = '#fff'; c.beginPath(); c.arc(x + e * 34, y, 19, 0, TAU); c.fill(); c.fillStyle = L.ink; c.beginPath(); c.arc(x + e * 34 + look, y + 2, 10, 0, TAU); c.fill(); } }
+            c.strokeStyle = L.ink; c.lineWidth = 6; c.beginPath(); c.arc(x, y + 22, 24, 0.4, Math.PI - 0.4); c.stroke();
+          }
+          c.restore(); c.globalAlpha = 1;
+        }
+        if (slash) { // the blade: a white streak that thins out
+          const { a, b } = slash, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, u = slash.t / 0.26, w = 9 * (1 - u), x0 = a[0] - ux * 90 + ux * u * 160, y0 = a[1] - uy * 90 + uy * u * 160, x1 = b[0] + ux * 120, y1 = b[1] + uy * 120, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(mx - uy * w, my + ux * w); c.lineTo(x1, y1); c.lineTo(mx + uy * w, my - ux * w); c.fill();
         }
         if (card && !halves) { c.save(); c.translate(W / 2 + card.x, cy() + card.y); c.rotate(card.a); c.fillStyle = 'rgba(0,10,10,.3)'; c.fillRect(-72, -44, 150, 98); c.fillStyle = L.ink; c.fillRect(-75, -50, 150, 98); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.strokeRect(-68, -43, 136, 84); c.restore(); }
         if (!halves) for (const [x, y] of nails.map(spot())) { c.fillStyle = 'rgba(0,10,10,.35)'; c.beginPath(); c.arc(x + 2, y + 4, 9, 0, TAU); c.fill(); c.fillStyle = '#d3d8de'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill(); c.strokeStyle = '#7d858f'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); }

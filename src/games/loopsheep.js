@@ -1,6 +1,6 @@
 // Loop the Sheep: draw a loop around as many sheep as you dare. Never around a wolf.
 import font from '@fontsource/chewy/files/chewy-latin-400-normal.woff2';
-import { TAU, W, clamp, lookScale, turnRound } from '../kit.js';
+import { TAU, W, backdrop, clamp, lookScale, rng, turnRound } from '../kit.js';
 
 export const DAY = 30; // seconds
 // What each day brings. `rule` changes what counts; the days after the last one repeat, faster.
@@ -50,29 +50,41 @@ export default {
     { stat: 'chain', text: 'Get {n} loops in a row', steps: [3, 5, 7, 10, 14] },
   ],
   boosts: [
-    { id: "rope", name: "Long rope", text: "18% more rope", max: 3 },
-    { id: "clock", name: "Extra time", text: "5 more seconds every day", max: 3 },
-    { id: "heart", name: "Extra heart", text: "One more mistake", max: 3 },
-    { id: "gold", name: "Golden flock", text: "More golden sheep", max: 2 },
-    { id: "calm", name: "Calm sheep", text: "They walk slower and don’t run away", max: 2 },
-    { id: "big", name: "Big loops pay", text: "Half as much again for 5 or more", max: 2, at: 2 },
-    { id: "iron", name: "Iron rope", text: "Bulls and hedges can’t break it", max: 1, at: 3 },
-    { id: "call", name: "Dinner bell", text: "Sheep follow while you draw. So do wolves", max: 1, at: 5 },
-    { id: "pass", name: "Wolf whisperer", text: "One wolf a day is forgiven", max: 1, at: 8 },
+    { id: "rope", icon: "🪢", name: "Long rope", text: "18% more rope", max: 3 },
+    { id: "clock", icon: "⏰", name: "Extra time", text: "5 more seconds every day", max: 3 },
+    { id: "heart", icon: "❤️", name: "Extra heart", text: "One more mistake", max: 3 },
+    { id: "gold", icon: "⭐", name: "Golden flock", text: "More golden sheep", max: 2 },
+    { id: "calm", icon: "😴", name: "Calm sheep", text: "They walk slower and don’t run away", max: 2 },
+    { id: "big", icon: "⭕", name: "Big loops pay", text: "Half as much again for 5 or more", max: 2, at: 2 },
+    { id: "iron", icon: "⛓️", name: "Iron rope", text: "Bulls and hedges can’t break it", max: 1, at: 3 },
+    { id: "call", icon: "🔔", name: "Dinner bell", text: "Sheep follow while you draw. So do wolves", max: 1, at: 5 },
+    { id: "pass", icon: "🐺", name: "Wolf whisperer", text: "One wolf a day is forgiven", max: 1, at: 8 },
   ],
   upgrades: [
-    { id: "rope", name: "Rope maker", text: "A longer rope" },
-    { id: "clock", name: "Early riser", text: "More time every day" },
-    { id: "gold", name: "Gold nose", text: "More golden sheep" },
+    { id: "rope", icon: "🪢", name: "Rope maker", text: "A longer rope" },
+    { id: "clock", icon: "🌅", name: "Early riser", text: "More time every day" },
+    { id: "gold", icon: "✨", name: "Gold nose", text: "More golden sheep" },
   ],
   looks: [
-    { name: 'Meadow', at: 1, dot: '#a5d64c', bg: '#a5d64c', tuft: '#8abf33', rope: '#8a3b12' },
-    { name: 'Heather', at: 3, dot: '#b79be8', bg: '#b79be8', tuft: '#9b7bd6', rope: '#4a1f6b' },
-    { name: 'Harvest', at: 6, dot: '#f5b83d', bg: '#f5b83d', tuft: '#dc9a1f', rope: '#7a1f2b' },
-    { name: 'Snowfield', at: 10, dot: '#c5e4f2', bg: '#c5e4f2', tuft: '#a3cde2', rope: '#c22f2f' },
-    { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f' },
+    { name: 'Meadow', at: 1, dot: '#a5d64c', bg: '#a5d64c', tuft: '#8abf33', rope: '#8a3b12', bloom: ['#ffffff', '#ffe45c', '#ff9ec4'] },
+    { name: 'Heather', at: 3, dot: '#b79be8', bg: '#b79be8', tuft: '#9b7bd6', rope: '#4a1f6b', bloom: ['#f3e8ff', '#ff9ee0', '#d8c2ff'] },
+    { name: 'Harvest', at: 6, dot: '#f5b83d', bg: '#f5b83d', tuft: '#dc9a1f', rope: '#7a1f2b', bloom: ['#ff6b4a', '#fff1c2', '#e0452f'] },
+    { name: 'Snowfield', at: 10, dot: '#c5e4f2', bg: '#c5e4f2', tuft: '#a3cde2', rope: '#c22f2f', bloom: ['#ffffff', '#e9f6fd', '#8fc3de'] },
+    { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f', rocks: true },
   ],
   create(k) {
+    const meadow = backdrop((c, h) => {
+      const L = k.look, r = rng(11); c.fillStyle = L.bg; c.fillRect(0, 0, W, h);
+      c.fillStyle = 'rgba(255,255,255,.075)'; for (let i = -6; i < 16; i += 2) { c.beginPath(); c.moveTo(i * 62, 0); c.lineTo(i * 62 + 62, 0); c.lineTo(i * 62 + 62 - h * 0.32, h); c.lineTo(i * 62 - h * 0.32, h); c.fill(); } // mown in stripes
+      c.strokeStyle = L.tuft; c.lineWidth = 3; c.lineCap = 'round';
+      for (let i = 0; i < 40; i++) { const x = (i * 83.7) % W, y = (i * 141.3) % h; c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
+      for (let i = 0; i < (L.rocks ? 13 : 26); i++) {
+        const x = 12 + r() * (W - 24), y = 130 + r() * (h - 150);
+        if (L.rocks) { const q = 7 + r() * 17; c.fillStyle = 'rgba(80,20,20,.16)'; c.beginPath(); c.ellipse(x, y, q, q * 0.62, 0, 0, TAU); c.fill(); c.fillStyle = L.bg; c.beginPath(); c.ellipse(x + 1.5, y + 2.5, q * 0.82, q * 0.46, 0, 0, TAU); c.fill(); continue; }
+        const q = 1.7 + r() * 1.1; c.fillStyle = L.bloom[i % 3]; for (let j = 0; j < 5; j++) { const a = j * 1.2566 + i; c.beginPath(); c.arc(x + Math.cos(a) * q * 1.35, y + Math.sin(a) * q * 1.35, q, 0, TAU); c.fill(); } c.fillStyle = i % 3 === 1 ? '#e08a00' : '#ffc72e'; c.beginPath(); c.arc(x, y, q * 0.8, 0, TAU); c.fill();
+      }
+      const v = c.createRadialGradient(W / 2, h * 0.5, h * 0.28, W / 2, h * 0.5, h * 0.72); v.addColorStop(0, 'rgba(20,50,10,0)'); v.addColorStop(1, 'rgba(20,50,10,.2)'); c.fillStyle = v; c.fillRect(0, 0, W, h);
+    });
     let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9;
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: k.H - 34 });
     const animal = (kind, edge) => {
@@ -225,9 +237,7 @@ export default {
         const lost = herd.filter((o) => o.life <= 0); if (lost.length) { herd = herd.filter((o) => o.life > 0); for (const _ of lost) herd.push(animal(wool(), true)); }
       },
       draw(c) {
-        const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40);
-        c.strokeStyle = L.tuft; c.lineWidth = 3; c.lineCap = 'round';
-        for (let i = 0; i < 46; i++) { const x = (i * 83.7) % W, y = (i * 141.3) % k.H; c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
+        const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40); meadow(c, L.name, k.H);
         for (const h of hedges) { c.fillStyle = 'rgba(30,45,10,.22)'; c.beginPath(); c.ellipse(h.x, h.y + 19, 27, 8, 0, 0, TAU); c.fill(); for (const [x, y, r, col] of [[-13, 5, 13, '#2f6b1e'], [13, 5, 13, '#2f6b1e'], [0, -7, 16, '#37791f'], [-5, -11, 6, '#4d8f2c'], [10, -1, 5, '#4d8f2c']]) { c.fillStyle = col; c.beginPath(); c.arc(h.x + x, h.y + y, r, 0, TAU); c.fill(); } }
         const one = (o, grow = 1, fade = 1) => {
           const y = o.y - Math.abs(Math.sin(o.hop)) * 4; c.save(); c.globalAlpha = fade;
@@ -250,6 +260,7 @@ export default {
             const wool2 = o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : '#ffffff', skin = o.kind === 'black' ? '#d9cfe0' : '#3a3548', w = Math.sin(o.hop) * 3;
             c.strokeStyle = skin; c.lineWidth = 3.4; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, 14); c.moveTo(6, 7); c.lineTo(7 - w, 14); c.stroke();
             for (const [x, yy, r] of [[-10, 1, 8], [-5, -7, 8], [5, -7, 8], [10, 1, 8], [1, 5, 9], [-6, 5, 8], [0, -1, 11]]) dot(x, yy, r, wool2);
+            c.fillStyle = o.kind === 'black' ? 'rgba(0,0,0,.2)' : o.kind === 'gold' ? 'rgba(190,100,0,.22)' : 'rgba(70,90,150,.15)'; c.beginPath(); c.ellipse(0, 8.5, 13, 4.6, 0, 0, TAU); c.fill();
             part(14, () => {
               c.fillStyle = skin; c.beginPath(); c.ellipse(14, -5, 6.5, 8, 0.3, 0, TAU); c.fill(); c.beginPath(); c.ellipse(9, -9, 5, 2.6, 0.5, 0, TAU); c.fill(); dot(11, -12, 4.5, wool2);
               dot(16, -6, 2.1, '#fff'); dot(16.6, -5.8, 1.1, '#111');

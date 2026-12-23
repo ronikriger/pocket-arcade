@@ -14,6 +14,31 @@ export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 -
 export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 1) / 4), 5) - (hornets(lv)));
 export const speed = (lv) => Math.min(140 + lv * 5, 250) + Math.max(0, lv - 24) * 7;
 
+// Gum has a face. It smiles, keeps an eye on the nearest wasp, and panics when one gets close. fear: 0 to 1, puff: still being blown.
+export function gumFace(c, x, y, r, { lookX = 0, lookY = 0, fear = 0, puff = 0, blink = false } = {}) {
+  const ink = '#4a1942', e = r * 0.3, up = -r * 0.1, eye = r * (0.17 + fear * 0.05);
+  c.save(); c.translate(x, y); c.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    if (blink && fear < 0.3) { c.strokeStyle = ink; c.lineWidth = Math.max(1.6, r * 0.055); c.beginPath(); c.arc(s * e, up - eye * 0.3, eye * 0.8, 0.35, Math.PI - 0.35); c.stroke(); } else {
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(s * e, up, eye, 0, TAU); c.fill();
+      c.fillStyle = ink; c.beginPath(); c.arc(s * e + lookX * eye * 0.42, up + lookY * eye * 0.42, eye * (0.58 - fear * 0.18), 0, TAU); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(s * e + lookX * eye * 0.42 + eye * 0.18, up + lookY * eye * 0.42 - eye * 0.2, eye * 0.17, 0, TAU); c.fill();
+    }
+    c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(s * r * 0.56, r * 0.2, r * 0.12, r * 0.075, 0, 0, TAU); c.fill();
+  }
+  c.strokeStyle = c.fillStyle = ink; c.lineWidth = Math.max(1.6, r * 0.06);
+  if (fear > 0.45) { c.beginPath(); c.ellipse(0, r * 0.33, r * 0.13, r * (0.1 + fear * 0.1), 0, 0, TAU); c.fill(); }
+  else if (puff) { c.beginPath(); c.arc(0, r * 0.28, r * 0.075, 0, TAU); c.fill(); }
+  else { c.beginPath(); c.arc(0, r * 0.13, r * 0.19, 0.35, Math.PI - 0.35); c.stroke(); }
+  c.restore();
+}
+export function gumBall(c, x, y, r, col) {
+  c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  const g = c.createRadialGradient(x - r * 0.35, y - r * 0.45, r * 0.08, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(0.45, 'rgba(255,255,255,.06)'); g.addColorStop(0.75, 'rgba(74,25,66,0)'); g.addColorStop(1, 'rgba(74,25,66,.24)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineCap = 'round'; c.lineWidth = Math.max(2, r * 0.09); c.beginPath(); c.arc(x, y, r * 0.76, -2.7, -1.95); c.stroke();
+}
+
 export default {
   id: 'gumpanic', name: 'Gum Panic', tag: 'Blow it big. Let go before the wasps get there.', hint: 'Hold to blow. Let go to keep it.',
   font: { name: 'Chango', url: font },
@@ -30,20 +55,20 @@ export default {
     { stat: 'streak', text: '{n} big bubbles in a row', steps: [3, 5, 7, 9, 12] },
   ],
   boosts: [
-    { id: "air", name: "Deep breath", text: "2 more breaths every level", max: 3 },
-    { id: "life", name: "Extra life", text: "One more mistake", max: 3 },
-    { id: "slow", name: "Sleepy wasps", text: "They fly 12% slower", max: 3 },
-    { id: "fast", name: "Strong lungs", text: "Bubbles grow 20% faster", max: 2 },
-    { id: "greed", name: "Greedy gum", text: "Big bubbles pay a quarter more", max: 3 },
-    { id: "star", name: "Star shower", text: "One more star every level", max: 2, at: 2 },
-    { id: "tough", name: "Thick gum", text: "The first sting each level doesn’t pop", max: 1, at: 3 },
-    { id: "tacks", name: "Tidy room", text: "Half the tacks", max: 1, at: 5 },
-    { id: "goal", name: "Small box", text: "Fill 4% less", max: 2, at: 8 },
+    { id: "air", icon: "💨", name: "Deep breath", text: "2 more breaths every level", max: 3 },
+    { id: "life", icon: "❤️", name: "Extra life", text: "One more mistake", max: 3 },
+    { id: "slow", icon: "😴", name: "Sleepy wasps", text: "They fly 12% slower", max: 3 },
+    { id: "fast", icon: "💪", name: "Strong lungs", text: "Bubbles grow 20% faster", max: 2 },
+    { id: "greed", icon: "💰", name: "Greedy gum", text: "Big bubbles pay a quarter more", max: 3 },
+    { id: "star", icon: "🌟", name: "Star shower", text: "One more star every level", max: 2, at: 2 },
+    { id: "tough", icon: "🛡️", name: "Thick gum", text: "The first sting each level doesn’t pop", max: 1, at: 3 },
+    { id: "tacks", icon: "🧲", name: "Tidy room", text: "Half the tacks", max: 1, at: 5 },
+    { id: "goal", icon: "📦", name: "Small box", text: "Fill 4% less", max: 2, at: 8 },
   ],
   upgrades: [
-    { id: "air", name: "Big lungs", text: "More breaths" },
-    { id: "fast", name: "Quick breath", text: "Bubbles grow faster" },
-    { id: "slow", name: "Honey pots", text: "Slower wasps" },
+    { id: "air", icon: "🫁", name: "Big lungs", text: "More breaths" },
+    { id: "fast", icon: "💨", name: "Quick breath", text: "Bubbles grow faster" },
+    { id: "slow", icon: "🍯", name: "Honey pots", text: "Slower wasps" },
   ],
   looks: [
     { name: 'Bubblegum', at: 1, dot: '#ff5fa2', gum: ['#ff5fa2', '#ff8fbf', '#b967ff', '#4cc9f0', '#ffb347', '#59d98e'], box: '#ffdf94' },
@@ -83,7 +108,8 @@ export default {
       if (snug > 1 && pc > 2) { const extra = (snug - 1) * (8 + lv * 3); k.add(extra); k.pop(b.x, b.y + 32, `Snug fit! +${extra}`, '#4a1942', 18); }
       small = pc < 3 ? small + 1 : 0; if (small > 1 && lv < 3) { small = 0; k.pop(W / 2, box.y + box.h * 0.3, 'Go bigger!', '#ff3d8b', 34); }
       if (big > 2) k.pop(b.x, b.y + 28, `${big} big in a row`, '#b81d5f', 17);
-      fill += jackpot(lv) ? pc : Math.min(pc, target() * 0.42); k.add(pts); // even a giant fills less than half the bar k.sfx.note(Math.min(12, Math.round(pc))); k.buzz(pc > 6 ? 'heavy' : 'light');
+      fill += jackpot(lv) ? pc : Math.min(pc, target() * 0.42); k.add(pts); // even a giant fills less than half the bar
+      k.sfx.note(Math.min(12, Math.round(pc))); k.buzz(pc > 6 ? 'heavy' : 'light');
       if (pc > 5) { k.pop(b.x, b.y, pc > 13 ? `Huge! +${pts}` : `+${pts}`, '#4a1942', 20 + pc); k.shake(pc * 0.5); }
       if (jackpot(lv) ? air <= 0 : fill >= target()) {
         st = 'clear'; t = 0; k.sfx.win(); k.buzz('success');
@@ -159,8 +185,11 @@ export default {
         if (!k.home) { c.fillStyle = k.look.box; c.beginPath(); c.roundRect(box.x, box.y, box.w, box.h, 14); c.fill(); }
         const gum = (b, live) => {
           const q = 1 + Math.sin(b.squash * 30 || 0) * (b.squash || 0) * 0.25, r = b.r * q + (live ? Math.sin(time * 46) * (0.4 + b.r * 0.028) : 0);
-          c.fillStyle = b.c; c.beginPath(); c.arc(b.x, b.y, r, 0, TAU); c.fill();
-          c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineCap = 'round'; c.lineWidth = Math.max(2, r * 0.1); c.beginPath(); c.arc(b.x, b.y, r * 0.74, -2.7, -1.8); c.stroke();
+          gumBall(c, b.x, b.y, r, b.c);
+          if (r < 13) return;
+          let near = null, e = 1e9; for (const w of bugs) { const q2 = Math.hypot(w.x - b.x, w.y - b.y) - b.r; if (q2 < e) { e = q2; near = w; } }
+          const l = near ? Math.hypot(near.x - b.x, near.y - b.y) || 1 : 1;
+          gumFace(c, b.x, b.y, r, { lookX: near ? (near.x - b.x) / l : 0, lookY: near ? (near.y - b.y) / l : 0.3, fear: live ? clamp(1 - e / 110, 0, 1) : clamp(0.5 - e / 60, 0, 0.4), puff: live, blink: !live && (time + b.x * 0.07) % 3.7 < 0.13 });
         };
         for (const s of stars) { const q = 11 + Math.sin(time * 5 + s.x) * 1.5; c.fillStyle = '#ffb400'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * 0.6283, e = i % 2 ? q * 0.48 : q; c.lineTo(s.x + Math.cos(a) * e, s.y + Math.sin(a) * e); } c.closePath(); c.stroke(); c.fill(); }
         for (const s of spikes) { c.fillStyle = '#4a1942'; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, e = i % 2 ? 6 : 13; c.lineTo(s.x + Math.cos(a) * e, s.y + Math.sin(a) * e); } c.closePath(); c.fill(); c.fillStyle = '#ff3d8b'; c.beginPath(); c.arc(s.x, s.y, 3.6, 0, TAU); c.fill(); }

@@ -36,6 +36,7 @@ export function face(c, tier, x, y, r, a = 0, blink = false) {
   if (e === 'beak') { c.strokeStyle = col; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -28); c.quadraticCurveTo(2, -38, 8, -37); c.stroke(); }
   dot(0, 0, 30, col);
   c.globalAlpha = 0.1; c.fillStyle = ink; c.beginPath(); c.arc(0, 0, 30, 0.15, Math.PI - 0.15); c.fill(); c.globalAlpha = 1;
+  { const g = c.createRadialGradient(-10, -14, 2, -10, -14, 26); g.addColorStop(0, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 30, 0, TAU); c.fill(); }
   if (e === 'flop') for (const s of [-1, 1]) oval(s * 25, -8, 7, 14, s * -0.25, '#8a5733');
   for (const s of [-1, 1]) {
     if (e === 'panda') oval(s * 11, -3, 7.5, 9, s * 0.5, ink);
@@ -66,20 +67,20 @@ export default {
     { stat: 'melted', total: true, text: 'Melt {n} snowballs', steps: [3, 12, 30, 80] },
   ],
   boosts: [
-    { id: "wide", name: "More room", text: "A wider ring", max: 3 },
-    { id: "wait", name: "Patience", text: "Half a second more at the edge", max: 2 },
-    { id: "warm", name: "Roaring fire", text: "Warmth reaches further", max: 2 },
-    { id: "tidy", name: "Tidy up", text: "Sends all chicks, mice and snowballs away now", max: 9 },
-    { id: "chain", name: "Chain reaction", text: "Chains pay double", max: 2 },
-    { id: "grown", name: "Bigger friends", text: "More big animals to send", max: 2, at: 2 },
-    { id: "shovel", name: "Snow shovel", text: "Half the snowballs", max: 1, at: 3 },
-    { id: "still", name: "Still air", text: "Half the wind, half the gusts", max: 1, at: 5 },
-    { id: "easy", name: "Small wish", text: "One animal less every night", max: 1, at: 8 },
+    { id: "wide", icon: "🏕️", name: "More room", text: "A wider ring", max: 3 },
+    { id: "wait", icon: "🧘", name: "Patience", text: "Half a second more at the edge", max: 2 },
+    { id: "warm", icon: "🔥", name: "Roaring fire", text: "Warmth reaches further", max: 2 },
+    { id: "tidy", icon: "🧹", name: "Tidy up", text: "Sends all chicks, mice and snowballs away now", max: 9 },
+    { id: "chain", icon: "⚡", name: "Chain reaction", text: "Chains pay double", max: 2 },
+    { id: "grown", icon: "🐻", name: "Bigger friends", text: "More big animals to send", max: 2, at: 2 },
+    { id: "shovel", icon: "⛏️", name: "Snow shovel", text: "Half the snowballs", max: 1, at: 3 },
+    { id: "still", icon: "🍃", name: "Still air", text: "Half the wind, half the gusts", max: 1, at: 5 },
+    { id: "easy", icon: "🎈", name: "Small wish", text: "One animal less every night", max: 1, at: 8 },
   ],
   upgrades: [
-    { id: "wide", name: "Bigger clearing", text: "A wider ring" },
-    { id: "wait", name: "Thick fur", text: "More patience at the edge" },
-    { id: "warm", name: "Dry wood", text: "Warmth reaches further" },
+    { id: "wide", icon: "🏕️", name: "Bigger clearing", text: "A wider ring" },
+    { id: "wait", icon: "🧥", name: "Thick fur", text: "More patience at the edge" },
+    { id: "warm", icon: "🪵", name: "Dry wood", text: "Warmth reaches further" },
   ],
   looks: [
     { name: 'Snowy day', at: 1, dot: '#bfe3f2', sky: ['#a9d6ec', '#e6f5fa'], floor: '#f7fcfe', ring: '#7db8d3' },

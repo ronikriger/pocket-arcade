@@ -78,7 +78,7 @@ await Promise.all(ids.map(async (id) => {
   await s.screenshot({ path: `shots/${id}-smallover.png` });
   await s.evaluate((g) => { localStorage.setItem(`${g}.progress`, JSON.stringify({ xp: 100, level: 7, tiers: {}, active: [1, 2, 3], next: 4, have: [0, 0, 0] })); localStorage.setItem(`${g}.best.main`, '1234'); localStorage.setItem(`${g}.games`, '20'); }, id);
   await s.reload(); await wait(500);
-  await s.click('.small button:has-text("Looks")'); await wait(350);
+  await s.click('.tiles button:has-text("Looks")'); await wait(350);
   await s.screenshot({ path: `shots/${id}-looks.png` });
   await s.click('.looks button:nth-child(3)'); await s.click('.page .btn:has-text("Done")'); await wait(400);
   await s.screenshot({ path: `shots/${id}-played.png` });
@@ -102,7 +102,7 @@ await Promise.all(ids.map(async (id) => {
   if (heard !== 3) problems.push(`${id}: only ${heard} of 3 touches count after a lost one`);
   // Choosing a boost, buying an upgrade.
   await s.evaluate((g) => { localStorage.setItem(`${g}.coins`, '500'); }, id); await s.reload(); await wait(500);
-  await s.click('.small button:has-text("Upgrades")'); await wait(350);
+  await s.click('.tiles button:has-text("Upgrades")'); await wait(350);
   await s.screenshot({ path: `shots/${id}-shop.png` });
   await s.click('.looks button:first-child');
   if ((await s.evaluate((g) => JSON.parse(localStorage.getItem(`${g}.coins`)), id)) !== 475) problems.push(`${id}: buying doesn't take the coins`);

@@ -19,6 +19,19 @@ export function turnRound(o, vx, dt, least = 12) {
 }
 export const lookScale = (o, least = 0.6) => { const s = o.look ?? 1; return Math.abs(s) < least ? (o.face || 1) * least : s; }; // never paper-thin
 
+// A background that is drawn once and then only copied. `key` says when it has to be drawn again.
+export function backdrop(paint) {
+  let sheet = null, was = '';
+  return (c, key, h) => {
+    const s = c.canvas.width / W, now = `${key}|${c.canvas.width}|${c.canvas.height}`;
+    if (now !== was) {
+      was = now; sheet ||= document.createElement('canvas'); sheet.width = c.canvas.width; sheet.height = c.canvas.height;
+      const q = sheet.getContext('2d'); q.setTransform(s, 0, 0, s, 0, 0); paint(q, h);
+    }
+    c.drawImage(sheet, 0, 0, W, sheet.height / s);
+  };
+}
+
 export function rng(seed) { // mulberry32: the same seed gives everyone the same daily puzzle
   let a = seed >>> 0;
   return () => {
@@ -83,6 +96,7 @@ export const sfx = {
   thud: () => tone(170, { to: 60, time: 0.12, type: 'sine', vol: 0.3 }),
   whoosh: () => tone(300, { to: 900, time: 0.13, type: 'sine', vol: 0.08 }),
   fail: () => { tone(320, { to: 90, time: 0.4, type: 'sawtooth', vol: 0.1 }); },
+  coin: () => { tone(988, { time: 0.07, type: 'square', vol: 0.035 }); tone(1319, { time: 0.16, type: 'square', vol: 0.035, wait: 0.06 }); },
   win: () => [0, 2, 4, 5, 7].forEach((n, i) => setTimeout(() => sfx.note(n + 3), i * 70)),
 };
 
@@ -107,6 +121,12 @@ const CSS = `
 .pa .page h1,.pa .choose h1{font-size:min(50px,12.5vw)}
 .pa .tag{font-size:18px;margin-top:12px;max-width:17em;line-height:1.3;text-wrap:balance}
 .pa .gap{flex:1}
+.pa .fx{z-index:4;pointer-events:none}
+.pa .tiles{display:flex;gap:9px;width:100%;max-width:300px;margin-top:10px}
+.pa .tiles button{position:relative;flex:1 1 0;min-width:0;min-height:58px;border-radius:14px;background:var(--soft);padding:7px 4px;font:700 13px/1.2 ui-rounded,system-ui,sans-serif;transition:transform .06s}
+.pa .tiles button:active{transform:scale(.95)}.pa .tiles .pic{display:block;font-style:normal;font-size:21px;line-height:1.15}
+.pa .tiles .dot::after{content:'';position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#ff2d55;border:2.5px solid var(--bg)}
+.pa i.coin{display:inline-block;width:.95em;height:.95em;border:0;border-radius:50%;background:#ffc933;box-shadow:inset 0 0 0 .13em #e39a00;vertical-align:-.12em;margin-right:.3em}
 .pa .notch{position:absolute;visibility:hidden;height:env(safe-area-inset-top,0px)}
 .pa .goal.top{font-size:15px;padding-bottom:5px}
 .pa .card{width:100%;max-width:330px;background:var(--card);border-radius:14px;padding:10px 14px;font:600 15px/1.3 ui-rounded,system-ui,sans-serif;text-align:left}
@@ -114,16 +134,18 @@ const CSS = `
 .pa .goal.done{color:var(--good)}
 .pa .level{display:flex;align-items:center;gap:10px;margin-top:6px}
 .pa .bar{flex:1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.pa .bar i{display:block;height:100%;width:0;border-radius:4px;background:var(--accent);transition:width .7s ease-out}
-.pa .small{display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;margin-top:8px}.pa .small button{min-height:44px;padding:0 11px;font:600 14px ui-rounded,system-ui,sans-serif;opacity:.9}
+.pa .small{display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;margin-top:4px}.pa .small button{min-height:44px;padding:0 11px;font:600 14px ui-rounded,system-ui,sans-serif;opacity:.9}
 .pa .looks{display:grid;gap:10px;width:100%;max-width:330px;margin-top:22px}
 .pa .looks button{display:flex;align-items:center;gap:14px;min-height:56px;border-radius:14px;background:var(--card);padding:10px 14px;font-size:18px;text-align:left}
-.pa .looks i{width:32px;height:32px;border-radius:50%;flex:none;border:3px solid var(--ink)}.pa .looks span{flex:1}.pa .looks small{font:600 15px system-ui}
+.pa .looks i{width:32px;height:32px;border-radius:50%;flex:none;border:3px solid var(--ink)}.pa .looks span{flex:1}.pa .looks .pic{border:0;border-radius:0;width:34px;height:auto;font-style:normal;font-size:29px;line-height:1.1;text-align:center}.pa .looks small{font:600 15px system-ui}
 .pa .looks [aria-pressed=true]{outline:3px solid var(--accent)}.pa .looks :disabled{opacity:.8}.pa .looks :disabled i{opacity:.5}
 .pa .picks{display:grid;gap:10px;width:100%;max-width:320px;margin-top:14px}
-.pa .picks button{min-height:78px;border-radius:16px;background:var(--accent);color:var(--accentInk);box-shadow:0 4px 0 var(--edge);padding:10px 18px;text-align:left}
+.pa .picks button{display:grid;grid-template-columns:44px 1fr;align-items:center;column-gap:12px;min-height:78px;border-radius:16px;background:var(--accent);color:var(--accentInk);box-shadow:0 4px 0 var(--edge);padding:10px 18px;text-align:left}
+.pa .picks i{font-style:normal;font-size:35px;line-height:1;text-align:center}.pa .picks button:active{transform:translateY(3px)}
 .pa .picks b{display:block;font-size:22px;font-weight:inherit}.pa .picks span{display:block;font:600 16px/1.3 ui-rounded,system-ui,sans-serif;margin-top:3px}
 .pa .looks .pips{display:block;letter-spacing:3px;font:700 12px system-ui;margin-top:3px}.pa .looks em{display:block;font:600 15px/1.3 system-ui}
-.pa .coins{display:flex;align-items:center;gap:8px;padding:6px 0 2px}.pa .coins span{flex:1}.pa .coins button{background:var(--accent);color:var(--accentInk);border-radius:10px;min-height:36px;padding:0 12px;font:700 13px system-ui}
+.pa .coins{display:flex;align-items:center;gap:8px;padding:6px 0 2px}.pa .coins small{display:block;font:600 13px/1.35 ui-rounded,system-ui,sans-serif;opacity:.85}
+.pa .next{font-size:13px;opacity:.85;padding-top:5px}.pa .coins span{flex:1}.pa .coins button{background:var(--accent);color:var(--accentInk);border-radius:10px;min-height:36px;padding:0 12px;font:700 13px system-ui}
 .pa .two{display:flex;gap:9px;width:100%;max-width:300px}
 .pa .long{font:400 15px/1.5 system-ui;text-align:left;max-width:310px;margin-top:18px}
 .pa .big{font-size:min(96px,13vh);line-height:1;font-variant-numeric:tabular-nums}
@@ -131,13 +153,18 @@ const CSS = `
 .pa .note{font-size:18px;line-height:1.35;margin-top:8px;white-space:pre-line}
 .pa .btn{display:block;width:100%;max-width:300px;min-height:58px;font-size:23px;border-radius:var(--r);background:var(--accent);color:var(--accentInk);margin-top:12px;padding:8px 18px;box-shadow:0 5px 0 var(--edge);transition:transform .06s,box-shadow .06s}
 .pa .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--edge)}
+.pa .btn.go{background:var(--ink);color:var(--bg);box-shadow:none;font-size:20px;min-height:52px;margin-top:10px}.pa .btn.go::before{content:'';display:inline-block;border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor;margin-right:.5em}
 .pa .btn.alt{background:var(--soft);color:var(--ink);box-shadow:none;font-size:17px;min-height:46px;margin-top:9px}
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
 .pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .pa [hidden]{display:none!important}
+@media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,15vw)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
 @keyframes pa-in{from{opacity:0;transform:translateY(14px)}}
 .pa .in>*{animation:pa-in .28s backwards}.pa .in>:nth-child(2){animation-delay:.05s}.pa .in>:nth-child(3){animation-delay:.1s}
-@media (prefers-reduced-motion:reduce){.pa .in>*{animation:none}}
+@keyframes pa-pop{from{opacity:0;transform:scale(.7)}60%{transform:scale(1.05)}}
+.pa .picks button{animation:pa-pop .34s backwards}.pa .picks button:nth-child(2){animation-delay:.08s}.pa .picks button:nth-child(3){animation-delay:.16s}
+.pa .best .big{animation:pa-best .7s .55s}@keyframes pa-best{30%{transform:scale(1.22) rotate(-3deg)}60%{transform:scale(.96) rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){.pa .in>*,.pa .picks button,.pa .best .big{animation:none}}
 `;
 const ICON = {
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>',
@@ -162,12 +189,13 @@ export function mount(game, { onExit } = {}) {
     <button class="corner l back" aria-label="Back">${ICON.back}</button>
     <div class="panel home in"></div><div class="panel over dim in" hidden></div><div class="panel page solid in" hidden></div><div class="panel choose dim in" hidden></div>
     <div class="panel paused dim" hidden><div class="gap"></div><h1>Paused</h1><p class="tag">Tap to go on</p><div class="gap"></div></div>
-    <button class="corner r mute" aria-label="Sound"></button></div>`;
+    <button class="corner r mute" aria-label="Sound"></button><canvas class="fx"></canvas></div>`;
   document.body.append(root);
   const $ = (q) => root.querySelector(q);
-  const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d');
+  const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
   let state = 'home', mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, endedAt = 0, gone = false;
+  let bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
   let prog = repair(store.get(key('progress'), null), game.goals);
@@ -194,7 +222,12 @@ export function mount(game, { onExit } = {}) {
     stage(name, line = '', pick = false) {
       stageNo++;
       if (pick && state === 'play') { choose(name, line); return; } const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
-    add(n) { k.setScore(score + n); },
+    add(n) {
+      k.setScore(score + n);
+      if (!topped && state === 'play' && before > 0 && score > before && !modes.find((m) => m.id === mode)?.daily) { // the moment itself, not only the result
+        topped = true; k.say('New best!', theme.accent, 34); rain(26); sfx.win(); native.haptic('success');
+      }
+    },
     sub(text) { const s = $('.sub'); if (s.textContent !== text) s.textContent = text; },
     shake(n) { if (!calm) shake = Math.max(shake, n); },
     freeze(t) { freeze = t; }, // a few still frames make a hit feel heavy
@@ -223,7 +256,8 @@ export function mount(game, { onExit } = {}) {
     const list = text('picks', '', 'div'), from = performance.now();
     for (const b of cards) {
       const card = document.createElement('button'), n = boosts[b.id] || 0;
-      card.append(text('', b.name + (n ? ` ${'I'.repeat(n + 1)}` : ''), 'b'), text('', n ? `Once more: ${b.text[0].toLowerCase()}${b.text.slice(1)}` : b.text, 'span'));
+      const words = text('', '', 'div'); words.append(text('', b.name + (n ? ` ${'I'.repeat(n + 1)}` : ''), 'b'), text('', n ? `Once more: ${b.text[0].toLowerCase()}${b.text.slice(1)}` : b.text, 'span'));
+      card.append(text('', b.icon, 'i'), words);
       card.onclick = () => {
         if (performance.now() - from < 700 || state !== 'choose') return; // a finger that was still playing
         boosts[b.id] = n + 1;
@@ -239,6 +273,7 @@ export function mount(game, { onExit } = {}) {
     show('choose');
     $('.hud').hidden = true;
   }
+  const purseLine = () => { const t = text('tag', ''); t.append(coin(), `${coins}. Upgrades stay for good.`); return t; };
   function goalCheck() {
     if (state !== 'play') return;
     const now = goalsNow(prog, game.goals, run);
@@ -254,15 +289,36 @@ export function mount(game, { onExit } = {}) {
     scale = w / W;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(vh * dpr);
+    fx.width = canvas.width; fx.height = canvas.height;
     k.H = vh / scale;
     k.top = 100 + $('.notch').offsetHeight / scale; // games draw below the score, and the score sits below the notch
     slot = null;
     g.resize?.();
   }
 
+  function rain(n) {
+    if (calm) return;
+    for (let i = 0; i < n; i++) bits.push({ x: Math.random() * W, y: -20 - Math.random() * 160, vx: (Math.random() - 0.5) * 70, vy: 190 + Math.random() * 190, a: Math.random() * 6, w: (Math.random() - 0.5) * 9, s: 5 + Math.random() * 6, c: [theme.accent, '#ffd23f', '#4cc9f0', '#ff5fa2', '#59d98e', '#ffffff'][i % 6] });
+    if (bits.length > 220) bits.splice(0, bits.length - 220);
+  }
+  // A number that counts up. The last value is always the right one.
+  function countUp(el, to, time = 650) {
+    if (calm || to < 2) return;
+    const from = performance.now(); let was = 0;
+    el.textContent = 0;
+    const step = () => {
+      const u = Math.min(1, (performance.now() - from) / time), v = Math.round(to * (1 - (1 - u) ** 3));
+      if (gone || state !== 'over') { el.textContent = to; return; }
+      if (v !== was) { el.textContent = v; was = v; }
+      if (u < 1) requestAnimationFrame(step); else sfx.note(8);
+    };
+    requestAnimationFrame(step);
+  }
+  const coin = () => text('coin', '', 'i');
+
   const button = (label, run, alt) => {
     const b = document.createElement('button');
-    b.className = alt ? 'btn alt' : 'btn';
+    b.className = alt === 'go' ? 'btn go' : alt ? 'btn alt' : 'btn';
     b.textContent = label;
     b.onclick = () => { wakeAudio(); sfx.tick(); native.haptic('light'); run(b); };
     return b;
@@ -304,10 +360,15 @@ export function mount(game, { onExit } = {}) {
     });
     const row = text('small', '', 'div');
     const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); };
+    const tiles = text('tiles', '', 'div');
+    const tile = (icon, label, go, dot) => { const b = document.createElement('button'); b.append(text('pic', icon, 'i'), ...[label].flat()); if (dot) b.className = 'dot'; b.onclick = () => { wakeAudio(); sfx.tick(); native.haptic('light'); go(b); }; tiles.append(b); };
+    if (played()) { // nothing to buy or dress up before the first round
+      tile('🛠️', coins ? ['Upgrades ', coin(), String(coins)] : 'Upgrades', () => upgradesPage(), canBuy());
+      tile('🎨', 'Looks', looksPage, newLooks().length > 0);
+      if (native.hasBoards()) tile('🏆', 'Ranking', () => native.showBoards());
+      p.append(tiles);
+    }
     if (headStart() > 1) link(`From ${game.unit} 1`, () => play('main', null, true));
-    link(`Upgrades (${coins} coins)`, () => upgradesPage());
-    link('Looks', looksPage);
-    if (native.hasBoards()) link('Ranking', () => native.showBoards());
     if (native.isNative) link(k.store.get('remind', false) ? 'Reminder on' : 'Remind me', async (b) => {
       const on = !k.store.get('remind', false), ok = await native.remind(on, game.name);
       k.store.set('remind', on && ok);
@@ -337,26 +398,36 @@ export function mount(game, { onExit } = {}) {
     return card;
   }
 
+  const canBuy = () => game.upgrades.some((u) => PRICES[upgrades[u.id] || 0] <= coins);
+  const newLooks = () => looks.filter((l) => l.at > 1 && l.at <= prog.level && l.at > number(k.store.get('seenLooks', 1)));
+  // What the next ranks bring: something to look forward to.
+  function ahead() {
+    const next = [...game.boosts.filter((b) => (b.at || 1) > prog.level).map((b) => [b.at, `${b.icon} ${b.name}`]), ...looks.filter((l) => l.at > prog.level).map((l) => [l.at, `🎨 ${l.name}`])].sort((a, b) => a[0] - b[0])[0];
+    return next && `Rank ${next[0]} brings ${next[1]}`;
+  }
+
   function upgradesPage(back = home) {
     const list = text('looks', '', 'div');
     for (const u of game.upgrades) {
       const n = upgrades[u.id] || 0, price = PRICES[n], b = document.createElement('button'), name = text('', u.name, 'span');
       name.append(text('', u.text, 'em'), text('pips', '●'.repeat(n) + '○'.repeat(PRICES.length - n), 'span'));
-      b.append(name, text('', price ? `${price} coins` : 'Full', 'small'));
+      const cost = text('', price ? String(price) : 'Full', 'small'); if (price) cost.prepend(coin());
+      b.append(text('pic', u.icon, 'i'), name, cost);
       b.disabled = !price || coins < price;
       b.onclick = () => {
         coins -= price; upgrades[u.id] = n + 1;
         k.store.set('coins', coins); k.store.set('upgrades', upgrades);
-        sfx.win(); native.haptic('success'); upgradesPage(back);
+        sfx.win(); native.haptic('success'); rain(24); upgradesPage(back);
       };
       list.append(b);
     }
-    $('.page').replaceChildren(text('', 'Upgrades', 'h1'), text('tag', `You have ${coins} coins. Upgrades stay for good.`), list, gap(), button('Play', () => play('main')), button('Back', () => back(), true));
+    $('.page').replaceChildren(text('', 'Upgrades', 'h1'), purseLine(), list, gap(), button('Play', () => play('main')), button('Back', () => back(), true));
     $('.back').hidden = true; $('.mute').hidden = true; $('.hud').hidden = true;
     show('page');
   }
 
   function looksPage() {
+    k.store.set('seenLooks', prog.level);
     const list = text('looks', '', 'div');
     for (const l of looks) {
       const b = document.createElement('button'), dot = document.createElement('i'), open = l.at <= prog.level;
@@ -387,7 +458,7 @@ export function mount(game, { onExit } = {}) {
     $('.toast')?.remove();
     mode = m;
     revived = false;
-    parts = []; pops = []; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
+    parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = modes.find((x) => x.id === m)?.seeded ? rng(dayNumber() * 7919 + [...game.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7)) : Math.random;
     state = 'play'; // before reset: games set up a demo scene when nobody is playing
@@ -398,6 +469,7 @@ export function mount(game, { onExit } = {}) {
       try { g.load(saved.game); k.setScore(number(saved.score)); revived = !!saved.revived; } catch { k.store.set('saved', null); play(m); return; } // a round from an older version that no longer fits
     }
     before = modes.find((x) => x.id === m)?.seeded ? today('today')?.score || 0 : best(m);
+    topped = score > before; // a continued round that already has the record
     k.store.set('saved', null);
     $('.hud').hidden = false;
     $('.back').hidden = false;
@@ -428,7 +500,6 @@ export function mount(game, { onExit } = {}) {
     pending = { run, score, coins: Math.max(3, coinsFor(score - paid, game.par, stageNo)), gift: firstToday ? streakCoins(streakNow()) : 0, dayBonus: firstToday ? 20 * Math.min(streakNow(), 5) : 0 };
     native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
     k.store.set('saved', null);
-    if (record && old) setTimeout(() => { if (gone) return; sfx.win(); k.burst(W / 2, k.H * 0.3, [theme.accent, '#fff', theme.ink], 60, 420, 9); native.haptic('success'); }, 350);
     setTimeout(() => { if (state === 'over' && !gone) results({ note, cause, canRevive, isDaily, seeded, record, old, shareText }); }, blamed || g.linger ? 1500 : 800);
   }
 
@@ -448,23 +519,30 @@ export function mount(game, { onExit } = {}) {
   function results({ note, cause, canRevive, isDaily, seeded, record, old, shareText }) {
     const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
     const r = reward(), unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
-    if (r.levels) setTimeout(() => { if (!gone) { sfx.win(); native.haptic('success'); } }, 500);
+    if (r.levels || (record && old)) setTimeout(() => { if (!gone && state === 'over') { sfx.win(); native.haptic('success'); rain(record && old ? 110 : 50); } }, 600);
+    p.classList.toggle('best', !!(record && old));
     const card = goalCard(r.now, r.gained), purse = text('coins', '', 'div'), opened = game.boosts.filter((b) => (b.at || 1) > prog.level - r.levels && (b.at || 1) <= prog.level && (b.at || 1) > 1);
-    purse.append(text('', `+${r.coins} coins${r.gift ? `, +${r.gift} for day ${streakNow()} in a row` : ''}. You have ${coins}.`, 'span'));
+    const sum = text('', '', 'span'), total = () => `You have ${coins}`;
+    sum.append(coin(), `+${r.coins + r.gift}`, text('', r.gift ? `${r.gift} ${streakNow() > 1 ? `for day ${streakNow()} in a row` : 'as a daily gift'}` : total(), 'small'));
+    purse.append(sum);
+    setTimeout(() => { if (!gone && state === 'over') sfx.coin(); }, 420);
     if (r.coins > 9 && native.rewardedReady()) {
       const b = document.createElement('button');
       b.textContent = 'Double (ad)';
       b.onclick = async () => {
         b.disabled = true;
-        if (await native.rewarded(toast)) { coins += r.coins; k.store.set('coins', coins); purse.firstChild.textContent = `+${r.coins * 2} coins. You have ${coins}.`; b.remove(); sfx.win(); } else b.disabled = false;
+        if (await native.rewarded(toast)) { coins += r.coins; k.store.set('coins', coins); sum.replaceChildren(coin(), `+${r.coins * 2 + r.gift}`, text('', total(), 'small')); b.remove(); sfx.win(); rain(30); } else b.disabled = false;
       };
       purse.append(b);
     }
     card.append(purse);
+    const soon = ahead();
+    if (soon) card.append(text('next', soon, 'div'));
     if (r.levels) toast(unlocked.length || opened.length ? `Rank ${prog.level}! New: ${[...opened.map((b) => `${b.name} boost`), ...unlocked.map((l) => `${l.name} look`)].join(', ')}` : `Rank ${prog.level}!`, 3200);
     if (record && old && played() >= 8 && !store.get('asked', false)) { store.set('asked', true); setTimeout(() => native.askForReview(), 1500); }
     const line = isDaily ? '' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
-    p.replaceChildren(text('big', score, 'div'), text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
+    const big = text('big', score, 'div'); countUp(big, score);
+    p.replaceChildren(big, text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
     if (offer) {
       p.append(button('Keep going (ad)', async (b) => {
         b.disabled = true;
@@ -478,13 +556,13 @@ export function mount(game, { onExit } = {}) {
         g.revive();
         show(null);
         $('.hud').hidden = false;
-      }, true));
+      }, 'go'));
     }
     if (isDaily) p.append(button('Share', (b) => share(shareText, b)), button('Done', home, true));
     else {
       p.append(button(seeded ? (triesLeft() ? `Again (${triesLeft()} left today)` : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone) play(mode); }));
-      const two = text('two', '', 'div'), can = game.upgrades.some((u) => PRICES[upgrades[u.id] || 0] <= coins);
-      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { purse.firstChild.textContent = `You have ${coins} coins.`; $('.back').hidden = false; show('over'); }), true), button('Share', (b) => share(`${score} in ${game.name}. Beat that.`, b), true));
+      const two = text('two', '', 'div'), can = canBuy();
+      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button('Share', (b) => share(`${score} in ${game.name}. Beat that.`, b), true));
       p.append(two);
     }
     $('.back').hidden = false;
@@ -587,6 +665,17 @@ export function mount(game, { onExit } = {}) {
     }
     ctx.globalAlpha = 1;
     ctx.restore();
+    if (bits.length || fx.used) {
+      fxc.setTransform(1, 0, 0, 1, 0, 0); fxc.clearRect(0, 0, fx.width, fx.height);
+      for (const b of bits) {
+        b.x += (b.vx + Math.sin(b.a) * 30) * dt; b.y += b.vy * dt; b.a += b.w * dt;
+        const turn = Math.cos(b.a * 1.7);
+        fxc.setTransform(s * Math.cos(b.a), s * Math.sin(b.a), -s * Math.sin(b.a) * turn, s * Math.cos(b.a) * turn, b.x * s, b.y * s);
+        fxc.fillStyle = b.c; fxc.fillRect(-b.s / 2, -b.s * 0.32, b.s, b.s * 0.64);
+      }
+      bits = bits.filter((b) => b.y < k.H + 20);
+      fx.used = bits.length > 0;
+    }
   }
 
   resize();
