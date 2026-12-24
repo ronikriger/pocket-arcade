@@ -489,7 +489,10 @@ def territories(app):
     found = call("GET", f"/v1/apps/{app['id']}/appAvailabilityV2", ok_missing=True)
     if not (found or {}).get("data"):
         return None
-    rows = every(f"/v2/appAvailabilities/{found['data']['id']}/territoryAvailabilities", include="territory")
+    path = f"/v2/appAvailabilities/{found['data']['id']}/territoryAvailabilities"
+    if not call("GET", path, ok_missing=True):
+        return None
+    rows = every(path, include="territory")
     return sorted(r["relationships"]["territory"]["data"]["id"] for r in rows if r["attributes"]["available"])
 
 
@@ -503,7 +506,9 @@ def setup():
         "primaryCategory": ref("appCategories", "GAMES"), "primarySubcategoryOne": ref("appCategories", one), "primarySubcategoryTwo": ref("appCategories", two)}}})
     print("  category", one, two)
     schedule = call("GET", f"/v1/apps/{app['id']}/appPriceSchedule", ok_missing=True)
-    if (schedule or {}).get("data") and every(f"/v1/appPriceSchedules/{schedule['data']['id']}/manualPrices"):
+    # An app without a price has an empty schedule, whose prices "don't exist".
+    prices = (schedule or {}).get("data") and call("GET", f"/v1/appPriceSchedules/{schedule['data']['id']}/manualPrices", ok_missing=True)
+    if (prices or {}).get("data"):
         print("  price was set before")
     else:
         free = next(p for p in every(f"/v1/apps/{app['id']}/appPricePoints", **{"filter[territory]": "USA"}) if float(p["attributes"]["customerPrice"]) == 0)
