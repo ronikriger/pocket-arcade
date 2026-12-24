@@ -6,6 +6,7 @@
  "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
  "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
  "marketing": "https://pocket-arcade-games.web.app",
+ "category": ["GAMES_CASUAL", "GAMES_PUZZLE"],
  "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.",
  "ageRating": {
   "messagingAndChat": false,

@@ -6,6 +6,7 @@
     store.py leaderboards   the two Game Center rankings: best score, and today's run
     store.py products       names, prices, free trial and review pictures of everything you sell
     store.py listing        version number, age rating, name, description, keywords and pictures in every language
+    store.py setup          once per game: category, content rights, price and countries
     store.py contact        the review contact from Orbit's page, for every game
     store.py attach         build and review notes
     store.py submit         send the version, and every new or changed product, to App Review
@@ -483,6 +484,42 @@ def contact():
         print(" ", folder.name, "contact filled in" if all(now.get(f) == known[f] for f in fields) and not now.get("demoAccountRequired") else "NOT complete")
 
 
+def territories(app):
+    """The countries an app is sold in, or None if that was never set."""
+    found = call("GET", f"/v1/apps/{app['id']}/appAvailabilityV2", ok_missing=True)
+    if not (found or {}).get("data"):
+        return None
+    rows = every(f"/v2/appAvailabilities/{found['data']['id']}/territoryAvailabilities", include="territory")
+    return sorted(r["relationships"]["territory"]["data"]["id"] for r in rows if r["attributes"]["available"])
+
+
+def setup():
+    """Once per game: category, content rights, free of charge, and the same countries as Loop the Sheep."""
+    pages, app, info = plan_of("listing.json"), the_app(), None
+    if app["attributes"].get("contentRightsDeclaration") != "DOES_NOT_USE_THIRD_PARTY_CONTENT":
+        update(app, contentRightsDeclaration="DOES_NOT_USE_THIRD_PARTY_CONTENT")
+    info, (one, two) = draft_info(app), pages["category"]
+    call("PATCH", f"/v1/appInfos/{info['id']}", {"data": {"type": "appInfos", "id": info["id"], "relationships": {
+        "primaryCategory": ref("appCategories", "GAMES"), "primarySubcategoryOne": ref("appCategories", one), "primarySubcategoryTwo": ref("appCategories", two)}}})
+    print("  category", one, two)
+    schedule = call("GET", f"/v1/apps/{app['id']}/appPriceSchedule", ok_missing=True)
+    if (schedule or {}).get("data") and every(f"/v1/appPriceSchedules/{schedule['data']['id']}/manualPrices"):
+        print("  price was set before")
+    else:
+        free = next(p for p in every(f"/v1/apps/{app['id']}/appPricePoints", **{"filter[territory]": "USA"}) if float(p["attributes"]["customerPrice"]) == 0)
+        create("appPriceSchedules", app=ref("apps", app["id"]), baseTerritory=ref("territories", "USA"), manualPrices={"data": [{"type": "appPrices", "id": "${free}"}]},
+               included=[{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None}, "relationships": {"appPricePoint": ref("appPricePoints", free["id"])}}])
+        print("  free of charge")
+    first = call("GET", "/v1/apps", **{"filter[bundleId]": "com.ronikriger.loopsheep"})["data"][0]
+    wanted, have = territories(first), territories(app)
+    if have is None:
+        create("appAvailabilities", {"availableInNewTerritories": False}, api=2, app=ref("apps", app["id"]),
+               territoryAvailabilities={"data": [{"type": "territoryAvailabilities", "id": f"${{{t}}}"} for t in wanted]},
+               included=[{"type": "territoryAvailabilities", "id": f"${{{t}}}", "attributes": {"available": True}, "relationships": {"territory": ref("territories", t)}} for t in wanted])
+        have = territories(app)
+    print(f"  sold in {len(have)} countries,", "the same as Loop the Sheep" if have == wanted else f"but Loop the Sheep in {len(wanted)}")
+
+
 def attach():
     pages, app = plan_of("listing.json"), the_app()
     version = draft_version(app)
@@ -648,7 +685,7 @@ def event_submit():
 
 
 if __name__ == "__main__":
-    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, attach, submit, unlock, event, event_submit, creative, place)}
+    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, setup, attach, submit, unlock, event, event_submit, creative, place)}
     chosen = sys.argv[1:] or ["check"]
     if any(s not in steps for s in chosen):
         raise SystemExit(__doc__)
