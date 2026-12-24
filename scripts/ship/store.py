@@ -484,6 +484,25 @@ def contact():
         print(" ", folder.name, "contact filled in" if all(now.get(f) == known[f] for f in fields) and not now.get("demoAccountRequired") else "NOT complete")
 
 
+def countries():
+    """Read only: where the game is sold, as Apple stores it."""
+    app = the_app()
+    found = call("GET", f"/v1/apps/{app['id']}/appAvailabilityV2", ok_missing=True)
+    if not (found or {}).get("data"):
+        print("  no availability yet")
+        return
+    print("  new countries by themselves:", found["data"]["attributes"].get("availableInNewTerritories"))
+    page = call("GET", f"/v2/appAvailabilities/{found['data']['id']}/territoryAvailabilities", ok_missing=True, include="territory", limit=200)
+    rows = (page or {}).get("data", [])
+    kinds = {}
+    for r in rows:
+        where = ((r["relationships"].get("territory") or {}).get("data") or {}).get("id", "?")
+        kinds.setdefault((r["attributes"].get("available"), tuple(r["attributes"].get("contentStatuses") or [])), []).append(where)
+    print("  rows", len(rows))
+    for (sold, why), places in kinds.items():
+        print("  available" if sold else "  not available", len(places), list(why), " ".join(sorted(places)))
+
+
 def territories(app):
     """The countries an app is sold in, or None if that was never set."""
     found = call("GET", f"/v1/apps/{app['id']}/appAvailabilityV2", ok_missing=True)
@@ -690,7 +709,7 @@ def event_submit():
 
 
 if __name__ == "__main__":
-    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, setup, attach, submit, unlock, event, event_submit, creative, place)}
+    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, countries, setup, attach, submit, unlock, event, event_submit, creative, place)}
     chosen = sys.argv[1:] or ["check"]
     if any(s not in steps for s in chosen):
         raise SystemExit(__doc__)
