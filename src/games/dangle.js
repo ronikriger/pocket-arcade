@@ -8,7 +8,7 @@ const SKY = [['#1b1440', '#4b2a78'], ['#132a55', '#2b6a8f'], ['#3b1d4f', '#c2476
 const mix = (a, b, t) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t))})`; };
 
 export const SPAN = 16;
-const PLACES = [['Rooftops', '', []], ['Harbour', 'The lanterns sway', ['bob']], ['Belfry', 'Mind the bats', ['bats']], ['The pass', 'Hold on, it’s windy', ['wind']], ['Old mine', 'Lights out', ['dark']], ['Clock tower', 'Round and round they go', ['spin']], ['Funfair', 'Some lanterns blink', ['blink']]];
+const PLACES = [['Rooftops', '', []], ['Harbor', 'The lanterns sway', ['bob']], ['Belfry', 'Mind the bats', ['bats']], ['The pass', 'Hold on, it’s windy', ['wind']], ['Old mine', 'Lights out', ['dark']], ['Clock tower', 'Round and round they go', ['spin']], ['Funfair', 'Some lanterns blink', ['blink']]];
 const EXTRA = ['bob', 'bats', 'wind', 'dark', 'spin', 'blink'];
 // After the last place they come round again, two dangers at a time.
 export function place(s) {
@@ -61,16 +61,18 @@ export default {
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
     const floor = () => k.H + 30;
     function lamp(i) {
-      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), gap = 128 + hard * 70 + k.rand() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150);
-      const x = prev ? prev.x + gap : 235, y = Math.max(k.top + 78, k.H * (0.17 + k.rand() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      const r = k.dice(`lantern ${i}`); // today's run hangs them in the same places for everyone
+      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), gap = 128 + hard * 70 + r() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150);
+      const x = prev ? prev.x0 + gap : 235, /* from where it hangs, not from where it has swung to */ y = Math.max(k.top + 78, k.H * (0.17 + r() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
       if (prev && !k.home) {
-        const mid = (x + prev.x) / 2, low = Math.max(y, prev.y);
-        if (k.rand() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + k.rand() * 20 - Math.abs(j) * 14 });
-        if (has.includes('bats') && k.rand() < 0.45) bats.push({ x: mid, y0: low + 40 + k.rand() * 90, y: -99, s: k.rand() * 6 });
+        const mid = (x + prev.x0) / 2, low = Math.max(y, prev.y0);
+        if (r() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + r() * 20 - Math.abs(j) * 14 });
+        if (has.includes('bats') && r() < 0.45) bats.push({ x: mid, y0: low + 40 + r() * 90, y: -99, s: r() * 6 });
       }
       return { x, y, y0: y, x0: x, bob: has.includes('bob') ? 26 + hard * 22 : 0, spin: has.includes('spin') ? (i % 2 ? 1 : -1) * 30 : 0, blink: has.includes('blink') && i % 2 === 0, i, lit: 0, burn: 0, life: burnTime(i) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
     }
     const fill = () => { while (lamps[lamps.length - 1].x < cam + W * 2.4) lamps.push(lamp(lamps.length ? lamps[lamps.length - 1].i + 1 : 0)); };
+    const where = () => k.sub(`${stage + 1}. ${place(stage)[0]}`);
     function target() { // the lantern the next thread would reach
       let best = null, bd = 1e9;
       for (const l of lamps) {
@@ -98,7 +100,7 @@ export default {
     }
     const api = {
       reset() {
-        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) { lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.36; lamps[0].x = lamps[0].x0 = W / 2; } fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = [];
+        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) { lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.36; lamps[0].x = lamps[0].x0 = W / 2; } fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = []; if (k.playing && !k.newbie) where();
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },
@@ -106,10 +108,11 @@ export default {
         const l = lamps.find((q) => q.x > p.x - 60 && q.x > cam + 120) || lamps[lamps.length - 2];
         l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; early = 0; waiting = true; trail = []; flight = 0; stun = combo = owed = 0; bats = bats.filter((b) => Math.abs(b.x - p.x) > 260);
       },
-      boosted(id) { if (id === 'net') nets++; if (id === 'burn') for (const l of lamps) l.life *= 1.2; waiting = true; k.pop(W / 2, k.H * 0.6, 'Hold to go on', '#fff4dc', 24); },
+      boosted(id) { if (id === 'net') nets++; if (id === 'burn') for (const l of lamps) l.life *= 1.2; waiting = true; },
+      resumed() { waiting = true; }, // or whoever comes back from a call falls at once
       down() { waiting = false; grab(); },
       up(x, y, cancelled) { early = 0; drop(!cancelled); },
-      jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); k.sub(place(stage)[0]); },
+      jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); },
       get spider() { return p; }, get lamps() { return lamps; },
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
       update(dt, state) {
@@ -157,7 +160,7 @@ export default {
           const bonus = skip ? 1 + Math.min(combo, 5) + k.has('skip') : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
           if (skip) owed += bonus; else k.add(bonus);
           if (skip) { k.burst(l.x - cam, l.y, ['#ffc44d', '#fff'], 18); }
-          if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line, true); offered = true; k.sub(`${stage + 1}. ${name}`); k.peak('stage', stage + 1); }
+          if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line, true); offered = true; where(); k.peak('stage', stage + 1); }
         }
         flies = flies.filter((f) => {
           if (Math.hypot(f.x - p.x, f.y - p.y) < 30 + k.has('lure') * 24 + k.up('lure') * 5) { k.add(1 + k.has('gold')); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); k.burst(f.x - cam, f.y, '#d8ff7a', 5, 110, 4); return false; }
@@ -168,7 +171,7 @@ export default {
         cam += (p.x - W * 0.3 - cam) * Math.min(1, dt * 9);
         lamps = lamps.filter((l) => l.x > cam - 120); fill();
         trail.push([p.x, p.y]); if (trail.length > 16) trail.shift();
-        if (passed === 2) k.sub(`1. ${place(0)[0]}`);
+        if (passed === 2) where();
         if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); k.pop(p.x - cam, k.H - 90, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
         if (offered) { offered = false; if (k.playing === false) waiting = true; } // hang in the air until the next touch
         if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); k.over({ cause: why || 'You missed the lantern', note: `${stage + 1}. ${place(stage)[0]}` }); }
@@ -179,14 +182,14 @@ export default {
         c.fillStyle = sky; c.fillRect(-20, -20, W + 40, k.H + 40);
         c.fillStyle = 'rgba(255,244,220,.55)';
         for (let i = 0; i < 40; i++) { const x = (((i * 97.3 - cam * 0.06) % (W + 20)) + W + 20) % (W + 20); c.fillRect(x, (i * 53.7) % (k.H * 0.6), 2, 2); }
-        if (!k.home || k.slot.h > 190) { const x = W * (k.home ? 0.2 : 0.8) - ((cam * 0.012) % (W * 1.5)), at = x < -60 ? x + W * 1.5 : x, y = k.home ? k.slot.y - k.slot.h * 0.28 : k.H * 0.13 + 34; const g = c.createRadialGradient(at, y, 20, at, y, 110); g.addColorStop(0, 'rgba(255,244,220,.2)'); g.addColorStop(1, 'rgba(255,244,220,0)'); c.fillStyle = g; c.fillRect(at - 110, y - 110, 220, 220); c.fillStyle = 'rgba(240,232,255,.3)'; c.beginPath(); c.arc(at, y, 33, 0, TAU); c.fill(); c.fillStyle = 'rgba(40,20,80,.13)'; for (const [mx, my, r] of [[-10, -8, 8], [11, 6, 6], [-4, 14, 5]]) { c.beginPath(); c.arc(at + mx, y + my, r, 0, TAU); c.fill(); } }
+        if (!k.home || k.slot.h > 190) { const x = W * (k.home ? 0.2 : 0.88) - ((cam * 0.012) % (W * 1.5)), at = x < -60 ? x + W * 1.5 : x, y = k.home ? k.slot.y - k.slot.h * 0.28 : k.H * 0.13 + 34; const g = c.createRadialGradient(at, y, 20, at, y, 110); g.addColorStop(0, 'rgba(255,244,220,.2)'); g.addColorStop(1, 'rgba(255,244,220,0)'); c.fillStyle = g; c.fillRect(at - 110, y - 110, 220, 220); c.fillStyle = 'rgba(240,232,255,.3)'; c.beginPath(); c.arc(at, y, 33, 0, TAU); c.fill(); c.fillStyle = 'rgba(40,20,80,.13)'; for (const [mx, my, r] of [[-10, -8, 8], [11, 6, 6], [-4, 14, 5]]) { c.beginPath(); c.arc(at + mx, y + my, r, 0, TAU); c.fill(); } }
         hills.forEach(({ s, seed }, j) => { // rooftops of a sleeping town
           c.fillStyle = `rgba(12,6,34,${0.34 + j * 0.3})`;
           const w = 74 + j * 22, off = cam * s, first = Math.floor(off / w);
           for (let i = first - 1; i < first + 9; i++) {
             const q = Math.abs(Math.sin(i * 12.9 + seed) * 43758) % 1, h = k.H * (0.17 - j * 0.07) + q * 70, x = i * w - off, y = k.H - h;
             c.beginPath(); c.moveTo(x, k.H + 30); c.lineTo(x, y); c.lineTo(x + w / 2, y - 18 - q * 26); c.lineTo(x + w, y); c.lineTo(x + w, k.H + 30); c.fill();
-            const was = c.fillStyle; c.fillStyle = `rgba(255,196,77,${0.2 + j * 0.22})`; for (let e = 0; e < 4; e++) if ((q * 1000 * (e + 3)) % 5 < 1.7) c.fillRect(x + w * (0.26 + (e % 2) * 0.36), y + 16 + Math.floor(e / 2) * 24, 7 + j * 2, 9 + j * 2); c.fillStyle = was; // somebody is still up
+            const was = c.fillStyle; c.fillStyle = `rgba(255,196,77,${0.2 + j * 0.22})`; for (let e = 0; e < 4; e++) if ((q * 1000 * (e + 3)) % 5 < 1.7 && !k.home) c.fillRect(x + w * (0.26 + (e % 2) * 0.36), y + 16 + Math.floor(e / 2) * 24, 7 + j * 2, 9 + j * 2); c.fillStyle = was; // somebody is still up
           }
         });
         c.save(); c.translate(-cam, 0);
@@ -221,6 +224,9 @@ export default {
         c.restore();
         if (Math.abs(wind) > 60) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; for (let j = 0; j < 9; j++) { const x = ((((j * 71 + time * wind * 2.4) % 460) + 460) % 460) - 30, y = ((j * 137) % 100) / 100 * k.H * 0.8 + 60; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sign(wind) * 46, y); c.stroke(); } }
         if (dark > 0.02) { const g = c.createRadialGradient(p.x - cam, p.y, 60 + k.has('oil') * 90, p.x - cam, p.y, 270 + k.has('oil') * 150); g.addColorStop(0, 'rgba(5,3,16,0)'); g.addColorStop(1, `rgba(5,3,16,${0.95 * dark})`); c.fillStyle = g; c.fillRect(-20, -20, W + 40, k.H + 40); }
+        if (waiting && k.playing) { // stays until the touch comes: somebody may be back from a phone call
+          c.globalAlpha = 0.8 + Math.sin(time * 4) * 0.2; c.fillStyle = '#fff4dc'; c.font = '25px Baloo, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(passed ? 'Hold to go on' : 'Hold to start', W / 2, k.H * 0.62); c.globalAlpha = 1;
+        }
       },
     };
     return api;

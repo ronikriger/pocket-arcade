@@ -1,13 +1,13 @@
 {
  "bundleId": "com.ronikriger.loopsheep",
  "version": "1.0",
- "build": "2",
+ "build": "3",
  "copyright": "2026 Roni Kriger",
  "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
  "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
  "marketing": "https://pocket-arcade-games.web.app",
  "category": ["GAMES_CASUAL", "GAMES_ACTION"],
- "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.",
+ "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.\n\nThe full privacy policy is linked inside the app: first screen, Privacy, Read the full policy.",
  "ageRating": {
   "messagingAndChat": false,
   "sharedLocation": false,
@@ -41,7 +41,7 @@
    "subtitle": "Draw, catch, dodge the wolf",
    "keywords": "farm,animal,rope,herd,shepherd,circle,line,arcade,offline,casual,quick,reflex,cute,funny,one finger",
    "promotionalText": "One loop, six sheep, no wolf. How big do you dare to draw?",
-   "description": "Draw a loop with your finger. Every sheep inside is yours.\nOne sheep is worth 1. Six in a single loop are worth 21. So you wait for one more, and here comes the wolf.\n\nEASY TO START, NEVER THE SAME FOR LONG\n• Day 2 brings the first wolf\n• On some days only black sheep count\n• Bulls snap your rope\n• At night you see only what is near your finger\n\nREASONS TO COME BACK\n• A new run every day, the same for everyone, with its own ranking\n• After a stage, pick one of three boosts, so no two rounds are alike\n• Coins and upgrades that stay for good\n• Goals that grow with you\n• New fields from Meadow to Mars, unlocked by playing\n• Game Center rankings\n\nPlay it with one finger, with or without a connection. The game is free and paid for by ads. You see none in your first rounds, and never one in the middle of a round.\n\nYour scores stay on your phone. No account, nothing to sign up for."
+   "description": "Draw a loop with your finger. Every sheep inside is yours.\nOne sheep is worth 1. Six in a single loop are worth 36. So you wait for one more, and here comes the wolf.\n\nEASY TO START, NEVER THE SAME FOR LONG\n• Day 2 brings the first wolf\n• On some days only black sheep count\n• Bulls snap your rope\n• At night you see only what is near your finger\n\nREASONS TO COME BACK\n• A new run every day, the same for everyone, with its own ranking\n• After a stage, pick one of three boosts, so no two rounds are alike\n• Coins and upgrades that stay for good\n• Goals that grow with you\n• New fields from Meadow to Mars, unlocked by playing\n• Game Center rankings\n\nPlay it with one finger, with or without a connection. The game is free and paid for by ads. You see none in your first rounds, and never one in the middle of a round.\n\nYour scores stay on your phone. No account, nothing to sign up for."
   }
  }
 }

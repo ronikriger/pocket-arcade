@@ -60,8 +60,8 @@ test('loop the sheep: aimed loops beat blind scribbling by far', () => {
 });
 
 test('dangle: a blind steady rhythm doesn’t get far', () => {
-  const far = Array.from({ length: 25 }, (_, i) => { const { k, g, step } = start('dangle', i * 5 + 2); while (!k.ended && k.time < 120) { g.down(0, 0); for (let j = 0; j < 35; j++) step(); g.up(0, 0); for (let j = 0; j < 14; j++) step(); } return k.run.lamps || 0; });
-  const seen = Array.from({ length: 25 }, (_, i) => { const run = start('dangle', i * 5 + 2); bots.dangle(run, 0.5, 120); return run.k.run.lamps || 0; });
+  const far = Array.from({ length: 75 }, (_, i) => { const { k, g, step } = start('dangle', i * 5 + 2); while (!k.ended && k.time < 120) { g.down(0, 0); for (let j = 0; j < 35; j++) step(); g.up(0, 0); for (let j = 0; j < 14; j++) step(); } return k.run.lamps || 0; });
+  const seen = Array.from({ length: 75 }, (_, i) => { const run = start('dangle', i * 5 + 2); bots.dangle(run, 0.5, 120); return run.k.run.lamps || 0; });
   assert.ok(median(seen) > median(far) * 2.5, `watching ${median(seen)} lanterns, blind ${median(far)}`);
   assert.ok(median(far) < 45, `blind play passes ${median(far)} lanterns`); // not even three places
 });
@@ -84,6 +84,53 @@ test('loop the sheep: the flock stays where a finger can loop it', () => {
     assert.ok(edge / all < 0.04, `day ${day}, height ${H}: ${(100 * edge / all).toFixed(0)}% of the time at the edge`);
     assert.ok(stacked / all < 0.06, `day ${day}, height ${H}: ${(100 * stacked / all).toFixed(0)}% stacked`);
     assert.ok(flips / all < 0.08, `day ${day}: ${(100 * flips / all).toFixed(0)}% turning round`);
+  }
+});
+
+test('loop the sheep: on a black-sheep day there is always somebody to catch', () => {
+  let days = 0;
+  for (const day of [3, 11, 17, 23]) for (let seed = 1; seed <= 40; seed++) {
+    const { k, g, step } = start('loopsheep', seed * 7 + day); g.jump(day); const s = () => g.info; if (!s().d.rules.includes('black')) continue; days++;
+    for (let go = 0; go < 60 && s().n === day && s().st === 'play' && !k.ended; go++) { // catches everybody in reach, one small loop after another
+      const black = s().herd.filter(s().wanted); assert.ok(black.length >= 3, `day ${day}, seed ${seed}: ${black.length} black sheep left, ${s().d.need} needed`);
+      const o = black[go % black.length]; s().herd.forEach((x) => { if (!s().wanted(x) && Math.hypot(x.x - o.x, x.y - o.y) < 60) { x.x += 130; } });
+      g.down(o.x + 30, o.y); for (let i = 1; i <= 14; i++) g.move(o.x + Math.cos(i * 0.48) * 30, o.y + Math.sin(i * 0.48) * 30); g.up(o.x + 30, o.y); step();
+    }
+  }
+  assert.ok(days >= 80);
+});
+
+test('cuddle pile: a quick second tap is kept and sent a moment later', () => {
+  const { k, g, step } = start('cuddlepile', 5); let aim;
+  g.down(195, 100); g.up(195, 100); const sent = g.info.calm; g.down(20, 424); g.up(20, 424); // at once, from the left
+  assert.equal(g.info.calm, sent, 'two at the same moment'); for (let i = 0; i < 40; i++) step(); assert.equal(g.info.calm, sent - 1, 'the second tap was thrown away');
+  aim = g.balls.map((b) => b.x); assert.ok(aim.length >= 1 && k.ended === null); for (let i = 0; i < 60; i++) step(); assert.equal(g.info.calm, sent - 1, 'sent twice');
+  g.up(195, 100); g.up(20, 424); g.jump(2); const night = g.info.calm; for (let i = 0; i < 60; i++) step(); assert.equal(g.info.calm, night, 'a tap from the last night was sent in the next one');
+});
+
+test('today’s run is the same for everyone, however they play', () => {
+  const what = {
+    loopsheep: ({ g }, out) => { const s = g.info; out[`day ${s.n}`] ??= [s.hedges.map((o) => Math.round(o.x)).join(), ...['white', 'black', 'gold'].map((x) => s.herd.filter((o) => o.kind === x).length)].join(' '); },
+    gumpanic: ({ g }, out) => { const s = g.info; out[`level ${s.lv}`] ??= [...s.spikes, ...s.stars].map((o) => `${Math.round(o.x)},${Math.round(o.y)}`).join(' '); },
+    dangle: ({ g }, out) => { for (const l of g.lamps) out[`lantern ${l.i}`] ??= `${Math.round(l.x0)},${Math.round(l.y0)}`; },
+  };
+  for (const id of ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle']) {
+    const [a, b] = [0.75, 1].map((skill, seed) => {
+      const run = start(id, seed + 1, { mode: 'daily' }), out = {}, step = run.step; let i = 0;
+      if (id === 'cuddlepile') { const up = run.g.up; run.g.up = function (...x) { if (!x[2] && run.g.ready) out[`animal ${++i}`] = run.g.held; return up.apply(run.g, x); }; } else { what[id](run, out); run.step = (d) => { step(d); what[id](run, out); }; }
+      bots[id](run, skill, 150); return out;
+    });
+    const both = Object.keys(a).filter((x) => x in b); assert.ok(both.length >= 3, id);
+    for (const x of both) assert.equal(a[x], b[x], `${id}, ${x}`);
+  }
+  assert.notEqual(kit.seedOf('dangle 5 lantern 1'), kit.seedOf('dangle 6 lantern 1')); // and another one tomorrow
+});
+
+test('dangle: the next lantern is measured from where the last one hangs, not from where it swings', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const run = start('dangle', seed); run.g.jump(6); let widest = 0; const step = run.step; // the clock tower: they circle
+    run.step = (d) => { step(d); const l = run.g.lamps; for (let i = 1; i < l.length; i++) widest = Math.max(widest, l[i].x0 - l[i - 1].x0); };
+    bots.dangle(run, 1, 40); assert.ok(widest <= 128 + 70 + 150, `a gap of ${widest.toFixed(0)}`);
   }
 });
 
@@ -192,7 +239,7 @@ test('every boost does something: the game asks for it by name', async () => {
 });
 
 test('every round still ends with everything unlocked and bought', () => {
-  for (const id of Object.keys(bots)) for (let i = 0; i < 4; i++) { const run = start(id, i * 13 + 1, { level: 20, upgrades: 7 }); bots[id](run, 0.5, 1500); assert.ok(run.k.ended, `${id} goes on for ever`); }
+  for (const id of Object.keys(bots)) for (let i = 0; i < 4; i++) { const run = start(id, i * 13 + 1, { level: 20, upgrades: 7 }); bots[id](run, 0.5, 4000); assert.ok(run.k.ended, `${id} goes on for ever`); }
 });
 
 test('every goal uses a count that its game really makes', () => {

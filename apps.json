@@ -4,7 +4,7 @@
     "loopsheep": {
       "name": "Loop the Sheep",
       "bg": "#a5d64c",
-      "build": "2",
+      "build": "3",
       "appleId": "6851389749",
       "ads": {
         "app": "ca-app-pub-4889662896908102~3591363125",
@@ -15,6 +15,7 @@
     "cuddlepile": {
       "name": "Cuddle Pile",
       "bg": "#bfe3f2",
+      "build": "2",
       "appleId": "6851417794",
       "ads": {
         "app": "ca-app-pub-4889662896908102~6046649420",
@@ -25,6 +26,7 @@
     "gumpanic": {
       "name": "Gum Panic",
       "bg": "#fff0c9",
+      "build": "2",
       "appleId": "6851417726",
       "ads": {
         "app": "ca-app-pub-4889662896908102~2981502385",
@@ -35,6 +37,7 @@
     "dangle": {
       "name": "Dangle",
       "bg": "#1b1440",
+      "build": "2",
       "appleId": "6851418035",
       "ads": {
         "app": "ca-app-pub-4889662896908102~2191164896",
@@ -45,6 +48,7 @@
     "cleancut": {
       "name": "Clean Cut",
       "bg": "#14694f",
+      "build": "2",
       "appleId": "6851418098",
       "ads": {
         "app": "ca-app-pub-4889662896908102~5663506040",

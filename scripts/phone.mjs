@@ -1,0 +1,150 @@
+// Pretends to be the iPhone around a built game: ads, the consent form, Game Center, saving, reminders. node scripts/phone.mjs [game]
+// A browser has none of these, and in the simulator nobody can make an ad late, broken or badly timed. Here we can.
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const { chromium } = createRequire('/')('playwright');
+const ids = process.argv[2] ? [process.argv[2]] : ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut'];
+const problems = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Runs in the page before the game does. The names and the order of events are those of the real plugins.
+function iphone(set) {
+  const P = globalThis.PHONE = { ...{ consent: 'NOT_REQUIRED', consentAfter: 60, signIn: true, signInAfter: 60, adAfter: 40, ad: 'watched', adLasts: 500, storage: 'fine', notifications: 'granted' }, ...set, log: [], listeners: {}, form: 0, ads: 0 };
+  const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms)), never = () => new Promise(() => {}), tell = (name, data = {}) => (P.listeners[name] || []).forEach((l) => l.cb(data));
+  const cover = (name) => { const d = document.createElement('div'); d.className = `fake-${name}`; d.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000c;color:#fff;font:20px system-ui;padding:40vh 20px'; d.textContent = name; document.body.append(d); return d; };
+  let consent = P.consent === 'NOT_REQUIRED';
+  const show = async (kind, before) => {
+    if (P.ad === 'broken') { tell(`${before}FailedToShow`); throw new Error('failed'); }
+    const d = cover('ad'); P.ads++; P.during = []; const watch = setInterval(() => P.during.push(globalThis.app.state), 50);
+    tell(`${before}Showed`); await later(P.adLasts); clearInterval(watch); d.remove();
+    if (P.ad === 'silent') return never();
+    if (kind === 'rewarded' && P.ad === 'watched') tell('onRewardedVideoAdReward', { type: 'coin', amount: 1 });
+    tell(`${before}Dismissed`);
+  };
+  const calls = {
+    AdMob: {
+      requestConsentInfo: () => (P.consent === 'silent' ? never() : later(P.consentAfter, { status: consent ? 'OBTAINED' : P.consent, isConsentFormAvailable: !consent, canRequestAds: consent, privacyOptionsRequirementStatus: P.consent === 'NOT_REQUIRED' ? 'NOT_REQUIRED' : 'REQUIRED' })),
+      showConsentForm: async () => { const d = cover('consent'); P.form++; P.formDuring = globalThis.app.state; const from = globalThis.app.k.score; await later(700); P.formAfter = globalThis.app.state; P.formScore = globalThis.app.k.score - from; d.remove(); consent = true; return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'REQUIRED' }; },
+      initialize: () => later(20), prepareInterstitial: () => (P.ad === 'none' ? Promise.reject(new Error('no fill')) : later(P.adAfter, {})), prepareRewardVideoAd: () => (P.ad === 'none' ? Promise.reject(new Error('no fill')) : later(P.adAfter, {})),
+      showInterstitial: async () => { const p = show('interstitial', 'interstitialAd'); if (P.ad === 'broken') return p; return {}; },
+      showRewardVideoAd: () => show('rewarded', 'onRewardedVideoAd'), showPrivacyOptionsForm: async () => { P.log.push('privacy options'); },
+    },
+    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); } },
+    Preferences: {
+      keys: () => (P.storage === 'silent' ? never() : later(5, { keys: Object.keys(JSON.parse(sessionStorage.getItem('phone') || '{}')) })), get: async ({ key }) => ({ value: JSON.parse(sessionStorage.getItem('phone') || '{}')[key] ?? null }),
+      set: async ({ key, value }) => { const s = JSON.parse(sessionStorage.getItem('phone') || '{}'); s[key] = value; sessionStorage.setItem('phone', JSON.stringify(s)); },
+    },
+    Haptics: { impact: async () => {}, notification: async () => {} },
+    Share: { share: async ({ text }) => { P.log.push(`share ${text}`); if (P.share === 'closed') throw new Error('Share canceled'); return {}; } },
+    LocalNotifications: { cancel: async () => {}, requestPermissions: async () => ({ display: P.notifications }), schedule: async ({ notifications }) => { P.log.push(`reminders ${notifications.length} ${notifications[0].body}`); return {}; } },
+  };
+  let n = 0;
+  globalThis.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
+  globalThis.Capacitor = {
+    PluginHeaders: Object.entries(calls).map(([name, all]) => ({ name, methods: [...Object.keys(all).map((m) => ({ name: m, rtype: 'promise' })), { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] })),
+    nativePromise: (plugin, method, options) => Promise.resolve().then(() => calls[plugin][method](options)),
+    nativeCallback: async (plugin, method, options, cb) => {
+      if (method === 'addListener') { const id = `cb${++n}`; (P.listeners[options.eventName] ||= []).push({ id, cb }); return id; }
+      if (method === 'removeListener') for (const e of Object.keys(P.listeners)) P.listeners[e] = P.listeners[e].filter((l) => l.id !== options.callbackId);
+    },
+  };
+  globalThis.PA_ADS = { interstitial: 'i', rewarded: 'r', test: false }; globalThis.PA_STORE = '1';
+}
+
+const browser = await chromium.launch();
+async function open(id, set = {}, saved = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), page = await context.newPage();
+  page.setDefaultTimeout(4000);
+  page.on('pageerror', (e) => problems.push(`${id}: ${e.message}`));
+  await page.addInitScript(iphone, set);
+  await page.addInitScript(([i, s]) => { if (!sessionStorage.getItem('begun')) { sessionStorage.setItem('begun', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k.startsWith('.') ? i + k : k, JSON.stringify(v)); } }, [id, saved]);
+  await page.goto(pathToFileURL(`dist/${id}/index.html`).href);
+  return page;
+}
+const VETERAN = { '.games': 20, '.best.main': 900, '.coins': 5, '.progress': { xp: 5, level: 2, tiers: {}, active: [0, 1, 2], next: 3, have: [0, 0, 0] } };
+const phone = (p, name) => p.evaluate((n) => globalThis.PHONE[n], name), state = (p) => p.evaluate(() => globalThis.app?.state), score = (p) => p.evaluate(() => globalThis.app.k.score);
+const lose = async (p, points = 50) => { await p.evaluate((n) => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(n); a.k.over({ cause: 'Test' }); }, points); await wait(2700); };
+
+const tests = {
+  async 'the consent form never covers a running round'(id) {
+    const p = await open(id, { consent: 'REQUIRED', consentAfter: 900 }); await wait(300); await p.click('.home .btn'); await wait(1700);
+    if ((await phone(p, 'form')) && (await phone(p, 'formDuring')) === 'play') return 'the form came up while somebody was playing';
+    await p.evaluate(() => { globalThis.app.k.add(5); globalThis.app.k.over({ cause: 'Test' }); }); await wait(3300);
+    if (!(await phone(p, 'form'))) return 'the form never came, so there would never be ads';
+  },
+  async 'the consent form comes at once on the first screen'(id) {
+    const p = await open(id, { consent: 'REQUIRED', consentAfter: 100 }); await wait(700); if (!(await phone(p, 'form'))) return 'it did not';
+  },
+  async 'the ranking button is there for somebody who comes back'(id) {
+    const p = await open(id, { signInAfter: 700 }, VETERAN); await wait(1300); if (!(await p.locator('.tiles button:has-text("Ranking")').count())) return 'signed in, but there is no button';
+    if (!(await phone(p, 'log')).includes('score best 900')) return 'the best score from before signing in never reaches the ranking';
+  },
+  async 'the game starts even if the phone’s storage never answers'(id) {
+    const p = await open(id, { storage: 'silent' }); await wait(4600); if (!(await p.evaluate(() => !!globalThis.app))) return 'black screen for ever';
+  },
+  async 'scores survive when iOS empties the web storage'(id) {
+    const p = await open(id, {}); await wait(300); await p.click('.home .btn'); await lose(p, 321); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(500);
+    const t = await p.locator('.home').textContent(); if (!t.includes('Best 321')) return `the first screen says ${t.slice(0, 80)}`;
+  },
+  async 'a watched ad gives the second chance'(id) {
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Keep going")'); await wait(900);
+    if ((await state(p)) !== 'play' || (await score(p)) < 50) return `state ${await state(p)}, score ${await score(p)}`;
+  },
+  async 'closing an ad early is not blamed on the ad'(id) {
+    const p = await open(id, { ad: 'closed' }, VETERAN); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Keep going")'); await wait(650);
+    const t = await p.locator('.toast').textContent().catch(() => ''); if ((await state(p)) !== 'over') return 'went on without the ad'; if (/no ad/i.test(t) || !t) return `it says "${t}"`;
+  },
+  async 'nothing runs behind an ad'(id) {
+    const p = await open(id, { adLasts: 900 }, VETERAN); await wait(400); await p.click('.home .btn'); await lose(p, 900); const b = p.locator('.over button:has-text("Double")'); if (!(await b.count())) return 'no Double button to test with';
+    await p.evaluate(() => { const q = (t) => [...document.querySelectorAll('.over button')].find((x) => x.textContent.startsWith(t)); q('Double').click(); q('Again').click(); }); await wait(1500);
+    if ((await phone(p, 'during')).includes('play')) return 'Double, then Again: the round ran while the ad covered it';
+  },
+  async 'a broken ad doesn’t stop anybody from playing'(id) {
+    const p = await open(id, { ad: 'broken' }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(500); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
+  },
+  async 'an ad that never reports back doesn’t lock the game'(id) {
+    const p = await open(id, { ad: 'silent', adLasts: 300 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(1700);
+    await p.mouse.click(195, 500); await wait(300); if (!['play', 'choose'].includes(await state(p))) return `after touching the screen: state ${await state(p)}`;
+  },
+  async 'no ad right after an ad'(id) {
+    const p = await open(id, { adLasts: 200 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); await p.click('.over button:has-text("Double")'); await wait(600); await p.click('.over .btn:has-text("Again")'); await wait(700);
+    if ((await phone(p, 'ads')) > 1) return 'watched one by choice, and the next came at once';
+  },
+  async 'no ad in the first five rounds, second chances or not'(id) {
+    const p = await open(id, { adLasts: 100 }, { ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn');
+    for (let i = 1; i <= 4; i++) { await lose(p, 20); if (i < 3) { await p.click('.over .btn:has-text("Keep going")'); await wait(450); await p.evaluate(() => { globalThis.app.k.over({ cause: 'Test' }); }); await wait(2000); } const n = await phone(p, 'ads'); await p.click('.over .btn:has-text("Again")'); await wait(350); if ((await phone(p, 'ads')) > n) return `one came after round ${i}`; }
+  },
+  async 'Apple’s question for stars never pops up in a round'(id) {
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); }); await wait(1950); await p.click('.over .btn:has-text("Again")'); await wait(1500);
+    const l = (await phone(p, 'log')).filter((x) => x.startsWith('review')); if (l.some((x) => !x.endsWith('over'))) return l.join(', ');
+  },
+  async 'a glance at the notifications pauses the round'(id) {
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await wait(100); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(7); (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({})); }); await wait(50); if ((await state(p)) !== 'paused') return `state ${await state(p)}`;
+    await p.click('.paused'); await wait(700); if ((await state(p)) !== 'play' || (await score(p)) < 7) return 'does not go on';
+  },
+  async 'a sheet of Apple’s pauses the round under it'(id) {
+    const p = await open(id, { signInAfter: 2500, sheetAfter: 600 }); await wait(250); await p.click('.home .btn'); await wait(1300); if ((await state(p)) !== 'paused') return `Game Center asked for the password, and the round went on: ${await state(p)}`;
+  },
+  async 'without the internet everything but the ads is there'(id) {
+    const p = await open(id, { ad: 'none', signIn: false, consentAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
+  },
+  async 'reminders and rankings answer'(id) {
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.small button:has-text("Remind")'); await wait(150); if (!(await p.locator('.small button:has-text("Reminder on")').count())) return 'the reminder does not switch on';
+    if (!(await phone(p, 'log')).includes(`reminders 7 ${id === 'cleancut' ? 'Five new shapes are' : 'A new run is'} ready, the same for everyone.`)) return 'the reminder says something else';
+    await p.click('.tiles button:has-text("Ranking")'); await wait(80); if (!(await phone(p, 'log')).includes('rankings')) return 'the ranking does not open';
+  },
+  async 'the privacy page has a link that opens'(id) {
+    const p = await open(id, { consent: 'REQUIRED', consentAfter: 50 }); await wait(1300); await p.evaluate(() => { globalThis.open = (u) => { globalThis.PHONE.log.push(`open ${u}`); return null; }; }); await p.click('.small button:has-text("Privacy")'); await wait(100);
+    if (!(await p.locator('.page button:has-text("Ad choices")').count())) return 'no way to change the answer about ads';
+    const b = p.locator('.page button:has-text("policy")'); if (!(await b.count())) return 'only text, nothing to tap'; await b.click(); if (!(await phone(p, 'log')).some((x) => x.startsWith('open https://'))) return 'the link opens nothing';
+  },
+};
+const only = process.argv[3];
+await Promise.all(ids.map(async (id) => {
+  const jobs = Object.entries(tests).filter(([name]) => !only || name.includes(only));
+  // A few at a time: they wait more than they work.
+  await Promise.all([0, 1, 2, 3].map(async (w) => { for (let i = w; i < jobs.length; i += 4) { const [name, run] = jobs[i]; const bad = await run(id).catch((e) => e.message.split('\n')[0]); if (bad) problems.push(`${id}: ${name}: ${bad}`); } }));
+}));
+await browser.close();
+const by = new Map(); for (const p of problems) { const [id, ...rest] = p.split(': '), key = rest.join(': '); by.set(key, [...(by.get(key) || []), id]); }
+console.log(by.size ? [...by].map(([what, who]) => `${who.length === ids.length && ids.length > 1 ? 'all games' : who.join(', ')}: ${what}`).join('\n') : `${Object.keys(tests).length} things only a phone does: all fine`);
+process.exit(problems.length ? 1 : 0);

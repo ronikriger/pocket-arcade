@@ -1,13 +1,13 @@
 {
  "bundleId": "com.ronikriger.dangle",
  "version": "1.0",
- "build": "1",
+ "build": "2",
  "copyright": "2026 Roni Kriger",
  "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
  "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
  "marketing": "https://pocket-arcade-games.web.app",
  "category": ["GAMES_CASUAL", "GAMES_ACTION"],
- "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.",
+ "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.\n\nThe full privacy policy is linked inside the app: first screen, Privacy, Read the full policy.",
  "ageRating": {
   "messagingAndChat": false,
   "sharedLocation": false,
@@ -41,7 +41,7 @@
    "subtitle": "One finger, don't look down",
    "keywords": "rope,web,hook,jump,fly,arcade,endless,runner,night,lantern,offline,casual,reflex,quick,cute,skill",
    "promotionalText": "Hold on. Let go. Try not to look down.",
-   "description": "Hold to hang on to a lantern, let go to fly to the next one.\nSkip a lantern in the air for a bonus. Skip three in a row and you'll want to tell somebody.\n\nEASY TO START, NEVER THE SAME FOR LONG\n• In the harbour the lanterns sway\n• Bats in the belfry knock you off your thread\n• The pass is windy\n• In the old mine the lights go out\n\nREASONS TO COME BACK\n• A new run every day, the same for everyone, with its own ranking\n• After a stage, pick one of three boosts, so no two rounds are alike\n• Coins and upgrades that stay for good\n• Goals that grow with you\n• New spiders from Coral to Neon, unlocked by playing\n• Game Center rankings\n\nPlay it with one finger, with or without a connection. The game is free and paid for by ads. You see none in your first rounds, and never one in the middle of a round.\n\nYour scores stay on your phone. No account, nothing to sign up for."
+   "description": "A small spider, a long way down, and one lantern after the next.\n\nHold to hang on. Let go to fly. Let go at just the right moment and it counts as perfect, and perfect in a row counts for more. Or fly right past a lantern, if you dare: the bonus is yours once you catch the next one.\n\nThe lanterns burn out, so keep moving:\n• across the Rooftops\n• through the Harbor, where the lanterns sway\n• past the bats in the Belfry\n• over The pass, against the wind\n• down into the Old mine, with the lights out\n• and then up the Clock tower and on to the Funfair\n\nBetween two places you pick one of three boosts: a safety net, a longer thread, fireflies that come to you. Coins buy upgrades for good, and new spiders from Coral to Neon join you on the way.\n\nTODAY'S RUN\nThe same lanterns in the same places for everyone. Three tries, one ranking.\n\nOne finger is enough, even on a train without reception. Free with ads: none in your first five rounds, none in the middle of a flight. No account, and your scores stay on your phone."
   }
  }
 }

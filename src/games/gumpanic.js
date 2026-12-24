@@ -84,11 +84,12 @@ export default {
     const measure = () => { const slim = lv && tight(lv); box.w = slim ? W - 120 : W - 24; box.x = (W - box.w) / 2; box.y = k.top + 38; box.h = Math.min(k.H - box.y - 24, 620); if (k.home) { box.h = Math.min(k.slot.h, 330); box.y = k.slot.y - box.h / 2; } };
     function level(n) {
       lv = n; measure(); air = breaths(n) + (jackpot(n) ? 0 : k.has('air') * 2 + Math.ceil(k.up('air') / 2)); tough = k.has('tough'); big = big || 0; bubbles = []; grow = null; fill = 0; shown = 0; st = 'play'; clean = true;
-      const free = (gap) => { for (let i = 0; i < 60; i++) { const q = { x: box.x + 45 + k.rand() * (box.w - 90), y: box.y + 45 + k.rand() * (box.h - 90) }; if ([...spikes, ...stars].every((o) => Math.hypot(o.x - q.x, o.y - q.y) > gap)) return q; } return null; };
+      const pins = k.dice(`tacks ${n}`), sky = k.dice(`stars ${n}`), nest = k.dice(`wasps ${n}`); // today's run gives everyone the same boxes, whatever they picked
+      const free = (gap, r) => { for (let i = 0; i < 60; i++) { const q = { x: box.x + 45 + r() * (box.w - 90), y: box.y + 45 + r() * (box.h - 90) }; if ([...spikes, ...stars].every((o) => Math.hypot(o.x - q.x, o.y - q.y) > gap)) return q; } return null; };
       spikes = []; stars = [];
-      if (!k.home) { for (let i = 0; i < Math.ceil(tacks(n) / (1 + k.has('tacks'))); i++) { const q = free(95); if (q) { const a = k.rand() * TAU; spikes.push({ ...q, vx: Math.cos(a) * drift(n), vy: Math.sin(a) * drift(n) }); } } for (let i = 0; i < (n < 2 ? 0 : jackpot(n) ? 5 : 2 + k.has('star')); i++) { const q = free(60); if (q) stars.push(q); } }
+      if (!k.home) { for (let i = 0; i < Math.ceil(tacks(n) / (1 + k.has('tacks'))); i++) { const q = free(95, pins); if (q) { const a = pins() * TAU; spikes.push({ ...q, vx: Math.cos(a) * drift(n), vy: Math.sin(a) * drift(n) }); } } for (let i = 0; i < (n < 2 ? 0 : jackpot(n) ? 5 : 2 + k.has('star')); i++) { const q = free(60, sky); if (q) stars.push(q); } }
       const count = wasps(n) + hornets(n);
-      bugs = Array.from({ length: count }, (_, i) => { const a = k.rand() * TAU; return { x: box.x + 30 + k.rand() * (box.w - 60), y: box.y + 30 + k.rand() * (box.h * 0.5), vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace(), angry: i >= wasps(n) }; });
+      bugs = Array.from({ length: count }, (_, i) => { const a = nest() * TAU; return { x: box.x + 30 + nest() * (box.w - 60), y: box.y + 30 + nest() * (box.h * 0.5), vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace(), angry: i >= wasps(n) }; });
       if (queen(n) && !k.home) bugs.push({ x: box.x + box.w / 2, y: box.y + 50, vx: pace() * 0.5, vy: pace() * 0.35, r: 24, lay: 5 });
       if (k.playing) { label(); k.peak('level', n); if (n > 1) k.stage(jackpot(n) ? 'Jackpot!' : queen(n) ? 'The queen' : `Level ${n}`, queen(n) ? 'Fill the box before she fills it' : n === 3 ? 'Wasps come in pairs' : n === 9 ? 'The tacks are moving' : jackpot(n) ? '3 breaths, triple points' : n === 4 ? 'Don’t touch the tacks' : n === 7 ? 'Hornets chase your bubble' : tight(n) ? 'A tight box' : '', n % 2 === 1); }
       if (k.playing) label();

@@ -1,13 +1,13 @@
 {
  "bundleId": "com.ronikriger.cuddlepile",
  "version": "1.0",
- "build": "1",
+ "build": "2",
  "copyright": "2026 Roni Kriger",
  "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
  "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
  "marketing": "https://pocket-arcade-games.web.app",
  "category": ["GAMES_CASUAL", "GAMES_PUZZLE"],
- "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.",
+ "reviewNotes": "Thank you for reviewing.\n\nNo account is needed. Tap Play on the first screen.\n\nAds: Google AdMob. An interstitial can appear after a finished round (not in the first five rounds, at most every third round and every two minutes). After a round, \"Keep going (ad)\" plays a rewarded ad that the player chooses.\n\nThis is an original game with its own mechanic, artwork and code. Game Center is used for two leaderboards.\n\nThe full privacy policy is linked inside the app: first screen, Privacy, Read the full policy.",
  "ageRating": {
   "messagingAndChat": false,
   "sharedLocation": false,
@@ -41,7 +41,7 @@
    "subtitle": "Cute drop and match puzzle",
    "keywords": "cat,dog,bunny,panda,bear,winter,cozy,relaxing,kawaii,ball,combine,offline,casual,brain,satisfying",
    "promotionalText": "It's freezing out. Bring everyone to the fire.",
-   "description": "Send cold animals to the campfire from any side. Two of a kind cuddle up and become a bigger friend.\nEverything falls towards the middle, so every throw changes the whole pile.\n\nEASY TO START, NEVER THE SAME FOR LONG\n• Every night asks for certain animals\n• Snowballs get in the way until you merge next to them\n• Frozen friends need warmth before they can merge\n• The wind turns the whole pile\n\nREASONS TO COME BACK\n• A new run every day, the same for everyone, with its own ranking\n• After a stage, pick one of three boosts, so no two rounds are alike\n• Coins and upgrades that stay for good\n• Goals that grow with you\n• New places from Snowy day to Lilac, unlocked by playing\n• Game Center rankings\n\nPlay it with one finger, with or without a connection. The game is free and paid for by ads. You see none in your first rounds, and never one in the middle of a round.\n\nYour scores stay on your phone. No account, nothing to sign up for."
+   "description": "Brrr. It's snowing, and everybody wants to sit by your campfire.\n\nSend the animals in from any side. Two chicks cuddle up into a mouse, two mice into a piglet, and so on, all the way up to a bear. Everything falls towards the fire in the middle, so one good throw can set off a whole chain.\n\nWHAT THE NIGHTS BRING\nEvery night asks for certain animals before the storm comes. Snowballs roll in, and only a merge right next to them melts them. Some friends arrive frozen solid. The wind turns the whole pile, and later even the fire starts to wander.\n\nEvery other night you pick one of three boosts for the rest of the round: a wider ring, a hotter fire, or a broom that sweeps out the small ones. Coins buy upgrades that stay for good, and new places from Snowy day to Lilac open up as you play.\n\nThere is no clock. Put the phone away in the middle of a round and go on later exactly where you were. It works without a connection, too.\n\nTODAY'S RUN\nThe same animals in the same order for everybody, with three tries a day and a ranking of its own.\n\nFree, and paid for by ads: none in your first five rounds, never one in the middle of a round. Your scores stay on your phone, and there is no account."
   }
  }
 }

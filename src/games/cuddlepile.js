@@ -52,7 +52,7 @@ export function face(c, tier, x, y, r, a = 0, blink = false) {
 }
 
 export default {
-  id: 'cuddlepile', name: 'Cuddle Pile', tag: 'It’s freezing out. Bring everyone to the fire.', hint: 'Drag to aim, let go to send',
+  id: 'cuddlepile', name: 'Cuddle Pile', tag: 'It’s freezing out. Bring everyone to the fire.', hint: 'Drag to aim, let go to send', sayAt: 86, // below "Storm after"
   font: { name: 'Grandstander', url: font },
   theme: { bg: '#bfe3f2', ink: '#23395b', accent: '#e8432e', accentInk: '#ffffff', edge: '#a32414', soft: 'rgba(255,255,255,.7)', r: '24px', card: 'rgba(255,255,255,.68)', good: '#1b7a2f', veil: 'rgba(191,227,242,.88)' },
   par: 3000,
@@ -90,8 +90,10 @@ export default {
     { name: 'Lilac', at: 15, dot: '#cdbbf5', sky: ['#c0abf2', '#f3eeff'], floor: '#fdfcff', ring: '#8f74d8' },
   ],
   create(k) {
+    let hasty = null; // a tap that came too soon after the last one: that animal goes a moment later
+    let deal, frost, sky; // today's run deals everyone the same animals, ice and weather
     let aimed = 0, tracks = [], calm = 0, close = 0, fx = 0, fy = 0, gustT = 0, blow = null, nightNo, now, got, ring, shots, nextIce = false, heldIce, homes, balls, aim, held, next, cool, time, chain, chainT, danger, flakes;
-    const cx = W / 2, cy = () => (k.home ? k.slot.y : k.H * 0.53), roll = () => { const v = k.rand(); if (k.rand() < k.has('grown') * 0.2) return v < 0.6 ? 2 : 3; return v < 0.38 ? 0 : v < 0.68 ? 1 : v < 0.89 ? 2 : 3; };
+    const cx = W / 2, cy = () => (k.home ? k.slot.y : k.H * 0.53), roll = () => { const v = deal(); if (deal() < k.has('grown') * 0.2) return v < 0.6 ? 2 : 3; return v < 0.38 ? 0 : v < 0.68 ? 1 : v < 0.89 ? 2 : 3; };
     const ball = (t, x, y, vx = 0, vy = 0) => ({ t, x, y, vx, vy, a: 0, w: 0, age: 0, squash: 0.35, out: 0, ice: false });
     const label = () => k.sub(nightNo === 1 && k.newbie ? 'Drag to aim, let go to send' : `Night ${nightNo}`);
     function tune() {
@@ -100,17 +102,18 @@ export default {
     }
     function storm() { // too many animals for the wish: snow comes down on everyone
       const n = Math.min(4 + Math.floor(nightNo / 2), 9); calm = Math.ceil(now.calm * 0.45);
-      for (let i = 0; i < n; i++) { const a = (i / n) * TAU + k.rand(); balls.push(ball(SNOW, Math.cos(a) * (ring - 4), Math.sin(a) * (ring - 4), -Math.cos(a) * 200, -Math.sin(a) * 200)); }
+      for (let i = 0; i < n; i++) { const a = (i / n) * TAU + sky(); balls.push(ball(SNOW, Math.cos(a) * (ring - 4), Math.sin(a) * (ring - 4), -Math.cos(a) * 200, -Math.sin(a) * 200)); }
       k.pop(cx, cy() - 40, 'Snowstorm!', '#23395b', 40); k.shake(12); k.sfx.fail(); k.buzz('error'); k.count('storms');
     }
     function begin(n) {
-      nightNo = n; tune(); got = 0; calm = now.calm; k.peak('night', n); label();
+      nightNo = n; hasty = null; tune(); got = 0; calm = now.calm; k.peak('night', n); label();
       if (n > 1) k.stage(`Night ${n}`, NEWS[n] || (now.roam ? 'The fire wanders' : now.gust ? 'Gusty: hold on' : 'Colder and smaller'), n % 2 === 0);
     }
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
       reset() {
-        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; heldIce = nextIce = false; homes = []; ring = RING; tracks = []; aimed = 0; fx = fy = 0; blow = null; nightNo = 1; tune(); got = 0; calm = now.calm; chain = 0; chainT = 0; danger = 0;
+        deal = k.dice('animals'); frost = k.dice('ice'); sky = k.dice('weather');
+        balls = []; aim = -Math.PI / 2; held = 0; next = roll(); cool = 0; time = 0; shots = 0; hasty = null; heldIce = nextIce = false; homes = []; ring = RING; tracks = []; aimed = 0; fx = fy = 0; blow = null; nightNo = 1; tune(); got = 0; calm = now.calm; chain = 0; chainT = 0; danger = 0;
         flakes = Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * 900, r: 1 + Math.random() * 2.6 }));
         if (!k.playing) [[4, 0, 6], [2, -62, 18], [3, 58, -34], [1, -30, -52], [0, 42, 42], [5, -52, 88]].forEach(([t, x, y]) => balls.push(ball(t, x, y)));
         else begin(1);
@@ -121,17 +124,18 @@ export default {
         tune();
         if (id === 'tidy') balls = balls.filter((b) => { if (b.t > 1) return true; k.burst(cx + b.x, cy() + b.y, '#fff', 6); return false; });
       },
-      revive() { balls.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)); for (const b of balls.splice(Math.ceil(balls.length * 0.45))) k.burst(cx + b.x, cy() + b.y, b.t < 0 ? '#fff' : KIND[b.t].c, 8); danger = 0; },
+      revive() { balls.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y)); for (const b of balls.splice(Math.ceil(balls.length * 0.45))) k.burst(cx + b.x, cy() + b.y, b.t < 0 ? '#fff' : KIND[b.t].c, 8); danger = 0; hasty = null; },
       down: point, move: point,
       up(x, y, cancelled) {
-        if (cancelled || cool > 0) return;
+        if (cancelled) { hasty = null; return; }
+        if (cool > 0) { hasty = aim; return; }
         const d = ring + 14, vx = -Math.cos(aim) * 420, vy = -Math.sin(aim) * 420;
         balls.push({ ...ball(held, Math.cos(aim) * d, Math.sin(aim) * d, vx, vy), ice: heldIce, sent: true });
         held = next; next = roll(); cool = 0.38; shots++; calm--;
         const worn = tracks.filter((a) => Math.abs(Math.atan2(Math.sin(a - aim), Math.cos(a - aim))) < 0.42).length; // the same way in, over and over, brings the snow down
         if (worn >= 2) { balls.push(ball(SNOW, Math.cos(aim + 0.24) * d, Math.sin(aim + 0.24) * d, vx * 0.8, vy * 0.8)); if (worn === 2) k.say('Loose snow! Try another side', '#c22f1c', 18); k.count('drifts'); }
-        tracks.push(aim); if (tracks.length > 5) tracks.shift(); if (calm <= 0) storm(); else if (calm === 3) k.pop(cx, cy() - ring - 34, 'A storm is coming', '#e8432e', 20); heldIce = nextIce; nextIce = k.rand() < now.ice;
-        if (now.snow && shots % now.snow === 0) { const a = k.rand() * TAU; balls.push(ball(SNOW, Math.cos(a) * d, Math.sin(a) * d, -Math.cos(a) * 300, -Math.sin(a) * 300)); } k.sfx.whoosh(); k.buzz('light'); if (shots === 6) k.sub(`Night ${nightNo}`);
+        tracks.push(aim); if (tracks.length > 5) tracks.shift(); if (calm <= 0) storm(); else if (calm === 3) k.pop(cx, Math.max(cy() - ring - 34, k.top + 86), 'A storm is coming', '#e8432e', 20); heldIce = nextIce; nextIce = frost() < now.ice;
+        if (now.snow && shots % now.snow === 0) { const a = sky() * TAU; balls.push(ball(SNOW, Math.cos(a) * d, Math.sin(a) * d, -Math.cos(a) * 300, -Math.sin(a) * 300)); } k.sfx.whoosh(); k.buzz('light'); if (shots === 6) k.sub(`Night ${nightNo}`);
       },
       shoot(angle) { aim = angle; this.up(0, 0); },
       jump: (n) => { begin(n); ring = now.ring; },
@@ -141,11 +145,12 @@ export default {
         for (const f of flakes) { f.y += (20 + f.r * 14) * dt; f.x += Math.sin(time + f.r * 9) * 8 * dt; if (f.y > k.H) f.y = -5; }
         for (const h of homes) h.t += dt; homes = homes.filter((h) => h.t < 1);
         if (state === 'over') return;
+        if (hasty !== null && cool <= 0 && state === 'play') { const was = aim; aim = hasty; hasty = null; this.up(0, 0); aim = was; }
         ring += (now.ring - ring) * Math.min(1, dt * 1.5);
         if (now.spin) { const cs = Math.cos(now.spin * dt), sn = Math.sin(now.spin * dt); for (const b of balls) { [b.x, b.y] = [b.x * cs - b.y * sn, b.x * sn + b.y * cs]; [b.vx, b.vy] = [b.vx * cs - b.vy * sn, b.vx * sn + b.vy * cs]; } }
         const wx = now.roam * Math.cos(time * 0.55), wy = now.roam * Math.sin(time * 0.8); fx += (wx - fx) * Math.min(1, dt); fy += (wy - fy) * Math.min(1, dt);
         if (now.gust && state === 'play') {
-          gustT -= dt; if (gustT < 0.9 && !blow) { const a = k.rand() * TAU; blow = { x: Math.cos(a), y: Math.sin(a), t: 0 }; k.sfx.whoosh(); }
+          gustT -= dt; if (gustT < 0.9 && !blow) { const a = sky() * TAU; blow = { x: Math.cos(a), y: Math.sin(a), t: 0 }; k.sfx.whoosh(); }
           if (gustT <= 0) { gustT = now.gust; const f = k.has('still') ? 105 : 210; for (const b of balls) { b.vx += blow.x * f; b.vy += blow.y * f; } k.shake(7); k.buzz('medium'); }
         }
         if (blow && (blow.t += dt) > 1.3) blow = null;
@@ -194,11 +199,12 @@ export default {
         for (const b of balls) {
           const x = cx + b.x, y = y0 + b.y, r = rad(b) * (1 + Math.sin(b.squash * 18) * b.squash * 0.5);
           if (b.t === SNOW) { c.fillStyle = '#c3dcec'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - 2, y - 2.5, r * 0.82, 0, TAU); c.fill(); continue; }
-          face(c, b.t, x, y, r, b.a, (time + b.x) % 4 < 0.14 || b.out > 0.2 || b.ice);
+          face(c, b.t, x, y, r, k.home ? Math.sin(b.a) * 0.25 : b.a, (time + b.x) % 4 < 0.14 || b.out > 0.2 || b.ice);
           if (b.ice) ice(c, x, y, r);
         }
         for (const h of homes) { c.globalAlpha = 1 - h.t; face(c, h.k, h.x + (W / 2 - h.x) * h.t, h.y + (k.top + 24 - h.y) * h.t * h.t, R[h.k] * (1 - h.t * 0.6), 0, true); c.globalAlpha = 1; }
         c.restore();
+        c.fillStyle = '#fff'; for (const f of flakes) { c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.fill(); } // behind the words, or they can't be read
         if (k.playing) {
           const d = ring + 14, x = cx + Math.cos(aim) * d, y = y0 + Math.sin(aim) * d;
           c.strokeStyle = 'rgba(35,57,91,.28)'; c.lineWidth = 3; c.setLineDash([2, 10]); c.beginPath(); c.moveTo(x, y); c.lineTo(cx, y0); c.stroke(); c.setLineDash([]);
@@ -217,7 +223,6 @@ export default {
           for (let i = 0; i <= top; i++) { const q = W / 2 + (i - top / 2) * 36; c.globalAlpha = i === now.want ? 1 : 0.6; face(c, i, q, Math.min(k.H - 30, cy() + ring + 98), 11); c.globalAlpha = 1; if (i < top) { c.fillStyle = 'rgba(35,57,91,.55)'; c.beginPath(); c.arc(q + 18, Math.min(k.H - 30, cy() + ring + 98), 2, 0, TAU); c.fill(); } }
           c.fillStyle = '#23395b'; c.font = '16px Grandstander, system-ui'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText('next', W - 52, k.top + 22); face(c, next, W - 28, k.top + 22, 14); if (nextIce) ice(c, W - 28, k.top + 22, 14);
         }
-        c.fillStyle = '#fff'; for (const f of flakes) { c.beginPath(); c.arc(f.x, f.y, f.r, 0, TAU); c.fill(); }
       },
     };
     function ice(c, x, y, r) { c.fillStyle = 'rgba(150,215,255,.5)'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 6; i++) c.lineTo(x + Math.cos(i * 1.047 + 0.3) * r * 1.16, y + Math.sin(i * 1.047 + 0.3) * r * 1.16); c.closePath(); c.fill(); c.stroke(); }

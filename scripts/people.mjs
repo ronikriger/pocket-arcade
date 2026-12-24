@@ -1,0 +1,120 @@
+// Does what ordinary people do at awkward moments, and looks for anything lost, stuck, wrong or cut off: node scripts/people.mjs [game]
+// Every check here was once a real mistake that no bot had noticed, because bots play and people live.
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+const { chromium } = createRequire('/')('playwright');
+const ids = process.argv[2] ? [process.argv[2]] : ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut'];
+const problems = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+await mkdir('shots/fit', { recursive: true });
+const browser = await chromium.launch();
+async function open(id, saved = {}, size = { width: 390, height: 844 }) {
+  const p = await (await browser.newContext({ viewport: size, hasTouch: true })).newPage(); p.setDefaultTimeout(4000);
+  p.on('pageerror', (e) => problems.push(`${id}: ${e.message}`));
+  await p.addInitScript(([i, s]) => {
+    Object.defineProperty(navigator, 'share', { value: async (d) => { globalThis.SHARED = d.text; }, configurable: true });
+    if (!sessionStorage.getItem('begun')) { sessionStorage.setItem('begun', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k.startsWith('.') ? i + k : k, JSON.stringify(v)); }
+  }, [id, saved]);
+  await p.goto(pathToFileURL(`dist/${id}/index.html`).href); await wait(350); return p;
+}
+const today = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.UTC(2026, 11, 20)) / 864e5) + 1;
+const got = (p, id, name) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), `${id}.${name}`), state = (p) => p.evaluate(() => globalThis.app.state), score = (p) => p.evaluate(() => globalThis.app.k.score);
+const hide = (p) => p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
+const keeps = (id) => id === 'cuddlepile', buttons = (p) => p.locator('.home .btn').allTextContents();
+const counted = async (p, id, points) => { // the score is either waiting to go on, or it has been counted and paid for
+  if (keeps(id)) return (await got(p, id, 'saved'))?.score === points ? '' : `the round isn't waiting: ${JSON.stringify(await got(p, id, 'saved'))}`;
+  await wait(500); const best = await got(p, id, 'best.main'), coins = await got(p, id, 'coins'); return best === points && coins > 0 ? '' : `best ${best}, coins ${coins}`;
+};
+const begin = async (p) => { await p.locator('.home .btn').first().click(); await wait(150); };
+
+const tests = {
+  async 'a call comes in, then Back on the pause screen'(id) {
+    const p = await open(id); await begin(p); await p.evaluate(() => globalThis.app.k.add(500)); await hide(p); if ((await state(p)) !== 'paused') return 'does not pause'; await p.click('.back'); return counted(p, id, 500);
+  },
+  async 'after a pause nobody falls'(id) {
+    if (id !== 'dangle') return; const p = await open(id, { '.games': 9 }); await begin(p); await p.mouse.move(200, 500); await p.mouse.down(); await wait(500); await p.mouse.up(); await hide(p); await p.click('.paused'); await wait(1800); if ((await state(p)) !== 'play') return 'the spider fell while its player was still looking for the place to touch';
+  },
+  async 'Back while choosing a boost'(id) {
+    const p = await open(id); await begin(p); await p.evaluate(() => { globalThis.app.k.add(500); globalThis.app.k.stage('Stage 2', 'x', true); }); await p.click('.back'); const bad = await counted(p, id, 500); if (bad) return bad;
+    if (keeps(id)) { await p.click('.home .btn:has-text("Continue")'); await wait(200); if ((await state(p)) !== 'choose') return 'the boost is gone after Continue'; }
+  },
+  async 'Back in the second after losing'(id) {
+    const p = await open(id); await begin(p); await p.evaluate(() => { globalThis.app.k.add(500); globalThis.app.k.over({ cause: 'x' }); }); await wait(150); await p.click('.back'); await wait(200);
+    if (!((await got(p, id, 'coins')) > 0) || !(await got(p, id, 'progress'))) return 'no coins or experience for the round';
+  },
+  async 'iOS closes the app in the background'(id) {
+    const p = await open(id); await begin(p); await p.evaluate(() => globalThis.app.k.add(640)); await hide(p); await p.reload(); await wait(350);
+    if (keeps(id) ? !(await buttons(p)).includes('Continue') : (await got(p, id, 'best.main')) !== 640) return 'the score is gone';
+  },
+  async 'leaving today’s run'(id) {
+    const p = await open(id); await p.click('.home .btn:has-text("Today")'); await wait(150); await p.evaluate(() => globalThis.app.k.add(50)); await p.click('.back'); await wait(700);
+    if (id === 'cleancut') return; // has its own check
+    if ((await got(p, id, 'today'))?.score !== 50) return `counted as ${JSON.stringify(await got(p, id, 'today'))}`; if (await got(p, id, 'saved')) return 'goes on as an ordinary round';
+    await p.click('.over .btn:has-text("Share")'); if (/undefined/.test(await p.evaluate(() => globalThis.SHARED))) return 'shares "undefined"';
+  },
+  async 'opening today’s run by mistake costs nothing'(id) {
+    const p = await open(id); for (let i = 0; i < 4; i++) { await p.click('.home .btn:has-text("Today")'); await wait(120); if ((await state(p)) !== 'play') return `the ${i + 1}. time it doesn't start`; await p.click('.back'); await wait(120); }
+  },
+  async 'two buttons never say the same'(id) {
+    for (const more of [{}, { '.deepest': 14 }, { '.deepest': 14, '.today': { day: today, score: 70 }, '.tries': { day: today, used: 3 } }, { '.deepest': 14, '.daily': { day: today, score: 70 } }]) { const p = await open(id, { '.games': 20, ...more }), b = await buttons(p); if (new Set(b).size < b.length) return b.join(' | '); if (!b.some((x) => x.startsWith('Today'))) return `today's run has another name: ${b.join(' | ')}`; await p.close(); }
+  },
+  async 'the next morning there is a new run'(id) {
+    const p = await open(id, { '.games': 9 }); await p.clock.install({ time: new Date(2026, 11, 24, 21, 0) }); await p.reload(); await p.clock.runFor(500);
+    await p.evaluate((i) => { const day = 5; for (const [k, v] of Object.entries({ today: { day, score: 77 }, tries: { day, used: 3 }, daily: { day, score: 432, share: 'old' } })) localStorage.setItem(`${i}.${k}`, JSON.stringify(v)); globalThis.app.home(); }, id);
+    if (!/77|432/.test((await buttons(p))[1])) return `the test doesn't work any more: ${await buttons(p)}`;
+    await p.clock.setSystemTime(new Date(2026, 11, 25, 8, 0)); await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.runFor(200); const b = (await buttons(p))[1]; if (/77|432|no tries/.test(b)) return `it still says "${b}"`;
+  },
+  async 'a quick finger: every tap counts once, never twice'(id) {
+    const p = await open(id, { '.games': 9 }), tap = async (q) => { const b = await p.locator(q).first().boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+    const muted = () => p.evaluate(() => JSON.parse(localStorage.getItem('muted') || 'false')); await tap('.mute'); if (!(await muted())) return 'one tap on the speaker does nothing, or counts twice'; await tap('.mute'); if (await muted()) return 'two quick taps on the speaker';
+    // iOS: down and up arrive, the click never does.
+    const lift = (q) => p.evaluate((s) => { const b = document.querySelector(s), r = b.getBoundingClientRect(), o = { bubbles: true, pointerType: 'touch', pointerId: 5, isPrimary: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); }, q);
+    await lift('.home .btn'); await wait(60); if ((await state(p)) !== 'play') return 'Play needs a click that iOS may drop'; await hide(p); await lift('.paused'); await wait(60); if ((await state(p)) !== 'play') return 'the pause needs a click that iOS may drop';
+    // A finger that slides off a button has changed its mind.
+    await p.evaluate(() => globalThis.app.home()); await wait(50); await p.evaluate(() => { const b = document.querySelector('.home .btn'), r = b.getBoundingClientRect(), o = { bubbles: true, pointerType: 'touch', pointerId: 6, isPrimary: true }; b.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: r.x + 20, clientY: r.y + 20 })); b.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 20, clientY: 300 })); }); await wait(60); if ((await state(p)) !== 'home') return 'sliding off the button starts it anyway';
+  },
+  async 'today’s run is used up'(id) {
+    if (id === 'cleancut') return; let p = await open(id, { '.games': 9, '.tries': { day: today, used: 3 } }), b = (await buttons(p))[1]; if (!/tomorrow/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if ((await state(p)) !== 'home' || (await p.evaluate(() => globalThis.SHARED))) return 'with 0 points it wants to share, or starts';
+    p = await open(id, { '.games': 9, '.today': { day: today, score: 88 }, '.tries': { day: today, used: 3 } }); b = (await buttons(p))[1]; if (!/88.*Share/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if (!/^88 in today/.test(await p.evaluate(() => globalThis.SHARED))) return 'does not share the score';
+  },
+  async 'the screen is folded in the middle of a round'(id) {
+    const p = await open(id); await begin(p); await p.setViewportSize({ width: 760, height: 620 }); await wait(200); if ((await state(p)) !== 'paused') return `state ${await state(p)}`; await p.click('.paused'); await wait(900); if (!['play', 'choose'].includes(await state(p))) return `after going on: ${await state(p)}`;
+  },
+  async 'somebody has every boost'(id) {
+    const p = await open(id, { '.games': 9 }); await begin(p); await p.evaluate(() => { const a = globalThis.app; for (let i = 0; i < 40; i++) { a.k.stage(`Stage ${i}`, 'x', true); if (a.state !== 'choose') return; } }); await wait(800);
+    for (let i = 0; i < 40; i++) { if ((await state(p)) !== 'choose') { await p.evaluate(() => globalThis.app.k.stage('Next', 'x', true)); if ((await state(p)) !== 'choose') break; } await p.evaluate(() => { const real = performance.now; performance.now = () => real.call(performance) + 5000; document.querySelector('.picks button').click(); performance.now = real; }); }
+    await wait(300); if ((await state(p)) !== 'play') return `stuck in "${await state(p)}"`;
+  },
+  async 'a second chance at any moment'(id) {
+    const p = await open(id, { '.games': 9 }); for (const stage of [1, 2, 3, 6]) { await p.evaluate((n) => { const a = globalThis.app; a.home(); a.play('main', null, true); if (n > 1) a.g.jump(n); }, stage); await wait(60); await p.evaluate(() => { const real = performance.now; performance.now = () => real.call(performance) + 5000; document.querySelector('.choose:not([hidden]) .picks button')?.click(); performance.now = real; globalThis.app.k.add(9); globalThis.app.k.over({ cause: 'x' }); }); await wait(2650); await p.click('.over .btn:has-text("Keep going")'); await wait(1050);
+      const seen = await p.evaluate(() => ({ s: globalThis.app.state, cards: !document.querySelector('.choose').hidden })); if (seen.s === 'choose' ? !seen.cards : seen.s !== 'play') return `stage ${stage}: ${JSON.stringify(seen)}`; }
+  },
+  async 'buying something keeps the round that waits'(id) {
+    if (!keeps(id)) return; const p = await open(id, { '.games': 9, '.coins': 100 }); await begin(p); await p.evaluate(() => { globalThis.app.g.up(195, 100); globalThis.app.k.add(777); }); await p.click('.back'); await wait(150); const n = (await got(p, id, 'saved')).score;
+    await p.click('.tiles button:has-text("Upgrades")'); await p.click('.looks button:first-child'); await wait(100); await p.locator('.page .btn').first().click(); await wait(150); if ((await score(p)) !== n) return `had ${n} points, now ${await score(p)}`;
+  },
+  async 'today’s five can be left and taken up again'(id) {
+    if (id !== 'cleancut') return; const p = await open(id, { '.games': 9 }); await p.click('.home .btn:has-text("Today")'); const cut = async () => { await wait(1300); await p.evaluate(() => { const g = globalThis.app.g; g.cutAt([195, 100], [205, 800]); }); }; await cut(); await cut(); await wait(100); const s = await score(p), shape = async () => { await wait(1500); return p.evaluate(() => globalThis.app.g.polygon.slice(0, 3).map((q) => q.map(Math.round)).join()); }; const third = await shape();
+    await p.click('.back'); await wait(200); const b = (await buttons(p))[1]; if (b !== "Today's five: 3 of 5") return `the button says "${b}"`; await p.click('.home .btn:has-text("Today")'); if ((await score(p)) !== s) return `had ${s} points, now ${await score(p)}`; if ((await shape()) !== third) return 'the third shape is another one now';
+    await cut(); await cut(); await cut(); await wait(2600); if (!(await got(p, id, 'daily'))?.share?.includes('/500')) return `finished, but ${JSON.stringify(await got(p, id, 'daily'))}`;
+  },
+  async 'everything fits on every iPhone'(id) {
+    const p = await open(id, { '.progress': { xp: 100, level: 2, tiers: { 1: 4, 2: 5 }, active: [1, 2, 3], next: 4, have: [300, 0, 0] }, '.best.main': 12345, '.games': 20, '.coins': 1500, '.deepest': 9, '.streak': { last: today - 1, count: 12 } }), bad = new Set();
+    for (const [name, [width, height, top, bottom]] of Object.entries({ 'SE zoomed': [320, 568, 20, 0], SE: [375, 667, 20, 0], 'mini zoomed': [320, 693, 50, 34], '17 Pro': [402, 874, 62, 34], 'Pro Max': [440, 956, 62, 34] })) {
+      await p.setViewportSize({ width, height }); await p.reload(); await wait(150);
+      await p.evaluate(([t, b]) => { const s = document.getElementById('pa-css'); s.textContent = s.textContent.replaceAll('env(safe-area-inset-top,0px)', `${t}px`).replaceAll('env(safe-area-inset-bottom,0px)', `${b}px`); dispatchEvent(new Event('resize')); globalThis.app.home(); }, [top, bottom]);
+      const look = async (screen) => { await wait(420); (await p.evaluate(() => { const st = document.querySelector('.stage').getBoundingClientRect(); return [...document.querySelectorAll('.panel:not([hidden]) :is(h1,p,button,.card,.big)')].filter((e) => e.textContent.trim() && e.getBoundingClientRect().height).filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight - 1 || r.top < 0 || r.left < st.left - 1 || r.right > st.right + 1 || (e.tagName === 'BUTTON' && r.height < 40); }).map((e) => e.textContent.trim().slice(0, 24)); })).forEach((t) => bad.add(`${name}, ${screen}: "${t}"`)); };
+      await look('first screen'); await p.click('.tiles button:has-text("Upgrades")'); await look('upgrades'); await p.click('.page .btn:has-text("Back")'); await p.click('.tiles button:has-text("Looks")'); await look('looks'); await p.click('.page .btn:has-text("Done")'); await p.click('.small button:has-text("Privacy")'); await look('privacy'); await p.click('.page .btn:has-text("Done")');
+      await p.evaluate(() => { globalThis.app.play('main', null, true); globalThis.app.k.stage('The queen', 'Fill the box before she fills it', true); }); await look('boosts'); await p.evaluate(() => { globalThis.app.home(); globalThis.app.play('main', null, true); globalThis.app.k.setScore(12346); globalThis.app.k.over({ cause: 'You let go swinging back', note: '6. Clock tower' }); }); await wait(1500); await look('result'); await p.screenshot({ path: `shots/fit/${id}-${name.replace(' ', '-')}.png` });
+    }
+    return [...bad].join('; ');
+  },
+};
+const only = process.argv[3];
+await Promise.all(ids.map(async (id) => {
+  const jobs = Object.entries(tests).filter(([name]) => !only || name.includes(only));
+  await Promise.all([0, 1, 2, 3].map(async (w) => { for (let i = w; i < jobs.length; i += 4) { const [name, run] = jobs[i], bad = await run(id).catch((e) => e.message.split('\n')[0]); if (bad) problems.push(`${id}: ${name}: ${bad}`); } }));
+}));
+await browser.close();
+console.log(problems.length ? problems.sort().join('\n') : `${Object.keys(tests).length} awkward moments: nothing lost, stuck or cut off`);
+process.exit(problems.length ? 1 : 0);

@@ -24,7 +24,7 @@ A web search found no games with exactly these names. Only App Store Connect can
 - **Loop the Sheep:** a day lasts 30 seconds. Day 2 wolves, 3 black sheep only, 4 bulls that snap the rope, 5 darkness, 7 hedges, 9 stampede. From day 11 two rules at once.
 - **Cuddle Pile:** every night asks for certain animals before a storm comes. Night 2 snowballs, 3 frozen animals, 4 wind, 6 a wandering fire, 7 gusts. The ring shrinks.
 - **Gum Panic:** level 3 more wasps, 4 tacks, 7 hornets that chase the bubble, 8 tight boxes, 9 moving tacks. Levels 5, 15, 25… are jackpots, 10, 20, 30… the queen.
-- **Dangle:** every 16 lanterns a new place: Rooftops, Harbour (swaying), Belfry (bats), The pass (wind), Old mine (dark), Clock tower (circling), Funfair (blinking). After that, mixtures.
+- **Dangle:** every 16 lanterns a new place: Rooftops, Harbor (swaying), Belfry (bats), The pass (wind), Old mine (dark), Clock tower (circling), Funfair (blinking). After that, mixtures.
 - **Clean Cut:** every 6 cuts a new twist: uneven parts, turning, nails, drifting, vanishing, covered, jelly. After that, mixtures. Each stage forgives one bad cut.
 
 ### What brings people back (all games)

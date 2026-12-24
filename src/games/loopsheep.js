@@ -73,13 +73,13 @@ export default {
     { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f', rocks: true },
   ],
   create(k) {
-    const meadow = backdrop((c, h) => {
+    const meadow = backdrop((c, h) => { // no flowers among the numbers: one looked like a heart that had come off
       const L = k.look, r = rng(11); c.fillStyle = L.bg; c.fillRect(0, 0, W, h);
       c.fillStyle = 'rgba(255,255,255,.075)'; for (let i = -6; i < 16; i += 2) { c.beginPath(); c.moveTo(i * 62, 0); c.lineTo(i * 62 + 62, 0); c.lineTo(i * 62 + 62 - h * 0.32, h); c.lineTo(i * 62 - h * 0.32, h); c.fill(); } // mown in stripes
       c.strokeStyle = L.tuft; c.lineWidth = 3; c.lineCap = 'round';
       for (let i = 0; i < 40; i++) { const x = ((i % 5) + 0.15 + r() * 0.7) * (W / 5), y = (Math.floor(i / 5) + 0.15 + r() * 0.7) * (h / 8); c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
       for (let i = 0; i < (L.rocks ? 13 : 26); i++) {
-        const x = 12 + r() * (W - 24), y = 130 + r() * (h - 150);
+        const x = 12 + r() * (W - 24), y = k.top + 48 + r() * (h - k.top - 68);
         if (L.rocks) { const q = 7 + r() * 17; c.fillStyle = 'rgba(80,20,20,.16)'; c.beginPath(); c.ellipse(x, y, q, q * 0.62, 0, 0, TAU); c.fill(); c.fillStyle = L.bg; c.beginPath(); c.ellipse(x + 1.5, y + 2.5, q * 0.82, q * 0.46, 0, 0, TAU); c.fill(); continue; }
         const q = 1.7 + r() * 1.1; c.fillStyle = L.bloom[i % 3]; for (let j = 0; j < 5; j++) { const a = j * 1.2566 + i; c.beginPath(); c.arc(x + Math.cos(a) * q * 1.35, y + Math.sin(a) * q * 1.35, q, 0, TAU); c.fill(); } c.fillStyle = i % 3 === 1 ? '#e08a00' : '#ffc72e'; c.beginPath(); c.arc(x, y, q * 0.8, 0, TAU); c.fill();
       }
@@ -87,11 +87,13 @@ export default {
     });
     let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9;
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: k.H - 34 });
+    let die = null, wave = null; // today's run deals everyone the same days
+    const luck = () => (die ? die() : k.rand());
     const animal = (kind, edge) => {
-      const f = field(), a = k.rand() * TAU, side = [0, 1, 3][Math.floor(k.rand() * 3)]; // never from above: that is where the numbers are
-      const x = edge ? [f.x0 - 40, f.x1 + 40, f.x0 + k.rand() * (f.x1 - f.x0), f.x0 + k.rand() * (f.x1 - f.x0)][side] : f.x0 + 20 + k.rand() * (f.x1 - f.x0 - 40);
-      const y = edge ? [f.y0 + k.rand() * (f.y1 - f.y0), f.y0 + k.rand() * (f.y1 - f.y0), f.y0 - 40, f.y1 + 40][side] : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40);
-      return { kind, x, y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, a, turn: k.rand() * 2, hop: k.rand() * 6, scare: 0, bold: k.rand() * 7, life: kind === 'gold' ? 9 : 1e9 };
+      const f = field(), a = luck() * TAU, side = [0, 1, 3][Math.floor(luck() * 3)]; // never from above: that is where the numbers are
+      const x = edge ? [f.x0 - 40, f.x1 + 40, f.x0 + luck() * (f.x1 - f.x0), f.x0 + luck() * (f.x1 - f.x0)][side] : f.x0 + 20 + luck() * (f.x1 - f.x0 - 40);
+      const y = edge ? [f.y0 + luck() * (f.y1 - f.y0), f.y0 + luck() * (f.y1 - f.y0), f.y0 - 40, f.y1 + 40][side] : f.y0 + 20 + luck() * (f.y1 - f.y0 - 40);
+      return { kind, x, y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, a, turn: luck() * 2, hop: luck() * 6, scare: 0, bold: luck() * 7, life: kind === 'gold' ? 9 : 1e9 };
     };
     // Somewhere a finger can draw a loop around: well inside the screen and not in a hedge.
     const ROOM = 58;
@@ -116,7 +118,9 @@ export default {
         q.to = best; q.turn = 4 + k.rand() * 5;
       }
     }
-    const wool = () => (d.rules.includes('black') ? (k.rand() < 0.55 ? 'black' : 'white') : k.rand() < 0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012 ? 'gold' : 'white');
+    const wool = (r) => (d.rules.includes('black') ? (r() < 0.55 ? 'black' : 'white') : r() < 0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012 ? 'gold' : 'white');
+    // On a black-sheep day there are always a few to catch: chance alone left the meadow without any, and the day couldn't be won.
+    const newcomer = () => { const kind = wool(wave); return animal(d.rules.includes('black') && herd.filter(wanted).length < 4 ? 'black' : kind, true); };
     const wanted = (o) => o.kind === 'gold' || (d.rules.includes('black') ? o.kind === 'black' : o.kind === 'white');
     const ink = () => (night > 0.5 ? '#fff3c9' : '#21340c');
     const label = () => k.sub(d.rules.includes('black') ? 'Black sheep only' : n === 1 && k.newbie ? 'Draw a loop around the sheep' : `Day ${n}`);
@@ -125,11 +129,13 @@ export default {
       full = DAY + k.has('clock') * 5 + k.up('clock');
     }
     function start(m) {
-      n = m; tune(); left = full; forgiven = false; got = 0; st = 'play'; path = []; wayX = k.rand() < 0.5 ? -1 : 1; hedges = [];
-      const f0 = field(); for (let go = 0; go < 200 && hedges.length < d.hedges; go++) { const h = { x: f0.x0 + 45 + k.rand() * (f0.x1 - f0.x0 - 90), y: f0.y0 + 60 + k.rand() * (f0.y1 - f0.y0 - 120) }; if (hedges.every((q) => Math.hypot(q.x - h.x, q.y - h.y) > 135)) hedges.push(h); } gone = []; warned = 9; night = 0;
-      const old = herd.filter((o) => o.kind === 'white');
-      herd = [...old.slice(0, d.sheep), ...Array.from({ length: Math.max(0, d.sheep - old.length) }, () => animal(wool(), n > 1)), ...Array.from({ length: d.wolves }, () => animal('wolf', true)), ...Array.from({ length: d.bulls }, () => animal('bull', true))];
-      if (d.rules.includes('black')) herd.forEach((o) => { if (o.kind === 'white' && k.rand() < 0.55) o.kind = 'black'; });
+      n = m; tune(); left = full; forgiven = false; got = 0; st = 'play'; path = []; die = k.dice(`day ${m}`); wave = k.dice(`newcomers ${m}`); wayX = luck() < 0.5 ? -1 : 1; hedges = [];
+      const f0 = field(); for (let go = 0; go < 200 && hedges.length < d.hedges; go++) { const h = { x: f0.x0 + 45 + luck() * (f0.x1 - f0.x0 - 90), y: f0.y0 + 60 + luck() * (f0.y1 - f0.y0 - 120) }; if (hedges.every((q) => Math.hypot(q.x - h.x, q.y - h.y) > 135)) hedges.push(h); } gone = []; warned = 9; night = 0;
+      const kinds = Array.from({ length: d.sheep }, () => wool(die)), old = herd.filter((o) => o.kind === 'white' || o.kind === 'black');
+      if (d.rules.includes('black')) for (let i = 0; i < kinds.length && kinds.filter((x) => x === 'black').length < 5; i++) kinds[i] = 'black';
+      herd = kinds.map((kind) => { const stays = kind !== 'gold' && old.shift(); return stays ? Object.assign(stays, { kind }) : animal(kind, n > 1); }); // whoever is here stays, the rest walk in
+      herd.push(...Array.from({ length: d.wolves }, () => animal('wolf', true)), ...Array.from({ length: d.bulls }, () => animal('bull', true)));
+      die = null;
       if (!k.home) { label(); k.peak('day', n); if (n > 1) k.stage(`Day ${n}`, NEWS[n] || (d.rules.map((r) => WORDS[r]).join(' + ') || 'Faster now'), true); }
     }
     function hurt(text, x, y) {
@@ -160,7 +166,7 @@ export default {
       if (got >= d.need) {
         st = 'clear'; t = 0; path = []; const bonus = Math.ceil(left * (1 + n * 0.2)); k.add(bonus);
         k.pop(W / 2, k.H * 0.5, `Day done! +${bonus}`, ink(), 38); k.sfx.win(); k.buzz('success');
-      } else for (let i = 0; i < m; i++) herd.push(animal(wool(), true));
+      } else for (let i = 0; i < m; i++) herd.push(newcomer());
     }
     function trim() { let len = 0; for (let i = path.length - 1; i > 0; i--) { len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (len > d.rope) { path = path.slice(i); cutOff = true; break; } } }
     function add(p) {
@@ -175,7 +181,7 @@ export default {
     }
     return {
       reset() { started = false; herd = []; flocks = []; hearts = 3; time = 0; chain = chainT = 0; t = 0; start(1); if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i })); },
-      revive() { hearts = Math.max(hearts, 1); left = Math.max(left, 15); path = []; label(); },
+      revive() { hearts = Math.max(hearts, 1); left = Math.max(left, 15); warned = 9; path = []; label(); },
       boosted(id) { const was = full; tune(); left += full - was; if (id === 'heart') hearts++; },
       down(x, y) { if (st === 'play') { path = [[x, y]]; cutOff = false; started = true; } },
       move(x, y) { if (st === 'play' && path.length) { const e = path[path.length - 1]; if (Math.hypot(e[0] - x, e[1] - y) >= 5) moved = time; add([x, y]); } },
@@ -234,10 +240,10 @@ export default {
         for (let i = 0; i < herd.length; i++) for (let j = i + 1; j < herd.length; j++) { const a = herd[i], b = herd[j], dx = b.x - a.x, dy = b.y - a.y, q = Math.hypot(dx, dy) || 1; const m = a.kind === 'wolf' && b.kind === 'wolf' ? 70 : 36; if (q < m) { const p = Math.min((m - q) * Math.min(0.5, dt * 9), 70 * dt); a.x -= (dx / q) * p; a.y -= (dy / q) * p; b.x += (dx / q) * p; b.y += (dy / q) * p; } }
         if (path.length > 2 && !k.has('iron')) for (const o of herd) if (o.kind === 'bull' && path.some((p, i) => i > 0 && i < path.length - 2 && Math.hypot(p[0] - o.x, p[1] - o.y) < 19)) { k.pop(o.x, o.y - 24, 'Snap!', '#c9184a', 30); k.sfx.thud(); k.buzz('heavy'); k.burst(o.x, o.y, k.look.rope, 12); path = []; chain = 0; break; }
         if (path.length > 1 && hedges.length && !k.has('iron')) { const h = hedges.find((q) => path.some((p) => Math.hypot(p[0] - q.x, p[1] - q.y) < 21)); if (h) { k.pop(h.x, h.y - 26, 'Torn!', ink(), 28); k.sfx.thud(); k.buzz('medium'); k.burst(h.x, h.y, ['#2f6b1e', '#4d8f2c'], 10); path = []; chain = 0; } }
-        const lost = herd.filter((o) => o.life <= 0); if (lost.length) { herd = herd.filter((o) => o.life > 0); for (const _ of lost) herd.push(animal(wool(), true)); }
+        const lost = herd.filter((o) => o.life <= 0); if (lost.length) { herd = herd.filter((o) => o.life > 0); for (const _ of lost) herd.push(newcomer()); }
       },
       draw(c) {
-        const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40); meadow(c, L.name, k.H);
+        const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40); meadow(c, `${L.name} ${Math.round(k.top)}`, k.H);
         for (const h of hedges) { c.fillStyle = 'rgba(30,45,10,.22)'; c.beginPath(); c.ellipse(h.x, h.y + 19, 27, 8, 0, 0, TAU); c.fill(); for (const [x, y, r, col] of [[-13, 5, 13, '#2f6b1e'], [13, 5, 13, '#2f6b1e'], [0, -7, 16, '#37791f'], [-5, -11, 6, '#4d8f2c'], [10, -1, 5, '#4d8f2c']]) { c.fillStyle = col; c.beginPath(); c.arc(h.x + x, h.y + y, r, 0, TAU); c.fill(); } }
         const one = (o, grow = 1, fade = 1) => {
           const y = o.y - Math.abs(Math.sin(o.hop)) * 4; c.save(); c.globalAlpha = fade;

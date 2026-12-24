@@ -1,6 +1,6 @@
 # Putting a game in the App Store
 
-`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. The store script comes from Orbit; `register` and `leaderboards` are new here and haven't met Apple yet, so read their log the first time.
+`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. The store script comes from Orbit; every step but `unlock` and the ones for events and purchases has run for these games.
 
 Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-apple.md`.
 
@@ -24,7 +24,11 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup`). Look at the page in App Store Connect.
 5. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
 
-Release the games one at a time, a few days apart. Several alike from one account in one day look like spam to Apple (guideline 4.3).
+A better build while the old one still waits for review: raise `build`, `UPLOAD=1` with `STEPS=check`, then `UPLOAD=0` with `STEPS=withdraw listing leaderboards attach check`, look at the page, then `STEPS=submit`. It goes to the end of the queue. `withdraw` does nothing when Apple is already looking at it, or when the new build isn't ready.
+
+From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until then upload warning 90725 is harmless.
+
+Release the games one at a time: the next one only after Apple's yes to the one before, and about a week later. Several alike from one account in one day look like spam to Apple (guideline 4.3).
 
 ## Privacy answers
 We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data, other diagnostic data. Which are linked to the person: `docs/setup-admob-apple.md`, E4.

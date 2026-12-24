@@ -28,17 +28,36 @@ export function keep(key, value) {
 }
 export async function restore() {
   if (!isNative) return;
-  try {
+  const bring = async () => {
     const { keys } = await plugin('Preferences').keys();
     for (const key of keys) if (localStorage.getItem(key) === null) { const { value } = await plugin('Preferences').get({ key }); if (value !== null) localStorage.setItem(key, value); }
-  } catch { /* first start, or nothing to bring back */ }
+  };
+  try { await within(3000, bring(), 'storage'); } catch { /* first start, nothing to bring back, or no answer: the game starts anyway */ }
 }
 
-export async function init() {
+// What the game wants to know: somebody is signed in, something lies over the game, and whether this is a quiet moment.
+let game = { signedIn() {}, cover() {}, quiet: () => true };
+export async function init(hooks) {
+  game = { ...game, ...hooks };
   if (!isNative || started) return;
   started = true;
-  plugin('GameCenter').signIn().then((r) => { signedIn = r.signedIn; say(`Game Center: ${signedIn}`); }).catch(() => {});
+  const center = plugin('GameCenter').signIn();
+  under(center);
+  center.then((r) => { signedIn = r.signedIn; say(`Game Center: ${signedIn}`); if (signedIn) game.signedIn(); }).catch(() => {});
+  plugin('GameCenter').addListener('away', () => game.cover()).catch(() => {}); // notification centre, control centre, a call
+  // An ad that turns up late lies over a round that has begun: the round waits.
+  for (const event of ['interstitialAdShowed', 'onRewardedVideoAdShowed']) plugin('AdMob').addListener(event, () => game.cover()).catch(() => {});
   startAds();
+}
+
+// Apple's and Google's sheets come when they like. As long as one is being asked for, look whether it lies over the game.
+async function under(sheet) {
+  let open = true;
+  sheet.catch(() => {}).finally(() => { open = false; });
+  for (let i = 0; open && i < 300; i++) { // a minute and a half: after that nobody is coming any more
+    if (await plugin('GameCenter').covered().then((r) => r.covered, () => false)) game.cover();
+    await wait(300);
+  }
 }
 
 // Google's services sometimes don't answer at all. Then waiting has to end too.
@@ -55,7 +74,12 @@ async function startAds() {
     say('ads: asking for consent');
     try {
       c = await within(15000, ad.requestConsentInfo(), 'consent');
-      if (!c.canRequestAds && c.isConsentFormAvailable) c = await ad.showConsentForm();
+      if (!c.canRequestAds && c.isConsentFormAvailable) {
+        while (!game.quiet()) await wait(400); // never in the middle of a round
+        const form = ad.showConsentForm();
+        under(form);
+        c = await form;
+      }
     } catch (e) {
       say(`consent check failed: ${e?.message}`);
       if (!ADS.test) throw e; // real ads never without an answer
@@ -86,40 +110,48 @@ async function load(kind) {
 // Coming back after a while: fetch fresh ads before anybody asks for one.
 globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden && canAsk) for (const kind of Object.keys(ready)) if (ready[kind] && stale(loadedAt[kind])) load(kind); });
 
+// If Google's "closed" never arrives, the first touch that reaches the game says the same: there is no ad in the way any more.
+// `seen.at` is when it came up. An impatient tap before that doesn't count for a while: the ad may only be slow.
+const touched = (seen) => new Promise((done) => {
+  const from = Date.now(), on = () => { if (Date.now() > (seen.at ? seen.at + 1000 : from + 4000)) { removeEventListener('pointerdown', on, true); done(); } };
+  addEventListener('pointerdown', on, true);
+});
+
 export async function interstitial(toast) {
   if (!isNative) { toast('An ad would play here'); await wait(900); return true; }
   if (!ready.interstitial) return false;
-  const ad = plugin('AdMob');
+  const ad = plugin('AdMob'), seen = { at: 0 };
   let subs = [];
   try {
     let closed;
     const done = new Promise((r) => { closed = r; });
-    subs = [await ad.addListener('interstitialAdDismissed', closed), await ad.addListener('interstitialAdFailedToShow', closed)];
-    await ad.showInterstitial();
-    await done;
+    subs = [await ad.addListener('interstitialAdShowed', () => { seen.at = Date.now(); }), await ad.addListener('interstitialAdDismissed', closed), await ad.addListener('interstitialAdFailedToShow', closed)];
+    await Promise.race([ad.showInterstitial().then(() => done), touched(seen)]);
     return true;
   } catch { return false; } finally { subs.forEach((s) => s.remove()); load('interstitial'); }
 }
 
 export const rewardedReady = () => !isNative || ready.rewarded;
 
+// 'earned', 'closed' before the end, or 'failed' when there was none to see.
 export async function rewarded(toast) {
-  if (!isNative) { toast('An ad would play here'); await wait(900); return true; }
-  if (!ready.rewarded) return false;
-  const ad = plugin('AdMob');
+  if (!isNative) { toast('An ad would play here'); await wait(900); return 'earned'; }
+  if (!ready.rewarded) return 'failed';
+  const ad = plugin('AdMob'), seen = { at: 0 };
   let earned = false, subs = [];
   try {
     let closed;
     const done = new Promise((r) => { closed = r; });
     subs = [
+      await ad.addListener('onRewardedVideoAdShowed', () => { seen.at = Date.now(); }),
       await ad.addListener('onRewardedVideoAdReward', () => { earned = true; }),
       await ad.addListener('onRewardedVideoAdDismissed', closed),
       await ad.addListener('onRewardedVideoAdFailedToShow', closed),
     ];
     ad.showRewardVideoAd().catch(closed);
-    await done;
-    return earned;
-  } catch { return false; } finally { subs.forEach((s) => s.remove()); load('rewarded'); }
+    await Promise.race([done, touched(seen)]);
+    return earned ? 'earned' : seen.at ? 'closed' : 'failed';
+  } catch { return 'failed'; } finally { subs.forEach((s) => s.remove()); load('rewarded'); }
 }
 
 export function haptic(kind = 'light') {
@@ -139,6 +171,9 @@ export async function share(message) {
   try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return 'failed'; }
 }
 
+// Opens in Safari, outside the game.
+export const openLink = (url) => { globalThis.open(url, '_blank'); };
+
 // Game Center. `best` and `daily` are the two leaderboards every game has.
 export const hasBoards = () => signedIn;
 export const showBoards = () => plugin('GameCenter').show().catch(() => {});
@@ -154,7 +189,7 @@ export const privacyChoices = () => choices;
 export const openPrivacyChoices = () => plugin('AdMob').showPrivacyOptionsForm().catch(() => {});
 
 // One reminder a day for the next week, from tomorrow. Whoever stays away longer isn't bothered any more.
-export async function remind(on, name) {
+export async function remind(on, name, news) {
   if (!isNative) return false;
   const n = plugin('LocalNotifications'), ids = [1, 2, 3, 4, 5, 6, 7];
   try {
@@ -162,7 +197,7 @@ export async function remind(on, name) {
     if (!on) return true;
     if ((await n.requestPermissions()).display !== 'granted') return false;
     const at = (days) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(18, 20, 0, 0); return d; };
-    await n.schedule({ notifications: ids.map((id) => ({ id, title: name, body: "Today's run is new. Everyone gets the same one.", schedule: { at: at(id) } })) });
+    await n.schedule({ notifications: ids.map((id) => ({ id, title: name, body: `${news[0].toUpperCase()}${news.slice(1)}, the same for everyone.`, schedule: { at: at(id) } })) });
     return true;
   } catch { return false; }
 }

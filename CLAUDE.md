@@ -19,9 +19,9 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 - `src/kit.js` is the engine, `src/games/*.js` one file per game, `src/native.js` ads, haptics and sharing. `apps.json` has names, versions and ad ids.
 - Without `ads` in `apps.json` a game uses Google's public test ads. Never ship that, and never tap your own real ads.
 - `src/progress.js` has the goals and levels. Every game needs something new within 30 seconds and at every stage after that; the tests check it.
-- Boosts last one round, upgrades stay. Today's run ignores upgrades and unlocks, so that it's equal for everyone. After a change, look at the pacing: `PACE=1 npm test` prints the rounds in which a typical player gets something new.
+- Boosts last one round, upgrades stay. Today's run ignores upgrades and unlocks, and chance comes from `k.dice(what)` instead of `Math.random`, so that it's equal for everyone. Use one die for each thing: what a player does with one must not change another. After a change, look at the pacing: `PACE=1 npm test` prints the rounds in which a typical player gets something new.
 - `g.jump(n)` starts at a later stage, for pictures and tests only.
-- `native/game-center` is our own plugin. `store/<game>/` has the store page. Releasing: `docs/release.md`.
+- `native/game-center` is our own plugin: rankings, the star question, and telling the game that something of Apple's covers it. `store/<game>/` has the store page. Releasing: `docs/release.md`.
 - Saves go through `repair`, `amounts` and `number` in `src/progress.js`: an update must be able to open what people have. On the phone everything is kept twice (`keep`, `restore` in `src/native.js`), because iOS may empty a web view's storage.
 - `scripts/csp.mjs` lets a page run only the script it was built with. Whoever adds a script changes the page before `lock`.
 - Icons and launch screens come from `scripts/icons.mjs`: one big character each. On a Mac the browser scripts need `NODE_PATH` to a folder with Playwright. Look at every game in the iPhone simulator before a release: the camera cutout hides mistakes a browser never shows. The iOS 26.3 simulator on this Mac draws every emoji as a boxed "?", also in Safari: not our bug.
@@ -30,6 +30,8 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 
 ## Checking your work
 - `npm test`: rules, and bots that play every game. `npm run build && node scripts/look.mjs`: touch run and pictures in `shots/`. Look at them.
+- `node scripts/people.mjs`: what people really do, like leaving in the middle, tapping twice, or coming back after midnight. `node scripts/phone.mjs`: a pretend iPhone with ads, consent form, Game Center and interruptions. Run both after any change to `src/kit.js` or `src/native.js`, and not next to other heavy work: on an overloaded computer clicks time out.
+- For the simulator only, before `node scripts/ios.mjs <game>`: `PA_TESTADS=1` (Google's test ads, safe to tap), `PA_TOUCHES=1` (logs every touch), `PA_SEED='{…}'` (starts as a returning player). Never upload such a build.
 - `node scripts/monkey.mjs`: random fingers on every game, and broken saves. `node scripts/stages.mjs`: can every stage be beaten? Run both after a change to a game.
 - `node scripts/watch.mjs <game> <stage>` films an autopilot in real time: look at the film after every change to how things move. `node scripts/jitter.mjs` finds what trembles, jumps or gets stuck. Bots may only do what a finger on a phone can do: a bot that drew outside the screen once hid that sheep got stuck at the edge.
 - `node scripts/balance.mjs [game]`: how long rounds last for a beginner, a regular and an expert. Run it after any change to difficulty.

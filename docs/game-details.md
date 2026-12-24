@@ -164,7 +164,7 @@ Copied from the code. `at` is the stage or rank from which something appears, `m
     { id: "slow", name: "Slow motion", text: "Shapes move 35% slower", max: 2, at: 2 },
     { id: "nails", name: "Pliers", text: "One nail less", max: 1, at: 3 },
     { id: "ghost", name: "Good memory", text: "Shapes stay visible longer", max: 1, at: 5 },
-    { id: "dot", name: "Centre dot", text: "Shows the balance point", max: 1, at: 8 },
+    { id: "dot", name: "Center dot", text: "Shows the balance point", max: 1, at: 8 },
   ],
   upgrades: [
     { id: "hand", name: "Practice", text: "More room for error" },

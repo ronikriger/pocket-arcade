@@ -21,7 +21,7 @@ export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);
-  Object.assign(k, { run: {}, stages: [], look: game.looks[0], dailyRand: () => kit.rng(4242), boosts: {}, has: (b) => k.boosts[b] || 0, up: () => upgrades,
+  Object.assign(k, { run: {}, stages: [], look: game.looks[0], dice: (what) => kit.rng(kit.seedOf(`${id} ${mode === 'daily' ? 'today' : seed} ${what}`)), boosts: {}, has: (b) => k.boosts[b] || 0, up: () => upgrades,
     stage(name, line, pick) {
       k.stages.push([Math.round(k.time), name]);
       const b = pick && k.playing && progress.offer(game.boosts, k.boosts, level, k.rand)[0];

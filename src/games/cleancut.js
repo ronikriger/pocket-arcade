@@ -43,7 +43,7 @@ export const margin = (n) => (n < 4 ? 12 : Math.max(1.5, 10 * 0.981 ** n));
 export const points = (off) => Math.round(clamp(100 - off * 6, 0, 100));
 export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11)); // 0: no hurry yet
 
-const TWISTS = { spin: 'It turns', ratio: 'Not half any more', drift: 'It won’t hold still', nails: 'Don’t hit the nails', ghost: 'Look, then remember', cover: 'Something is in the way', jelly: 'Wobbly as jelly' };
+const TWISTS = { spin: 'It turns', ratio: 'Not half anymore', drift: 'It won’t hold still', nails: 'Don’t hit the nails', ghost: 'Look, then remember', cover: 'Something is in the way', jelly: 'Wobbly as jelly' };
 const ORDER = [[], ['ratio'], ['spin'], ['nails'], ['drift'], ['ghost'], ['cover'], ['jelly']];
 export const SPAN = 6;
 
@@ -64,7 +64,7 @@ export default {
   id: 'cleancut', name: 'Clean Cut', tag: 'One swipe. Two perfect halves.', hint: 'Swipe across the shape',
   font: { name: 'Bricolage', url: font },
   theme: { bg: '#14694f', ink: '#ffffff', accent: '#ffd23f', accentInk: '#123c2f', edge: '#c99a10', r: '8px', veil: 'rgba(8,58,43,.88)' },
-  modes: [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's five", daily: true }],
+  modes: [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's five", daily: true }], news: 'five new shapes are ready',
   par: 45,
   unit: 'stage',
   goals: [
@@ -84,7 +84,7 @@ export default {
     { id: "slow", icon: "🐌", name: "Slow motion", text: "Shapes move 35% slower", max: 2, at: 2 },
     { id: "nails", icon: "🔧", name: "Pliers", text: "One nail less", max: 1, at: 3 },
     { id: "ghost", icon: "🧠", name: "Good memory", text: "Shapes stay visible longer", max: 1, at: 5 },
-    { id: "dot", icon: "🎯", name: "Centre dot", text: "Shows the balance point", max: 1, at: 8 },
+    { id: "dot", icon: "🎯", name: "Center dot", text: "Shows the balance point", max: 1, at: 8 },
   ],
   upgrades: [
     { id: "hand", icon: "📐", name: "Practice", text: "More room for error" },
@@ -102,6 +102,8 @@ export default {
     const allowed = (i) => margin(i) * (1 + k.has('hand') * 0.16 + k.up('hand') * 0.04), hurry = (i) => (seconds(i) ? seconds(i) + k.has('clock') * 2 + k.up('clock') * 0.25 : 0);
     let slash = null, tries, r, n, shape, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null, kind = 0, ideal = null;
     const calm = () => 1 - k.has('slow') * 0.35;
+    // Today's five can be left and taken up again: what has been cut is kept.
+    const kept = () => { const was = k.store.get('five', null); return was?.day === dayNumber() && Array.isArray(was.marks) ? was.marks.filter(Number.isFinite).slice(0, DAILY - 1) : []; };
     const cy = () => (k.home ? k.slot.y : k.H * 0.54);
     const has = (x) => twist.includes(x);
     function twists() {
@@ -116,6 +118,7 @@ export default {
     const turned = () => shape.map(spot());
     function fresh(quiet) {
       const s = Math.floor(n / SPAN);
+      if (k.mode === 'daily') r = k.dice(`shape ${n}`);
       twist = twists(); angle = dx = clock = 0; card = has('cover') ? { x: (r() - 0.5) * 90, y: (r() - 0.5) * 110, a: r() * 3 } : null; line = halves = ideal = null; nails = [];
       if (k.home || n === 0) twist = [];
       share = has('ratio') ? [30, 40, 25, 35][Math.floor(r() * 4)] : 50;
@@ -132,7 +135,7 @@ export default {
       const paper = k.look.paper; color = paper[Math.floor(r() * paper.length)];
       st = 'in'; t = 0; left = k.mode === 'daily' ? 0 : hurry(n);
       if (!k.playing) return;
-      if (k.mode === 'daily') { k.sub(`${n + 1} of ${DAILY}${twist[0] ? `: ${TWISTS[twist[0]]}` : ''}`); if (twist[0]) k.pop(W / 2, cy() + 200, TWISTS[twist[0]], '#ffd23f', 26); }
+      if (k.mode === 'daily') { k.sub(`${n + 1} of ${DAILY}${twist[0] ? `: ${TWISTS[twist[0]]}` : ''}`); if (twist[0] && !quiet) k.pop(W / 2, cy() + 200, TWISTS[twist[0]], '#ffd23f', 26); }
       else {
         k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `, ${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
         if (n === 12 && !quiet) k.pop(W / 2, cy() + 205, 'Now against the clock', '#ffd23f', 24);
@@ -144,13 +147,14 @@ export default {
     function lose(text) {
       if (tries > 0 && k.mode !== 'daily') { tries--; streak = 0; st = 'cut'; t = 0; k.sfx.thud(); k.buzz('medium'); k.pop(W / 2, cy() - 170, 'Free miss used', '#ffd23f', 22); k.pop(W / 2, cy() - 204, text, '#fff', 28); return; }
       dead = true; why = text; streak = 0; st = 'cut'; t = 0; k.sfx.fail(); k.buzz('error'); k.shake(8); k.pop(W / 2, cy() - 190, text, '#fff', 32); }
+    const mark = (v) => { marks.push(v); k.store.set('five', { day: dayNumber(), marks }); };
     function cut(a, b) {
       const p = turned(), one = side(p, a, b, 1), two = side(p, a, b, -1), A = area(one), B = area(two), pc = (A / (A + B)) * 100;
       if (pc < 2 || pc > 98) return;
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len, off = Math.min(Math.abs(pc - share), Math.abs(100 - pc - share));
       halves = [{ p: one, nx, ny, pc }, { p: two, nx: -nx, ny: -ny, pc: 100 - pc }];
       k.sfx.whoosh(); slash = { a, b, t: 0 };
-      if (nails.map(spot()).some((q) => reach(q, [a, b]) < 7)) { n++; if (k.mode === 'daily') { marks.push(0); st = 'cut'; t = 0; k.sfx.fail(); k.pop(W / 2, cy() - 190, 'Nail!', '#fff', 34); } else lose('Nail!'); return; }
+      if (nails.map(spot()).some((q) => reach(q, [a, b]) < 7)) { n++; if (k.mode === 'daily') { mark(0); st = 'cut'; t = 0; k.sfx.fail(); k.pop(W / 2, cy() - 190, 'Nail!', '#fff', 34); } else lose('Nail!'); return; }
       const great = off < 0.6 + k.has('wide') * 0.3 + k.up('wide') * 0.05, close = off < 2, ok = k.mode === 'daily' || off <= allowed(n);
       if (!ok) { // show where the blade should have gone
         const at = Math.atan2(ny, nx), l1 = solve(p, at, share), l2 = solve(p, at, 100 - share), gap = (l) => reach(a, l) + reach(b, l);
@@ -160,11 +164,12 @@ export default {
       if (great) { k.freeze(0.09); k.shake(9); k.burst(W / 2, cy() - 190, [color, '#fff', '#ffd23f'], 26, 460, 6); k.buzz('success'); } else k.buzz('medium');
       const gain = (great ? 5 + k.has('perfect') * 5 : close ? 3 : 1) + Math.min(Math.max(0, (close ? streak + 1 : 0) - 1), 6);
       k.pop(W / 2, cy() + 205, `Wanted ${share}, got ${(Math.abs(pc - share) < Math.abs(100 - pc - share) ? pc : 100 - pc).toFixed(1)}${k.mode === 'daily' ? `: ${points(off)} points` : `: +${gain}`}`, '#fff', 21);
-      k.pop(W / 2, cy() - 190, great ? 'Perfect!' : close ? 'So close' : off < 4 ? 'Nice' : 'Phew', '#fff', great ? 44 : 32);
+      const top = Math.max(cy() - 212, k.top + 60); // on a small phone below the numbers
+      k.pop(W / 2, top, great ? 'Perfect!' : close ? 'So close' : off < 4 ? 'Nice' : 'Phew', '#fff', great ? 44 : 32);
       streak = close ? streak + 1 : 0;
-      if (k.mode === 'daily') { const v = points(off); marks.push(v); k.add(v); setTimeout(() => k.sfx.note(Math.floor(v / 12)), 120); } else {
+      if (k.mode === 'daily') { const v = points(off); mark(v); k.add(v); setTimeout(() => k.sfx.note(Math.floor(v / 12)), 120); } else {
         k.add((great ? 5 + k.has('perfect') * 5 : close ? 3 : 1) + Math.min(Math.max(0, streak - 1), 6));
-        if (streak > 1) k.pop(W / 2, cy() - 152, `${streak} in a row`, '#ffd23f', 22);
+        if (streak > 1) k.pop(W / 2, top + 36, `${streak} in a row`, '#ffd23f', 22);
         setTimeout(() => k.sfx.note(Math.min(streak * 2 + (great ? 3 : 0), 14)), 120);
       }
       k.count('cuts'); k.peak('streak', streak); if (great) k.count('perfect'); if (nails.length) k.count('nailed', nails.length);
@@ -172,7 +177,12 @@ export default {
     }
     return {
       get linger() { return !!ideal; }, // time to look at the miss
-      reset() { r = k.mode === 'daily' ? k.dailyRand() : k.rand; n = streak = 0; tries = 1; marks = []; dead = false; fresh(); }, // every round forgives one bad cut
+      reset() {
+        r = k.rand; n = streak = kind = 0; tries = 1; marks = []; dead = false; // every round forgives one bad cut
+        if (k.mode === 'daily') { marks = kept(); for (; n < marks.length; n++) fresh(true); k.setScore(marks.reduce((s, v) => s + v, 0)); }
+        fresh();
+      },
+      halfway: () => (kept().length ? `${kept().length + 1} of ${DAILY}` : ''),
       revive() { dead = false; n = Math.max(0, n - 1); fresh(); },
       boosted(id) { if (id === 'again') tries++; fresh(true); },
       update(dt) {

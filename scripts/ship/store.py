@@ -11,6 +11,7 @@
     store.py attach         build and review notes
     store.py submit         send the version, and every new or changed product, to App Review
     store.py unlock         take back a submission that is stuck, so its parts can be edited
+    store.py withdraw       take back a version that still waits for review, to put a newer build in; it queues again
     store.py event          the App Store event in store/event.json, as a draft
     store.py event_submit   send that event to App Review, once the version that has it is out
     store.py creative       upload the page header and search picture (store/creative) and send them to review
@@ -577,9 +578,8 @@ def attach():
         print("  review notes added", "" if before["attributes"] else "(the contact and a test login: by hand, in App Store Connect)")
 
 
-def unlock():
-    app = the_app()
-    for s in every("/v1/reviewSubmissions", **{"filter[app]": app["id"], "filter[state]": "UNRESOLVED_ISSUES,READY_FOR_REVIEW"}):
+def take_back(app, kinds):
+    for s in every("/v1/reviewSubmissions", **{"filter[app]": app["id"], "filter[state]": kinds}):
         call("PATCH", f"/v1/reviewSubmissions/{s['id']}", {"data": {"type": "reviewSubmissions", "id": s["id"], "attributes": {"canceled": True}}})
         for _ in range(30):
             state = call("GET", f"/v1/reviewSubmissions/{s['id']}")["data"]["attributes"]["state"]
@@ -587,6 +587,22 @@ def unlock():
                 break
             time.sleep(10)
         print("took back the submission of", s["attributes"].get("submittedDate"), "->", state)
+
+
+def unlock():
+    take_back(the_app(), "UNRESOLVED_ISSUES,READY_FOR_REVIEW")
+
+
+def withdraw():  # only while it waits: once Apple is looking at it, its answer is worth more
+    pages, app = plan_of("listing.json"), the_app()
+    state = newest_version(app)["attributes"]["appStoreState"]
+    if state != "WAITING_FOR_REVIEW":
+        raise SystemExit(f"Nothing taken back: the newest version is {state}")
+    new = call("GET", "/v1/builds", limit=1, **{"filter[app]": app["id"], "filter[preReleaseVersion.version]": pages["version"], "filter[version]": pages["build"]})["data"]
+    if not new or new[0]["attributes"]["processingState"] != "VALID":
+        raise SystemExit(f"Nothing taken back: build {pages['build']} is not ready at Apple yet")
+    take_back(app, "WAITING_FOR_REVIEW")
+    print("version", newest_version(app)["attributes"]["appStoreState"])
 
 
 def submit():
@@ -715,7 +731,7 @@ def event_submit():
 
 
 if __name__ == "__main__":
-    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, countries, setup, attach, submit, unlock, event, event_submit, creative, place)}
+    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, countries, setup, attach, submit, unlock, withdraw, event, event_submit, creative, place)}
     chosen = sys.argv[1:] or ["check"]
     if any(s not in steps for s in chosen):
         raise SystemExit(__doc__)

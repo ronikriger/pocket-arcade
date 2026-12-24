@@ -11,9 +11,22 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         CAPPluginMethod(name: "signIn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "submit", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "askForReview", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "askForReview", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "covered", returnType: CAPPluginReturnPromise)
     ]
     private var waiting: CAPPluginCall?
+
+    /// The notification centre, the control centre, a call: the game is still on the screen, but nobody can play it. A web page isn't told about that.
+    override public func load() {
+        for name in [UIScene.willDeactivateNotification, UIApplication.willResignActiveNotification] { // the second one for apps without scenes
+            NotificationCenter.default.addObserver(self, selector: #selector(away), name: name, object: nil)
+        }
+    }
+
+    @objc private func away() {
+        CAPLog.print("game: something came in between")
+        notifyListeners("away", data: [:])
+    }
 
     @objc public func signIn(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -51,6 +64,13 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
 
     public func gameCenterViewControllerDidFinish(_ screen: GKGameCenterViewController) {
         screen.dismiss(animated: true)
+    }
+
+    /// Whether something of Apple's or Google's lies over the game right now: a sign-in sheet, the consent form, an ad.
+    @objc public func covered(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve(["covered": self.bridge?.viewController?.presentedViewController != nil])
+        }
     }
 
     @objc public func askForReview(_ call: CAPPluginCall) {

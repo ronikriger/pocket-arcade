@@ -6,13 +6,17 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 const id = process.argv[2], apps = JSON.parse(readFileSync('apps.json', 'utf8')), app = apps.games[id];
 if (!app) throw new Error(`Which game? ${Object.keys(apps.games).join(', ')}`);
+if (process.env.PA_TESTADS) delete app.ads; // Google's public test ads, to watch some in the simulator
 const root = `build/${id}`, bundle = `${apps.bundlePrefix}.${id}`;
+rmSync('node_modules/pa-game-center', { recursive: true, force: true }); cpSync('native/game-center', 'node_modules/pa-game-center', { recursive: true }); // npm keeps a copy: an old one once hid a repair
 rmSync(root, { recursive: true, force: true });
 mkdirSync(`${root}/www`, { recursive: true });
 let html = readFileSync(`dist/${id}/index.html`, 'utf8');
 if (app.ads) html = html.replace('<body>', () => `<body><script>globalThis.PA_ADS=${JSON.stringify({ interstitial: app.ads.interstitial, rewarded: app.ads.rewarded, test: false })}</script>`);
 if (app.appleId) html = html.replace('<body>', () => `<body><script>globalThis.PA_STORE=${JSON.stringify(app.appleId)}</script>`);
 if (process.env.PA_DEBUG) html = html.replace('<body>', () => '<body><script>globalThis.PA_DEBUG=1</script>'); // shows on the screen what the ads are doing
+if (process.env.PA_SEED) html = html.replace('<body>', () => `<body><script>if (!sessionStorage.seeded) { sessionStorage.seeded = 1; for (const [k, v] of Object.entries(${process.env.PA_SEED})) localStorage.setItem(k, JSON.stringify(v)); }</script>`); // starts as somebody who has played before
+if (process.env.PA_TOUCHES) html = html.replace('<body>', () => `<body><script>for (const t of ['pointerdown','pointerup','pointercancel','click','blur','focus','visibilitychange']) addEventListener(t, (e) => console.log('touch', t, e.target?.className ?? 'window', document.hidden, globalThis.app?.state), true)</script>`); // writes every touch into the log
 writeFileSync(`${root}/www/index.html`, lock(html));
 cpSync('package.json', `${root}/package.json`);
 writeFileSync(`${root}/capacitor.config.json`, JSON.stringify({ appId: bundle, appName: app.name, webDir: 'www', backgroundColor: app.bg, ios: { contentInset: 'never', scrollEnabled: false } }, null, 1));
@@ -25,6 +29,7 @@ const BUYERS = `cstr6suwn9 4fzdc2evr5 2fnua5tdw4 ydx93a7ass p78axxw29g v72qych5u
   t38b2kh725 7ug5zh24hu gta9lk7p23 vutu7akeur y5ghdn5j9k v9wttpbfk9 n38lu8286q 47vhws6wlr kbd757ywx3 9t245vhmpl
   a2p9lx4jpn 22mmun2rn5 44jx6755aq k674qkevps 4468km3ulz 2u9pt9hc89 8s468mfl3y klf5c3l5u5 ppxm28t8ap kbmxgpxpgc
   uw77j35x4d 578prtvx9j 4dzt52r2t5 tl55sbb4fm c3frkrj4fj e5fvkxwrpn 8c4e2ghe7u 3rd42ekr43 97r2b46745 3qcr597p9d`.split(/\s+/);
+const [red, green, blue] = [1, 3, 5].map((i) => parseInt(app.bg.slice(i, i + 2), 16)), bright = red * 0.3 + green * 0.59 + blue * 0.11; // the clock has to be readable, whatever the phone's own mode
 const edit = (file, change) => { const path = `${root}/ios/App/${file}`, was = readFileSync(path, 'utf8'), now = change(was); if (was === now) throw new Error(`${file}: nothing changed, Capacitor's template is different now`); writeFileSync(path, now); };
 edit('App/Info.plist', (s) => s
   .replace(/\s*<string>UIInterfaceOrientation(Landscape\w+|PortraitUpsideDown)<\/string>/g, '')
@@ -35,6 +40,8 @@ edit('App/Info.plist', (s) => s
 	<array>${BUYERS.map((b) => `<dict><key>SKAdNetworkIdentifier</key><string>${b}.skadnetwork</string></dict>`).join('')}</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyle${bright < 128 ? 'LightContent' : 'DarkContent'}</string>
 	<key>LSRequiresIPhoneOS</key>`));
 edit('App.xcodeproj/project.pbxproj', (s) => s
   .replaceAll('TARGETED_DEVICE_FAMILY = "1,2"', 'TARGETED_DEVICE_FAMILY = 1')
