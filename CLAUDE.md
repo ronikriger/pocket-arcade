@@ -4,7 +4,8 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 
 ## Before you change anything
 - What people have now: nothing yet. Update this line with every release.
-- Next: launch Loop the Sheep, then the others a few days apart. Done: the key, the site in `site/`, AdMob ids of all five, consent message (Loop the Sheep only: add each game to it in AdMob before its release), privacy answers of Loop the Sheep. Not sold in the EU or mainland China for now. Waiting for Roni: the review contact.
+- Loop the Sheep 1.0 (build 2) went to App Review on December 23, 2026 and goes live by itself after a yes. Then: link it in AdMob and verify app-ads.txt (`docs/setup-admob-apple.md`, H).
+- The other four exist at Apple with ads, consent message and review contact. Still to do for each: category, content rights, price, countries (not the EU or mainland China for now), no Mac version, privacy answers, upload, submit. A few days apart.
 - Roni said on December 23, 2026 that all five may be created and submitted without asking again, each once it is really finished. Spend money only when Roni says so.
 - Keys (`*.p8`, `.env`) stay out of chat, logs and commits. This repo is public: everything pushed can be read by anyone.
 
