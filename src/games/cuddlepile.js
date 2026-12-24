@@ -179,7 +179,7 @@ export default {
           b.age += dt; if (b.sent && b.age > 1) { b.sent = false; aimed = 0; } b.squash = Math.max(0, b.squash - dt * 1.6);
           b.out = b.age > 1 && Math.hypot(b.x, b.y) + rad(b) > ring + 3 ? b.out + dt : 0; danger = Math.max(danger, b.out);
         }
-        if (danger > 0.35 && close <= 0 && state === 'play') { close = 3; const b = balls.find((q) => q.out === danger); if (b) { k.pop(cx + b.x, cy() + b.y - 30, 'Too cold out here!', '#e8432e', 20); k.buzz('medium'); k.sfx.tick(); } }
+        if (danger > 0.35 && close <= 0 && state === 'play') { close = 3; const b = balls.find((q) => q.out === danger); if (b) { k.pop(cx + b.x, Math.max(cy() + b.y - rad(b) - 20, k.top + 86), 'Too cold out here!', '#e8432e', 20); k.buzz('medium'); k.sfx.tick(); } }
         if (danger > now.patience && state === 'play') { const b = balls.find((q) => q.out === danger); if (b) k.blame(cx + b.x, cy() + b.y); }
         if (danger > now.patience && state === 'play') { k.sfx.fail(); k.shake(12); k.buzz('error'); k.over({ cause: 'Somebody froze outside the ring', note: `Night ${nightNo}` }); }
       },

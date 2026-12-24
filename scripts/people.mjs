@@ -42,6 +42,13 @@ const tests = {
     const p = await open(id); await begin(p); await p.evaluate(() => { globalThis.app.k.add(500); globalThis.app.k.over({ cause: 'x' }); }); await wait(150); await p.click('.back'); await wait(200);
     if (!((await got(p, id, 'coins')) > 0) || !(await got(p, id, 'progress'))) return 'no coins or experience for the round';
   },
+  async 'the sound rests while the game is away, and comes back'(id) {
+    const p = await open(id, { '.games': 9 }), sound = () => p.evaluate(() => globalThis.sound?.state);
+    await p.evaluate(() => { const A = window.AudioContext; window.AudioContext = class extends A { constructor() { super(); globalThis.sound = this; } }; });
+    await p.click('.home .btn'); await wait(300); if ((await sound()) !== 'running') return `playing: ${await sound()}`;
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); await wait(300); if ((await sound()) !== 'suspended') return `away: ${await sound()}`;
+    await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await wait(300); if ((await sound()) !== 'running') return `back: ${await sound()}`;
+  },
   async 'iOS closes the app in the background'(id) {
     const p = await open(id); await begin(p); await p.evaluate(() => globalThis.app.k.add(640)); await hide(p); await p.reload(); await wait(350);
     if (keeps(id) ? !(await buttons(p)).includes('Continue') : (await got(p, id, 'best.main')) !== 640) return 'the score is gone';

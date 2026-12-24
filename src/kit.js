@@ -75,8 +75,10 @@ export function nextStreak(saved, today) {
 
 let ac;
 const wakeAudio = () => {
-  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch { /* no sound here */ }
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume()?.catch?.(() => {}); } catch { /* no sound here */ }
 };
+// After a call or another app, iOS sometimes says the sound is running and plays nothing. Stopping and starting it ourselves prevents that.
+const restAudio = (rest) => { if (!ac) return; if (rest) ac.suspend()?.catch?.(() => {}); else wakeAudio(); };
 const SCALE = [0, 2, 4, 7, 9];
 function tone(freq, { to = freq, time = 0.12, type = 'triangle', vol = 0.16, wait = 0 } = {}) {
   if (!ac || ac.state !== 'running' || store.get('muted', false)) return;
@@ -633,6 +635,7 @@ export function mount(game, { onExit } = {}) {
     state = 'paused'; show('paused');
   }
   const hide = () => {
+    restAudio(document.hidden);
     if (document.hidden) { save(); pause(); } else if (state === 'home' && !$('.home').hidden && shownDay !== dayNumber()) home(); // the next morning there is a new run
   };
   // Leaving in the middle keeps the round where the game can save it, and counts it where it can't. Also from the pause and while choosing a boost.
