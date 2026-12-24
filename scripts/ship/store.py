@@ -537,11 +537,17 @@ def setup():
     first = call("GET", "/v1/apps", **{"filter[bundleId]": "com.ronikriger.loopsheep"})["data"][0]
     wanted, have = territories(first), territories(app)
     if have is None:
+        if not wanted:
+            raise SystemExit("Loop the Sheep has no countries to copy")
+        # Apple wants every country named, also the ones where the game isn't sold.
+        world = sorted(t["id"] for t in every("/v1/territories"))
         create("appAvailabilities", {"availableInNewTerritories": False}, api=2, app=ref("apps", app["id"]),
-               territoryAvailabilities={"data": [{"type": "territoryAvailabilities", "id": f"${{{t}}}"} for t in wanted]},
-               included=[{"type": "territoryAvailabilities", "id": f"${{{t}}}", "attributes": {"available": True}, "relationships": {"territory": ref("territories", t)}} for t in wanted])
+               territoryAvailabilities={"data": [{"type": "territoryAvailabilities", "id": f"${{{t}}}"} for t in world]},
+               included=[{"type": "territoryAvailabilities", "id": f"${{{t}}}", "attributes": {"available": t in wanted}, "relationships": {"territory": ref("territories", t)}} for t in world])
         have = territories(app)
-    print(f"  sold in {len(have)} countries,", "the same as Loop the Sheep" if have == wanted else f"but Loop the Sheep in {len(wanted)}")
+    if have != wanted:
+        raise SystemExit(f"Sold in {len(have or [])} countries, but Loop the Sheep in {len(wanted or [])}")
+    print(f"  sold in {len(have)} countries, the same as Loop the Sheep")
 
 
 def attach():
