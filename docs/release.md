@@ -22,7 +22,8 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
 3. `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
 4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup`). Look at the page in App Store Connect.
-5. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
+5. A new game: put it on the website too (`site/public/`), every store page links there.
+6. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
 
 A better build while the old one still waits for review: raise `build`, `UPLOAD=1` with `STEPS=check`, then `UPLOAD=0` with `STEPS=withdraw listing leaderboards attach check`, look at the page, then `STEPS=submit`. It goes to the end of the queue. `withdraw` does nothing when Apple is already looking at it, or when the new build isn't ready.
 
@@ -32,3 +33,7 @@ Release the games one at a time: the next one only after Apple's yes to the one 
 
 ## Privacy answers
 We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data, other diagnostic data. Which are linked to the person: `docs/setup-admob-apple.md`, E4.
+
+## Ideas for an update
+- Whoever picks another look still gets the original colour on the result and boost screens (`veil` in each game's theme).
+- Help goes through GitHub issues, which needs an account there. An email address of its own would be easier for players.
