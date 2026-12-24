@@ -6,6 +6,7 @@
     store.py leaderboards   the two Game Center rankings: best score, and today's run
     store.py products       names, prices, free trial and review pictures of everything you sell
     store.py listing        version number, age rating, name, description, keywords and pictures in every language
+    store.py contact        the review contact from Orbit's page, for every game
     store.py attach         build and review notes
     store.py submit         send the version, and every new or changed product, to App Review
     store.py unlock         take back a submission that is stuck, so its parts can be edited
@@ -457,6 +458,31 @@ def review_detail(version_id):
     return found and found.get("data")
 
 
+def contact():
+    """Roni's review contact, from Orbit's page to every game. These logs are public: no value and no answer of Apple's is printed."""
+    fields = ("contactFirstName", "contactLastName", "contactPhone", "contactEmail")
+    orbit = {"id": "6775461355"}
+    details = (review_detail(v["id"]) for v in every(f"/v1/apps/{orbit['id']}/appStoreVersions", **{"filter[platform]": "IOS"}))
+    known = next((d["attributes"] for d in details if d and all(d["attributes"].get(f) for f in fields)), None)
+    if not known:
+        raise SystemExit("Orbit has no complete review contact")
+    wanted = {f: known[f] for f in fields} | {"demoAccountRequired": False}
+    for folder in sorted((ROOT / "store").iterdir()):
+        bundle = json.loads((folder / "listing.json").read_text(encoding="utf-8"))["bundleId"]
+        app = call("GET", "/v1/apps", **{"filter[bundleId]": bundle})["data"][0]
+        version = draft_version(app)
+        have = review_detail(version["id"])
+        try:
+            if have:
+                call("PATCH", f"/v1/appStoreReviewDetails/{have['id']}", {"data": {"type": "appStoreReviewDetails", "id": have["id"], "attributes": wanted}})
+            else:
+                create("appStoreReviewDetails", wanted, appStoreVersion=ref("appStoreVersions", version["id"]))
+        except SystemExit:
+            raise SystemExit(f"{folder.name}: Apple refused the contact") from None
+        now = review_detail(version["id"])["attributes"]
+        print(" ", folder.name, "contact filled in" if all(now.get(f) == known[f] for f in fields) and not now.get("demoAccountRequired") else "NOT complete")
+
+
 def attach():
     pages, app = plan_of("listing.json"), the_app()
     version = draft_version(app)
@@ -622,7 +648,7 @@ def event_submit():
 
 
 if __name__ == "__main__":
-    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, attach, submit, unlock, event, event_submit, creative, place)}
+    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, attach, submit, unlock, event, event_submit, creative, place)}
     chosen = sys.argv[1:] or ["check"]
     if any(s not in steps for s in chosen):
         raise SystemExit(__doc__)
