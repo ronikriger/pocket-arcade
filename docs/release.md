@@ -11,7 +11,7 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 
 ## Once per game
 1. `GAME=<game>`, `UPLOAD=0`, `STEPS=register`: the bundle ID `com.ronikriger.<game>` with Game Center.
-2. Roni, in App Store Connect: New App with that bundle ID and the name from `store/<game>/listing.json`; price free; category Games; privacy answers (below); a contact under App Review Information.
+2. Roni, in App Store Connect: New App with that bundle ID and the name from `store/<game>/listing.json`; privacy answers (below), published; under Pricing and Availability no Mac version. The rest comes from `STEPS=contact` (review contact, copied from Orbit) and `STEPS=setup` (category, content rights, free, the same countries as Loop the Sheep).
 3. Roni, in AdMob: an iOS app with one interstitial and one rewarded ad unit, and the European consent message under Privacy & messaging. The three ids go into `apps.json`:
    `"ads": { "app": "ca-app-pub-…~…", "interstitial": "ca-app-pub-…/…", "rewarded": "ca-app-pub-…/…" }`
 
@@ -21,7 +21,7 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 1. Raise `version` and `build` in `apps.json` and in `store/<game>/listing.json`. After the first version, add `whatsNew`.
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
 3. `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
-4. `UPLOAD=1`, `STEPS=listing leaderboards attach`. Look at the page in App Store Connect.
+4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup`). Look at the page in App Store Connect.
 5. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
 
 Release the games one at a time, a few days apart. Several alike from one account in one day look like spam to Apple (guideline 4.3).
