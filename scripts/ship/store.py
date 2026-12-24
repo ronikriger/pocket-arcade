@@ -47,8 +47,8 @@ LIMITS = {
 
 # --- talking to Apple ---------------------------------------------------------
 
-def token(cache={}):
-    if cache.get("exp", 0) - time.time() < 120:
+def token(cache={}, fresh=False):
+    if fresh or cache.get("exp", 0) - time.time() < 120:
         now = int(time.time())
         cache["exp"] = now + 1000
         cache["jwt"] = jwt.encode(
@@ -61,10 +61,14 @@ def token(cache={}):
 
 
 def call(method, path, body=None, ok_missing=False, **params):
-    url = path if path.startswith("http") else API + path
+    url, refused = path if path.startswith("http") else API + path, 0
     for attempt in range(6):
         r = requests.request(method, url, json=body, params=params or None, timeout=90,
-                             headers={"Authorization": f"Bearer {token()}"})
+                             headers={"Authorization": f"Bearer {token(fresh=refused > 0)}"})
+        if r.status_code == 401 and refused < 2:  # now and then Apple turns down credentials that worked a second ago
+            refused += 1
+            time.sleep(5 * refused)
+            continue
         if r.status_code in (429, 500, 502, 503, 504):
             time.sleep(5 * (attempt + 1))
             continue
