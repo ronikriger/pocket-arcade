@@ -16,7 +16,7 @@ await Promise.all(ids.map(async (id) => {
   // Saves from a broken or older version: the game has to open and play anyway.
   for (const bad of ['null', '{', '[]', '"x"', '-5', '{"xp":null,"level":"a","active":[99,1]}', '{"game":{"b":null}}', '1e999']) {
     doing = `saved data ${bad}`;
-    await page.evaluate(([g, v]) => { for (const k of ['progress', 'streak', 'saved', 'coins', 'upgrades', 'look', 'daily', 'today', 'games', 'best.main']) localStorage.setItem(`${g}.${k}`, v); localStorage.setItem('ads', v); }, [id, bad]);
+    await page.evaluate(([g, v]) => { for (const k of ['progress', 'streak', 'saved', 'coins', 'upgrades', 'look', 'daily', 'today', 'games', 'best.main', 'album', 'met', 'seenFlock', 'deepest', 'tries']) localStorage.setItem(`${g}.${k}`, v); localStorage.setItem('ads', v); }, [id, bad]);
     await page.reload(); await page.waitForTimeout(120);
     const ok = await page.evaluate(() => { const a = globalThis.app; if (!a || a.state !== 'home') return 'does not open'; a.play('main'); a.k.add(10); a.k.over({}); return a.state === 'over' ? '' : `state ${a.state}`; }).catch((e) => e.message.split('\n')[0]);
     await page.waitForTimeout(1000);

@@ -4,20 +4,20 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const out = await build({
-  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js';`, resolveDir: 'src' },
+  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js';`, resolveDir: 'src' },
   bundle: true, format: 'esm', platform: 'node', loader: { '.woff2': 'empty' }, write: false,
 });
 const dir = mkdtempSync(join(tmpdir(), 'pa-')), file = join(dir, 'games.mjs');
 writeFileSync(file, out.outputFiles[0].text);
-export const { kit, native, games, progress, cut, gum, sheep, pile, dangle } = await import(file);
+export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art } = await import(file);
 rmSync(dir, { recursive: true });
 
 const none = () => {};
-export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 0 } = {}) {
+export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 0, saved = {} } = {}) { // saved: what the phone remembers of earlier rounds
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0,
-    store: { get: (_, f) => f, set: none }, sfx: new Proxy({}, { get: () => none }),
-    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none,
+    store: { get: (n, f) => saved[n] ?? f, set: none }, sfx: new Proxy({}, { get: () => none }),
+    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none, collect: none, calm: false,
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);
@@ -87,20 +87,27 @@ export const bots = {
     }
   },
   loopsheep({ k, g, step }, skill, limit) {
+    let view = null; const known = new Set();
     while (!k.ended && k.time < limit) {
       const s = g.info; step();
       if (s.st !== 'play') continue;
       for (let i = 0; i < (26 - skill * 16) * (k.slow || 1); i++) step(); // looking for the next bunch
-      const good = s.herd.filter(s.wanted), bad = s.herd.filter((o) => !s.wanted(o)); let best = null, bv = 0;
-      for (const c of good) for (const r of [38, 55, 75, 95]) {
+      if (!view || s.light > 0.3) view = s.herd.map((o) => ({ o, x: o.x, y: o.y, vx: o.vx, vy: o.vy })); // in a thunderstorm there's only what the last flash has shown
+      const all = view.filter((q) => s.herd.includes(q.o) && !(q.o.air > 60));
+      for (const { o } of all) if (o.kind === 'fake' && k.rand() < 0.3 + skill * 0.4) known.add(o); // takes a look or two to find the wolf in disguise
+      const isGood = (q) => s.wanted(q.o) || (q.o.kind === 'fake' && !known.has(q.o) && !s.d.rules.includes('pay')), good = all.filter(isGood), bad = all.filter((q) => !isGood(q)); let best = null, bv = 0;
+      const pay = s.d.rules.includes('pay'), quick = Math.max(4, 8 + skill * 9);
+      for (const c of good) for (const r of pay ? [60, 78, 95] : [38, 55, 75, 95]) {
+        if (s.d.burn && !k.boosts.iron && (r * 6.5) / quick / 60 > s.d.burn * 0.85) continue; // the rope would be gone
         const n = good.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r - 6).length, risk = bad.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r + 14 + skill * 22).length;
         if (s.hedges.some((h) => Math.abs(Math.hypot(h.x - c.x, h.y - c.y) - r) < 26)) continue;
-        const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : n / (0.5 + r / 90); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
+        if (s.d.exact && (n !== s.d.exact || good.some((o) => Math.abs(Math.hypot(o.x - c.x, o.y - c.y) - r) < 4 + skill * 8))) continue;
+        const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : (n + (good.some((q) => q.o.lift > 0 && Math.hypot(q.x - c.x, q.y - c.y) < r - 6) ? 2 : 0)) / (0.5 + r / 90); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
       }
       if (!best) continue;
       // A finger can't leave the screen.
       const down = g.down, move = g.move, edge = (px, py) => [Math.max(4, Math.min(386, px)), Math.max(4, Math.min(k.H - 4, py))];
-      const [x, y, r] = best, steps = Math.round((r * 6.5) / Math.max(4, 8 + skill * 9)), a0 = k.rand() * 6;
+      const [x, y, r] = best, steps = Math.round((r * 6.5) / quick), a0 = k.rand() * 6;
       down.call(g, ...edge(x + Math.cos(a0) * r, y + Math.sin(a0) * r));
       for (let i = 1; i <= steps + 2; i++) { const a = a0 + (i / steps) * 6.28; move.call(g, ...edge(x + Math.cos(a) * r, y + Math.sin(a) * r)); step(); if (k.ended) return; }
       g.up(...edge(x + Math.cos(a0) * r, y + Math.sin(a0) * r));

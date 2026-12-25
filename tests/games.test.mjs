@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byHand, bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
+import { art, byHand, bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
 
 test('ads: none in the first games, never two close together', () => {
   assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9, playedSinceAd: 1e9 }), false);
@@ -96,8 +96,8 @@ test('cuddle pile: sending everyone from the same spot loses to aiming', () => {
 });
 
 test('loop the sheep: the flock stays where a finger can loop it', () => {
-  for (const H of [640, 800]) for (const day of [1, 4, 6, 7, 11, 13, 17]) for (let seed = 1; seed < 5; seed++) {
-    const { k, g, step } = start('loopsheep', seed * 31, { H }); g.jump(day);
+  for (const H of [640, 800]) for (const [day, ...what] of [[1], [4, 'bull'], [6, 'fake'], [7, 'hedge'], [11, 'black', 'hedge'], [13, 'night', 'run'], [17, 'black', 'run'], [12, 'ice'], [16, 'hedge', 'ice'], [9, 'exact'], [14, 'gold']]) for (let seed = 1; seed < 5; seed++) {
+    const { k, g, step } = start('loopsheep', seed * 31, { H }); g.jump(day, what); g.revive();
     let edge = 0, stacked = 0, flips = 0, all = 0; const face = new Map();
     for (let i = 0; i < 60 * 25 && !k.ended; i++) {
       step(); if (i < 300 || i % 6) continue;
@@ -112,8 +112,8 @@ test('loop the sheep: the flock stays where a finger can loop it', () => {
 
 test('loop the sheep: on a black-sheep day there is always somebody to catch', () => {
   let days = 0;
-  for (const day of [3, 11, 17, 23]) for (let seed = 1; seed <= 40; seed++) {
-    const { k, g, step } = start('loopsheep', seed * 7 + day); g.jump(day); const s = () => g.info; if (!s().d.rules.includes('black')) continue; days++;
+  for (const [day, ...what] of [[3], [11, 'hedge'], [17, 'run'], [23, 'night']]) for (let seed = 1; seed <= 40; seed++) {
+    const { k, g, step } = start('loopsheep', seed * 7 + day); g.jump(day, ['black', ...what]); const s = () => g.info; if (!s().d.rules.includes('black')) continue; days++; // caught one by one
     for (let go = 0; go < 60 && s().n === day && s().st === 'play' && !k.ended; go++) { // catches everybody in reach, one small loop after another
       const black = s().herd.filter(s().wanted); assert.ok(black.length >= 3, `day ${day}, seed ${seed}: ${black.length} black sheep left, ${s().d.need} needed`);
       const o = black[go % black.length]; s().herd.forEach((x) => { if (!s().wanted(x) && Math.hypot(x.x - o.x, x.y - o.y) < 60) { x.x += 130; } });
@@ -133,7 +133,7 @@ test('cuddle pile: a quick second tap is kept and sent a moment later', () => {
 
 test('today’s run is the same for everyone, however they play', () => {
   const what = {
-    loopsheep: ({ g }, out) => { const s = g.info; out[`day ${s.n}`] ??= [s.hedges.map((o) => Math.round(o.x)).join(), ...['white', 'black', 'gold'].map((x) => s.herd.filter((o) => o.kind === x).length)].join(' '); },
+    loopsheep: ({ g, k }, out) => { k.boosts.gold = 0; const s = g.info; out[`day ${s.n}`] ??= [s.d.rules.join('+'), s.hedges.map((o) => Math.round(o.x)).join(), ...['white', 'black', 'gold'].map((x) => s.herd.filter((o) => o.kind === x).length)].join(' '); },
     gumpanic: ({ g }, out) => { const s = g.info; out[`level ${s.lv}`] ??= [...s.spikes, ...s.stars].map((o) => `${Math.round(o.x)},${Math.round(o.y)}`).join(' '); },
     dangle: ({ g }, out) => { for (const l of g.lamps) out[`lantern ${l.i}`] ??= `${Math.round(l.x0)},${Math.round(l.y0)}`; },
   };
@@ -161,7 +161,7 @@ test('animals turn round smoothly and never jitter', () => {
   const o = {}; let last, most = 0, turns = 0;
   for (let i = 0; i < 600; i++) { const vx = i % 2 ? 30 : -30, was = o.face; kit.turnRound(o, vx, 1 / 60); if (last !== undefined) most = Math.max(most, Math.abs(o.look - last)); if (was !== undefined && was !== o.face) turns++; last = o.look; }
   assert.ok(turns === 0, `${turns} turns while only trembling`); assert.ok(most <= 0.16);
-  for (const [id, stage, list] of [['loopsheep', 11, (g) => g.info.herd], ['gumpanic', 9, (g) => g.info.bugs]]) {
+  for (const [id, stage, list] of [['loopsheep', 7, (g) => g.info.herd], ['loopsheep', 12, (g) => g.info.herd], ['loopsheep', 16, (g) => g.info.herd], ['gumpanic', 9, (g) => g.info.bugs]]) {
     const { g, k, step } = start(id, 5); g.jump(stage); const was = new Map(), face = new Map(); let jump = 0, turned = 0, seen = 0;
     for (let i = 0; i < 1500 && !k.ended; i++) { step(); for (const q of list(g)) { if (was.has(q)) { jump = Math.max(jump, Math.abs(q.look - was.get(q))); seen++; if (face.get(q) !== q.face) turned++; } was.set(q, q.look); face.set(q, q.face); } }
     assert.ok(jump <= 0.2, `${id}: turns ${jump.toFixed(2)} in one frame`);
@@ -308,6 +308,114 @@ for (const id of ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut']) 
     }
   });
 }
+
+// ---- BaaLoop 2.0: a new kind of day almost every time
+
+const everything = [...sheep.ORDER, ...sheep.BONUS];
+test('loop the sheep: somebody new meets every kind of day one by one, and every third day at the latest is new until all are known', () => {
+  const days = sheep.deal(() => 0.5, []), seen = new Set(); let two = 0;
+  for (let n = 3; n < 60; n++) {
+    const fresh = days[n].filter((x) => !seen.has(x)); fresh.forEach((x) => seen.add(x));
+    if (n < 18) assert.ok(days[n].length === 1, `day ${n} already brings two`); two += days[n].length === 2;
+    assert.equal(sheep.bonusDay(n), days[n].some((x) => sheep.BONUS.includes(x)), `day ${n}`); assert.equal(sheep.payday(n), days[n].includes('pay'), `day ${n}`);
+  }
+  assert.equal(seen.size, Object.keys(sheep.TWISTS).length, 'somebody never comes'); assert.ok(two > 25);
+  for (const x of everything) assert.ok(days.slice(3, 18).flat().includes(x), `${x} comes only after day 17`);
+});
+
+test('loop the sheep: every round is dealt anew, nothing comes twice in a row, and what doesn’t go together never does', () => {
+  const openings = new Set();
+  for (let seed = 1; seed <= 200; seed++) {
+    const from = 2 + (seed % 7), days = sheep.deal(kit.rng(seed), everything, from); openings.add(days.slice(from, from + 6).join());
+    const first = days.slice(from).filter((d, i) => !sheep.bonusDay(from + i) && !sheep.payday(from + i)).slice(0, sheep.ORDER.length).flat(); assert.equal(new Set(first).size, sheep.ORDER.length, `seed ${seed}: something came twice before everything was there: ${first}`);
+    for (let n = from; n < 120; n++) {
+      const d = days[n]; assert.ok(d.length >= 1 && d.length <= 2 && d.every((x) => sheep.TWISTS[x]), `seed ${seed}, day ${n}: ${d}`);
+      if (d.length === 2 && !d.includes('pay')) assert.ok(sheep.fits(...d), `seed ${seed}, day ${n}: ${d}`);
+      if (n > from) assert.ok(!d.some((x) => days[n - 1].includes(x)), `seed ${seed}: ${d} on day ${n}, right after ${days[n - 1]}`);
+    }
+  }
+  assert.ok(openings.size > 190, `only ${openings.size} different beginnings in 200 rounds`);
+});
+
+test('loop the sheep: what a player hasn’t met yet comes within the first days of a round, not only far away', () => {
+  for (let seed = 1; seed <= 100; seed++) for (const known of [2, 5, 8, 10]) {
+    const met = [...sheep.ORDER.slice(0, known), 'flash'], days = sheep.deal(kit.rng(seed), met), next = sheep.ORDER[known];
+    const at = days.findIndex((d) => d?.includes(next)); assert.ok(at <= 5, `seed ${seed}: ${next} waits until day ${at}`);
+  }
+});
+
+const calmly = (seed, day, what, saved) => { const run = start('loopsheep', seed, { saved }); run.g.jump(day, what); run.k.pops = []; run.k.pop = (x, y, t) => run.k.pops.push(t); return run; };
+const place = (g, list) => { const herd = g.info.herd; herd.length = 0; for (const o of list) herd.push({ vx: 0, vy: 0, a: 0, turn: 99, hop: 0, scare: 0, bold: 0, life: 1e9, air: 0, lift: 0, face: 1, look: 1, mind: 0, ...o }); return herd; };
+const around = (g, x, y, r = 60, step) => { g.down(x + r, y); for (let i = 1; i <= 26; i++) { g.move(x + Math.cos(i * 0.25) * r, y + Math.sin(i * 0.25) * r); step?.(); } g.up(x + r, y); };
+
+test('loop the sheep: every kind of day can be won, early and late, alone and with every other that fits', () => {
+  const lost = [];
+  for (const x of [...sheep.ORDER, 'pay']) for (const day of [5, 12, 18]) {
+    let won = 0; for (let i = 0; i < 6; i++) { const run = start('loopsheep', day * 50 + i, { level: 10, upgrades: 2 }); run.g.jump(day, [x]); let next = false; run.k.stage = () => { next = true; run.k.ended ||= {}; }; bots.loopsheep(run, 1, 60); won += next; }
+    if (won < 4) lost.push(`${x} on day ${day}: ${won} of 6`);
+  }
+  for (const a of sheep.ORDER) for (const b of sheep.ORDER) if (a < b && sheep.fits(a, b)) {
+    let won = 0; for (let i = 0; i < 6; i++) { const run = start('loopsheep', i * 9 + 1, { level: 10, upgrades: 2 }); run.g.jump(18, [a, b]); let next = false; run.k.stage = () => { next = true; run.k.ended ||= {}; }; bots.loopsheep(run, 1, 60); won += next; }
+    if (won < 2) lost.push(`${a} and ${b}: ${won} of 6`);
+  }
+  assert.deepEqual(lost, []);
+});
+
+test('loop the sheep: in a bonus round nothing can go wrong, and it ends by itself', () => {
+  for (const what of sheep.BONUS) for (let seed = 1; seed <= 6; seed++) {
+    const { k, g, step } = calmly(seed, 9, [what]); assert.ok(!g.info.herd.some((o) => ['wolf', 'fake', 'bull'].includes(o.kind))); g.down(200, 400); g.up(200, 400, true);
+    for (let i = 0; i < 60 * 14 && g.info.n === 9; i++) { if (i % 25 === 0) around(g, 90 + (i % 200), 300 + (i % 300), 50); step(); }
+    assert.equal(k.ended, null, what); assert.equal(g.info.n, 10, `${what} never ended`); assert.ok(g.info.hearts >= 3);
+  }
+});
+
+test('loop the sheep: the wolf in disguise costs a heart and drops its costume', () => {
+  const { k, g } = calmly(4, 6, ['fake']); place(g, [{ kind: 'fake', x: 200, y: 420 }, { kind: 'white', x: 215, y: 420 }]);
+  around(g, 205, 420); assert.equal(g.info.hearts, 2); assert.equal(k.score, 0); assert.ok(g.info.herd.some((o) => o.kind === 'wolf') && !g.info.herd.some((o) => o.kind === 'fake')); assert.ok(k.pops.includes('That was no sheep!'));
+});
+
+test('loop the sheep: counting sheep takes loops of three and no others, and a wrong one costs no heart', () => {
+  const herd = (n) => Array.from({ length: n }, (_, i) => ({ kind: 'white', x: 185 + i * 12, y: 420 }));
+  for (const n of [1, 2, 3, 4]) { const { k, g } = calmly(4, 6, ['exact']); place(g, herd(n)); around(g, 203, 420); assert.equal(k.score > 0, n === 3, `${n} sheep: ${k.score} points`); assert.equal(g.info.hearts, 3); assert.equal(g.info.got, n === 3 ? 3 : 0); }
+});
+
+test('loop the sheep: on payback day the wolves count, and a sheep in the loop costs a second, not a heart', () => {
+  const { k, g } = calmly(4, 10, ['pay']); place(g, [{ kind: 'wolf', x: 190, y: 420 }, { kind: 'wolf', x: 220, y: 420 }]); around(g, 205, 420);
+  assert.equal(g.info.got, 2); assert.equal(k.run.wolves, 2); assert.ok(k.score > 0); const had = g.info.left, score = k.score;
+  place(g, [{ kind: 'white', x: 200, y: 420 }]); around(g, 205, 420); assert.equal(k.score, score); assert.equal(g.info.hearts, 3); assert.equal(g.info.left, had - 1);
+});
+
+test('loop the sheep: the UFO takes a sheep that nobody loops, and gives back one that somebody does', () => {
+  const wait = (g, step, until) => { for (let i = 0; i < 900 && !until(); i++) step(); };
+  { const { g, step } = calmly(4, 6, ['ufo']); around(g, 60, 700, 20); wait(g, step, () => g.info.saucer?.to?.lift > 0.5); const o = g.info.saucer.to; assert.ok(o, 'it never took anybody'); wait(g, step, () => !g.info.herd.includes(o)); assert.ok(!g.info.herd.includes(o)); assert.ok(g.info.got >= 0); }
+  { const { k, g, step } = calmly(5, 6, ['ufo']); wait(g, step, () => g.info.saucer?.to?.lift > 0.4); const o = g.info.saucer.to; g.info.herd.splice(0, 99, o); around(g, o.x, o.y, 40); assert.equal(k.run.saved, 1); assert.ok(k.pops.some((t) => t.startsWith('Saved!'))); }
+});
+
+test('loop the sheep: a hot rope burns away behind the finger; who is quick closes the loop in time', () => {
+  const draw = (frames) => { const { k, g, step } = calmly(6, 8, ['fire']); place(g, [{ kind: 'white', x: 195, y: 450 }]); g.down(255, 450); for (let i = 1; i <= frames; i++) { const a = (i / frames) * 6.5; g.move(195 + Math.cos(a) * 60, 450 + Math.sin(a) * 60); const o = g.info.herd[0]; Object.assign(o, { x: 195, y: 450 }); step(); } g.up(255, 450); return k.score; };
+  assert.ok(draw(30) > 0, 'half a second is too slow'); assert.equal(draw(150), 0, 'two and a half seconds are still quick enough');
+});
+
+test('loop the sheep: lightning never flickers', () => { // three flashes a second and more can cause seizures
+  for (const day of [5, 12, 30]) { const { k, g, step } = calmly(7, day, ['storm']); let last = -9, was = 0, least = 99, n = 0; for (let i = 0; i < 60 * 40; i++) { if (g.info.left < 3) g.revive(); step(); const light = g.info.light; if (light > 0.9 && was <= 0.9) { if (n++) least = Math.min(least, k.time - last); last = k.time; } was = light; } assert.ok(n > 8, `${n} flashes`); assert.ok(least > 1.2, `two flashes within ${least.toFixed(2)} s`); }
+});
+
+test('loop the sheep: the album has one rare sheep for every kind of day, each with a name, a hint and a face, and each really comes', () => {
+  const game = games.find((x) => x.id === 'loopsheep'), kinds = ['plain', ...Object.keys(sheep.TWISTS)]; assert.deepEqual(game.album.map((a) => a.id).sort(), kinds.sort());
+  assert.equal(new Set(game.album.map((a) => a.name)).size, game.album.length); for (const a of game.album) { assert.ok(a.name.length <= 15 && a.hint.length > 5); assert.ok(art.RARE[a.id].head || art.RARE[a.id].body); }
+  for (const { id } of game.album) { let came = 0; for (let seed = 1; seed <= 40 && !came; seed++) { const { g, step } = calmly(seed, id === 'plain' ? 2 : 6, id === 'plain' ? [] : [id]); g.revive(); for (let i = 0; i < 60 * 9 && !came; i++) { step(); came = g.info.herd.some((o) => o.kind === 'rare' && o.id === id); } } assert.ok(came, `${id} never comes`); }
+});
+
+test('loop the sheep: a rare sheep that is caught goes into the album', () => { const { k, g, step } = calmly(3, 6, ['night']); const got = []; k.collect = (id) => got.push(id); g.invite('night'); step(); const o = g.info.herd.find((x) => x.kind === 'rare'); g.info.herd.splice(0, 99, o); Object.assign(o, { x: 200, y: 420 }); around(g, 200, 420, 45); assert.deepEqual(got, ['night']); });
+
+test('loop the sheep: the clock gets faster, never slower, and every day is long enough', () => {
+  let last = 99; for (let n = 1; n < 60; n++) { const d = sheep.day(n, []); assert.ok(d.secs <= last && d.secs >= 8, `day ${n}: ${d.secs}`); last = d.secs; } assert.ok(sheep.day(20, []).secs < sheep.day(1, []).secs / 2.5);
+});
+
+test('today’s run brings the same days, whoever plays it', () => {
+  const plan = (saved) => { const run = start('loopsheep', 1, { mode: 'daily', saved }), out = []; for (let n = 3; n < 20; n++) { run.g.jump(n); out.push(run.g.info.d.rules.join('+')); } return out; };
+  assert.deepEqual(plan({}), plan({ met: everything })); assert.deepEqual(plan({ met: 'broken' }), plan({ met: [null, 7, 'x', 'toString'] }));
+});
 
 test('ads: one that was loaded long ago is fetched again', () => {
   assert.equal(native.stale(0, 10 * 60000), false);

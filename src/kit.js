@@ -102,6 +102,9 @@ export const sfx = {
   fail: () => { tone(320, { to: 90, time: 0.4, type: 'sawtooth', vol: 0.1 }); },
   coin: () => { tone(988, { time: 0.07, type: 'square', vol: 0.035 }); tone(1319, { time: 0.16, type: 'square', vol: 0.035, wait: 0.06 }); },
   win: () => [0, 2, 4, 5, 7].forEach((n, i) => setTimeout(() => sfx.note(n + 3), i * 70)),
+  zap: () => { tone(480, { to: 1500, time: 0.12, type: 'square', vol: 0.035 }); tone(720, { to: 2200, time: 0.16, type: 'square', vol: 0.03, wait: 0.1 }); },
+  beam: () => { tone(440, { to: 830, time: 0.55, type: 'sine', vol: 0.07 }); tone(447, { to: 846, time: 0.55, type: 'sine', vol: 0.07 }); },
+  thunder: () => { tone(96, { to: 36, time: 0.7, type: 'sawtooth', vol: 0.13 }); tone(58, { to: 30, time: 1.1, type: 'triangle', vol: 0.34, wait: 0.05 }); },
 };
 
 const CSS = `
@@ -127,7 +130,7 @@ const CSS = `
 .pa .tag{font-size:18px;margin-top:12px;max-width:17em;line-height:1.3;text-wrap:balance}
 .pa .gap{flex:1}
 .pa .fx{z-index:4;pointer-events:none}
-.pa .tiles{display:flex;gap:9px;width:100%;max-width:300px;margin-top:10px}
+.pa .tiles{display:flex;gap:8px;width:100%;max-width:330px;margin-top:10px}
 .pa .tiles button{position:relative;flex:1 1 0;min-width:0;min-height:58px;border-radius:14px;background:var(--soft);padding:7px 4px;font:700 13px/1.2 ui-rounded,system-ui,sans-serif;transition:transform .06s}
 .pa .tiles button:active{transform:scale(.95)}.pa .tiles .pic{display:block;font-style:normal;font-size:21px;line-height:1.15}
 .pa .purse{white-space:nowrap}.pa .tiles .dot::after{content:'';position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#ff2d55;border:2.5px solid var(--bg)}
@@ -164,9 +167,14 @@ const CSS = `
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
 .pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .pa [hidden]{display:none!important}
+.pa .flock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:342px;margin-top:12px}
+.pa .flock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border-radius:14px;background:var(--card);padding:5px 2px 6px;font:700 12px/1.15 ui-rounded,system-ui,sans-serif}
+.pa .flock canvas{position:static;width:64px;height:52px}.pa .flock span{display:grid;place-items:center;min-height:2.3em}.pa .flock .no canvas{filter:brightness(0) opacity(.26)}.pa .flock .no span{opacity:.6}
+.pa .page .tag.two-lines{min-height:2.6em}
 @media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
 @media (max-height:620px),(max-width:340px){.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
+ .pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
  .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,calc(var(--w)*.11))}}
 @media (max-height:560px){.pa .home .goal:not(.top){display:none}}
 .pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 48px)}
@@ -212,13 +220,13 @@ export function mount(game, { onExit } = {}) {
   let bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
-  let prog = repair(store.get(key('progress'), null), game.goals);
+  let prog = repair(store.get(key('progress'), null), game.goals), album = amounts(store.get(key('album'), {}), game.album || [], 99999), found = []; // found: whom this round has brought into the album
 
   const k = {
     W, H: 780, top: 100, rand: Math.random, store: { get: (n, f) => store.get(key(n), f), set: (n, v) => store.set(key(n), v) },
     // In today's run everyone gets the same, in every other round it's new. One die for each thing: what a player does with one never changes another.
     dice: (what) => (fixed() ? rng(seedOf(`${game.id} ${dayNumber()} ${what}`)) : Math.random),
-    sfx, get newbie() { return number(store.get(key('games'), 0)) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; },
+    sfx, calm, get newbie() { return number(store.get(key('games'), 0)) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; },
     // On the home screen: the free space between the title and the buttons, for the picture.
     get slot() {
       if (slot) return slot;
@@ -238,7 +246,7 @@ export function mount(game, { onExit } = {}) {
     stage(name, line = '', pick = false) {
       stageNo++;
       if (pick && state === 'play' && choose(name, line)) return;
-      const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7 }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2 }); sfx.win(); native.haptic('success'); },
+      const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2, halo: theme.halo }); sfx.win(); native.haptic('success'); },
     add(n) {
       k.setScore(score + n);
       if (!topped && state === 'play' && before > 0 && score > before && !now().daily) { // the moment itself, not only the result
@@ -258,9 +266,15 @@ export function mount(game, { onExit } = {}) {
     },
     // Shows what went wrong: a ring that closes in on the culprit.
     blame(x, y) { blamed = { x, y, t: 0 }; },
-    say(text, color, size = 26) { pops = pops.filter((p) => !p.line); pops.push({ x: W / 2, y: k.top + (game.sayAt || 62), text, color, size, life: 1, line: true }); },
+    say(text, color, size = 26) { pops = pops.filter((p) => !p.line); pops.push({ x: W / 2, y: k.top + (game.sayAt || 62), text, color, size, life: 1, line: true, halo: theme.halo }); },
     pop(x, y, text, color, size = 30) { for (const o of [...pops].sort((a, b) => b.y - a.y)) if (o.life > 0.35 && Math.abs(o.y - y) < (o.size + size) * 0.55 && Math.abs(o.x - x) < 170) y = o.y - (o.size + size) * 0.56; if (pops.length > 4) pops.shift(); y = Math.max(y, k.top + 34); pops.push({ x: clamp(x, 50, W - 50), y, text, color, size, life: 1 }); },
     over(result = {}) { if (state === 'play') end(result); },
+    // Somebody for the album. The first of its kind is a small celebration, and stays whatever happens to the round.
+    collect(id) {
+      const who = game.album?.find((x) => x.id === id), had = album[id] || 0; if (!who) return;
+      album[id] = had + 1; k.store.set('album', album); k.say(had ? `${who.name}!` : `New: ${who.name}!`, theme.accent, had ? 28 : 34);
+      if (!had) { found.push(who.name); coins += 20; k.store.set('coins', coins); rain(46); sfx.win(); native.haptic('success'); }
+    },
   };
   const looks = game.looks || [{ name: 'Classic', at: 1 }];
   let chosen = store.get(key('look'), looks[0].name), picking = null;
@@ -394,6 +408,7 @@ export function mount(game, { onExit } = {}) {
       const purse = text('purse', '', 'span'); purse.append(coin(), String(coins)); // the coin stays with its number
       tile('🛠️', coins ? ['Upgrades ', purse] : 'Upgrades', () => upgradesPage(), canBuy());
       tile('🎨', 'Looks', looksPage, newLooks().length > 0);
+      if (game.album) tile('🐑', `Flock ${known()}/${game.album.length}`, flockPage, known() > k.store.get('seenFlock', -1)); // a dot also before the first visit
       ranking = () => { tile('🏆', 'Ranking', () => native.showBoards()); ranking = null; }; // Apple says only after a moment who is signed in
       if (native.hasBoards()) ranking();
       p.append(tiles);
@@ -474,6 +489,23 @@ export function mount(game, { onExit } = {}) {
     show('page');
   }
 
+  // Who has been caught so far. The others are only shadows, with a hint where to look.
+  const known = () => Object.keys(album).length;
+  function flockPage() {
+    k.store.set('seenFlock', known());
+    const list = text('flock', '', 'div'), line = text('tag two-lines', known() ? 'Tap one to see where it lives' : 'Rare sheep look in now and then. Who will be your first?');
+    for (const who of game.album) {
+      const b = document.createElement('button'), pic = document.createElement('canvas'), c = pic.getContext('2d'), n = album[who.id] || 0;
+      pic.width = 192; pic.height = 156; c.translate(90, 94); c.scale(3.3, 3.3); game.portrait(c, who.id);
+      b.append(pic, text('', n ? who.name : '?', 'span')); b.className = n ? '' : 'no'; b.setAttribute('aria-label', n ? who.name : `Not found yet. ${who.hint}`);
+      b.onclick = () => { wakeAudio(); sfx.note(n ? 6 : 2); line.textContent = n ? `${who.name}: ${who.hint.toLowerCase()}. Caught ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}` : who.hint; };
+      list.append(b);
+    }
+    $('.page').replaceChildren(text('', `Flock ${known()}/${game.album.length}`, 'h1'), line, list, gap(), button('Done', home));
+    $('.back').hidden = true; $('.mute').hidden = true;
+    show('page');
+  }
+
   function privacyPage() {
     const parts = [text('', 'Privacy', 'h1'), text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Google AdMob, which uses device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')];
     parts.push(gap(), button('Read the full policy', () => native.openLink('https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md'), true));
@@ -488,7 +520,7 @@ export function mount(game, { onExit } = {}) {
     $('.toast')?.remove();
     mode = m; picking = null;
     revived = false;
-    parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; freeze = 0; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
+    parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; freeze = 0; found = []; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = k.dice('rest');
     state = 'play'; // before reset: games set up a demo scene when nobody is playing
@@ -506,13 +538,13 @@ export function mount(game, { onExit } = {}) {
     $('.mute').hidden = true;
     show(null);
     const from = m === 'main' && !saved && !first ? headStart() : 1;
-    if (from > 1) { stageNo = from - 1; g.jump(from); if (state === 'play') { stageNo = from - 1; k.stage(`Head start: ${game.unit} ${from}`, 'Because you know the beginning', true); } }
+    if (from > 1) { stageNo = from - 1; g.jump(from, true); if (state === 'play') { stageNo = from - 1; k.stage(`Head start: ${game.unit} ${from}`, 'Because you know the beginning', true); } }
     if (saved && Array.isArray(saved.pick)) choose(String(saved.pick[0]), String(saved.pick[1])); // left while choosing: the boost is still theirs
     if (now().seeded) pops.push({ x: W / 2, y: k.H * 0.4, text: "Today's run", color: theme.ink, size: 30, life: 1.6 });
   }
 
   // Good players don't have to sit through the easy beginning again: they start at a third of their deepest stage.
-  const headStart = () => { const d = number(k.store.get('deepest', 0)); return d < 5 ? 1 : Math.min(Math.ceil(d / 3), 8); };
+  const headStart = () => { const d = number(k.store.get('deepest', 0)), at = Math.min(Math.ceil(d / 3), 8); return d < 5 ? 1 : game.startAt?.(at) ?? at; };
   const TRIES = 3; // for the daily run, so that it can't be learned by heart
   const useTry = (n) => k.store.set('tries', { day: dayNumber(), used: TRIES - triesLeft() + n });
   const triesLeft = () => { const t = k.store.get('tries', null); return t?.day === dayNumber() ? Math.max(0, TRIES - number(t.used)) : TRIES; };
@@ -564,6 +596,7 @@ export function mount(game, { onExit } = {}) {
     card.append(purse);
     const soon = ahead(), news = [...opened.map((b) => `${b.icon} ${b.name}`), ...unlocked.map((l) => `🎨 ${l.name}`)];
     if (r.levels) card.append(text('next up', `Rank ${prog.level}!${news.length ? ` New: ${news.join(', ')}` : ''}`, 'div')); // stays there to be read, and covers nothing
+    else if (found.length) card.append(text('next up', `New in your flock: ${found.join(', ')}`, 'div'));
     else if (soon) card.append(text('next', soon, 'div'));
     if (record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); native.askForReview(); } }, 1500); // never into the next round
     const line = isDaily ? '' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
@@ -734,7 +767,9 @@ export function mount(game, { onExit } = {}) {
       ctx.font = `${p.size * grow}px "${game.font.name}", system-ui`;
       const wide = ctx.measureText(p.text).width, fit = Math.min(1, (W - 28) / wide), half = (wide * fit) / 2; // long words shrink and stay on the screen
       if (fit < 1) ctx.font = `${p.size * grow * fit}px "${game.font.name}", system-ui`;
-      ctx.fillText(p.text, clamp(p.x, half + 8, W - half - 8), Math.max(p.y, state === 'play' ? k.top + 14 : 0)); // never over the score
+      const px = clamp(p.x, half + 8, W - half - 8), py = Math.max(p.y, state === 'play' ? k.top + 14 : 0); // never over the score
+      if (p.halo) { ctx.strokeStyle = p.halo; ctx.lineWidth = 3 + p.size * 0.14; ctx.strokeText(p.text, px, py); } // a title has to be readable by day and by night
+      ctx.fillText(p.text, px, py);
     }
     ctx.globalAlpha = 1;
     ctx.restore();
