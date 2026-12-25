@@ -1,6 +1,6 @@
 # Privacy
 
-For Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut. Last changed: December 23, 2026.
+For BaaLoop (called Loop the Sheep in version 1.0), Cuddle Pile, Gum Panic, Dangle and Clean Cut. Last changed: December 25, 2026.
 
 **On your phone.** Scores, goals, streaks and settings are saved on your phone only. There is no account. We have no server and collect nothing ourselves. Deleting the app deletes them.
 

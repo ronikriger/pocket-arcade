@@ -218,7 +218,7 @@ export function mount(game, { onExit } = {}) {
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
   let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
-  let toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
+  let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
   let prog = repair(store.get(key('progress'), null), game.goals), album = amounts(store.get(key('album'), {}), game.album || [], 99999), found = []; // found: whom this round has brought into the album
@@ -250,7 +250,7 @@ export function mount(game, { onExit } = {}) {
       k.title(name, line); sfx.win(); native.haptic('success'); },
     // The colour of the numbers above the game, for a moment when it's darker or lighter than usual. Nothing: as always.
     tone(color = '') { toned = color; root.style.setProperty('--tone', color); root.classList.toggle('toned', !!color && state === 'play'); },
-    title(name, line = '') { const at = Math.max(k.H * 0.3, k.top + 118), ink = toned || theme.ink; pops.push({ x: W / 2, y: at, text: name, color: ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: ink, size: 19, life: 2, halo: theme.halo }); },
+    title(name, line = '') { said = [name, line]; const at = Math.max(k.H * 0.3, k.top + 118), ink = toned || theme.ink; pops.push({ x: W / 2, y: at, text: name, color: ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: ink, size: 19, life: 2, halo: theme.halo }); },
     add(n) {
       k.setScore(score + n);
       if (!topped && state === 'play' && before > 0 && score > before && !now().daily) { // the moment itself, not only the result
@@ -551,7 +551,7 @@ export function mount(game, { onExit } = {}) {
     $('.mute').hidden = true;
     show(null);
     const from = m === 'main' && !saved && !first ? headStart() : 1;
-    if (from > 1) { stageNo = from - 1; g.jump(from, true); if (state === 'play') { stageNo = from - 1; k.stage(`Head start: ${game.unit} ${from}`, 'Because you know the beginning', true); } }
+    if (from > 1) { stageNo = from - 1; said = null; g.jump(from, true); if (state === 'play') { stageNo = from - 1; pops = []; k.stage(said?.[0] || `Head start: ${game.unit} ${from}`, said?.[1] || 'Because you know the beginning', true); } } // a head start begins with a boost, and says what is waiting there
     if (saved && Array.isArray(saved.pick)) choose(String(saved.pick[0]), String(saved.pick[1])); // left while choosing: the boost is still theirs
     if (now().seeded) pops.push({ x: W / 2, y: k.H * 0.4, text: "Today's run", color: theme.ink, size: 30, life: 1.6 });
   }

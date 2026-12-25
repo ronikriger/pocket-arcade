@@ -67,7 +67,7 @@ export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11));
 export const TWISTS = {
   ratio: { name: 'Not half anymore', line: 'Mind the numbers' },
   hole: { name: 'Doughnut', line: 'There’s a hole in it', room: 1.15 },
-  spin: { name: 'Merry-go-round', line: 'It turns' },
+  spin: { name: 'Carousel', line: 'It turns' },
   pair: { name: 'Two at once', line: 'One cut for both', room: 1.6 },
   nails: { name: 'Nails', line: 'Don’t hit them' },
   melt: { name: 'Melting', line: 'It shrinks while you think', room: 1.2 },
