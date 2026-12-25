@@ -132,7 +132,7 @@ export default {
       resumed() { waiting = true; }, // or whoever comes back from a call falls at once
       down() { waiting = false; grab(); },
       up(x, y, cancelled) { early = 0; drop(!cancelled); },
-      jump(n, how) { if (Array.isArray(how)) { road = [...road]; road[n - 1] = { ...PLACES[how[0]], has: how }; } stage = n - 1; passed = stage * SPAN; here = road[stage].has; flip = on('mirror') ? -1 : 1; sea = 0; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); },
+      jump(n, how) { if (Array.isArray(how)) { road = [...road]; road[n - 1] = { ...PLACES[how[0] || 'home'], has: how }; } stage = n - 1; passed = stage * SPAN; here = road[stage].has; flip = on('mirror') ? -1 : 1; sea = 0; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); },
       get spider() { return p; }, get lamps() { return lamps; },
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
       update(dt, state) {
