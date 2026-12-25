@@ -3,7 +3,7 @@
 name: Check
 on:
   push:
-    paths-ignore: [".github/ship.env"] # an upload runs the tests itself, and must not cancel a check that is under way
+    paths-ignore: [".github/ship.env", ".github/workflows/ship.yml", "scripts/ship/**", "store/**", "docs/**", "site/**", "*.md"] # nothing of this is in the games, and an upload runs the tests itself
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true

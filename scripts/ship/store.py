@@ -492,25 +492,38 @@ def contact():
 
 def testflight():
     """An internal group: no review, no strangers, and every new build reaches it by itself. These logs are public: no name and no address is printed."""
-    def quietly(what, f):
-        try:
-            return f()
-        except SystemExit as e:
-            raise SystemExit(f"{what}: Apple refused, {', '.join(sorted(set(re.findall(r'[A-Z_]+(?:[.][A-Z_]+)*(?=:)', str(e))))) or 'no reason given'}") from None
-    app = the_app()
-    owner = next(u["attributes"] for u in quietly("users", lambda: every("/v1/users")) if "ACCOUNT_HOLDER" in u["attributes"]["roles"])
-    group = next((g for g in every("/v1/betaGroups", **{"filter[app]": app["id"]}) if g["attributes"]["isInternalGroup"]), None)
-    if not group:
-        group = create("betaGroups", {"name": "Our own phones", "isInternalGroup": True, "hasAccessToAllBuilds": True}, app=ref("apps", app["id"]))
-    inside = f"/v1/betaGroups/{group['id']}/betaTesters"
-    if not quietly("testers", lambda: every(inside)):
-        known = quietly("tester", lambda: call("GET", "/v1/betaTesters", limit=1, **{"filter[email]": owner["username"]}))["data"]
-        if known:
-            quietly("adding the tester", lambda: call("POST", f"/v1/betaGroups/{group['id']}/relationships/betaTesters", {"data": [{"type": "betaTesters", "id": known[0]["id"]}]}))
-        else:
-            quietly("new tester", lambda: create("betaTesters", {"email": owner["username"], "firstName": owner["firstName"], "lastName": owner["lastName"]}, betaGroups={"data": [{"type": "betaGroups", "id": group["id"]}]}))
+    app, owner = the_app(), {}
+
+    def reason(e):
+        text = str(e)
+        for personal in filter(None, (owner.get(k) for k in ("username", "email", "firstName", "lastName"))):
+            text = text.replace(personal, "...")
+        return re.sub(r"[^\s\"']+@[^\s\"']+", "...", text)[:400]
+
+    try:
+        owner.update(next(u["attributes"] for u in every("/v1/users") if "ACCOUNT_HOLDER" in u["attributes"]["roles"]))
+        group = next((g for g in every("/v1/betaGroups", **{"filter[app]": app["id"]}) if g["attributes"]["isInternalGroup"]), None)
+        if not group:
+            group = create("betaGroups", {"name": "Our own phones", "isInternalGroup": True, "hasAccessToAllBuilds": True}, app=ref("apps", app["id"]))
+        inside = f"/v1/betaGroups/{group['id']}/betaTesters"
+        have = every(inside)
+        known = [] if have else call("GET", "/v1/betaTesters", limit=200, **{"filter[email]": owner["username"]})["data"]
+    except SystemExit as e:
+        raise SystemExit(reason(e)) from None
+    if not have:  # somebody new, or somebody Apple already knows as a tester of another app
+        ways = [lambda: create("betaTesters", {"email": owner["username"], "firstName": owner["firstName"], "lastName": owner["lastName"]}, betaGroups={"data": [{"type": "betaGroups", "id": group["id"]}]})]
+        ways += [lambda id=t["id"]: call("POST", f"/v1/betaGroups/{group['id']}/relationships/betaTesters", {"data": [{"type": "betaTesters", "id": id}]}) for t in known]
+        for number, way in enumerate(ways, 1):
+            try:
+                way()
+                break
+            except SystemExit as e:
+                print(f"  way {number} of {len(ways)}: {reason(e)}")
+        have = every(inside)
     newest = call("GET", "/v1/builds", limit=1, sort="-uploadedDate", **{"filter[app]": app["id"]})["data"]
-    print("  testers:", len(every(inside)), "| every new build by itself:", group["attributes"].get("hasAccessToAllBuilds"), "| newest build:", f"{newest[0]['attributes']['version']} {newest[0]['attributes']['processingState']}" if newest else "none")
+    print("  testers:", len(have), "| every new build by itself:", group["attributes"].get("hasAccessToAllBuilds"), "| newest build:", f"{newest[0]['attributes']['version']} {newest[0]['attributes']['processingState']}" if newest else "none")
+    if not have:
+        raise SystemExit("Nobody is in the test group: add the account holder by hand, in App Store Connect under TestFlight")
 
 
 def countries():
