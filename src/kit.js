@@ -118,6 +118,7 @@ const CSS = `
 .pa .hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--w)*.036);left:0;right:0;text-align:center;pointer-events:none}
 .pa .score{font-size:calc(var(--w)*.1436);line-height:1;font-variant-numeric:tabular-nums;transition:transform .12s}
 .pa .score.bump{transform:scale(1.18);transition:none}
+.pa.toned .hud,.pa.toned .back{color:var(--tone)}
 .pa .sub{font-size:max(12.5px,calc(var(--w)*.0385));margin-top:calc(var(--w)*.01);min-height:1.3em}
 .pa .corner{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 10px);min-width:44px;height:44px;font-size:15px;padding:0 14px}
 .pa .corner svg{width:24px;height:24px;display:block;margin:auto}
@@ -217,7 +218,7 @@ export function mount(game, { onExit } = {}) {
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
   let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
-  let bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
+  let toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
   let prog = repair(store.get(key('progress'), null), game.goals), album = amounts(store.get(key('album'), {}), game.album || [], 99999), found = []; // found: whom this round has brought into the album
@@ -247,7 +248,9 @@ export function mount(game, { onExit } = {}) {
       stageNo++;
       if (pick && state === 'play' && choose(name, line)) return;
       k.title(name, line); sfx.win(); native.haptic('success'); },
-    title(name, line = '') { const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2, halo: theme.halo }); },
+    // The colour of the numbers above the game, for a moment when it's darker or lighter than usual. Nothing: as always.
+    tone(color = '') { toned = color; root.style.setProperty('--tone', color); root.classList.toggle('toned', !!color && state === 'play'); },
+    title(name, line = '') { const at = Math.max(k.H * 0.3, k.top + 118), ink = toned || theme.ink; pops.push({ x: W / 2, y: at, text: name, color: ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: ink, size: 19, life: 2, halo: theme.halo }); },
     add(n) {
       k.setScore(score + n);
       if (!topped && state === 'play' && before > 0 && score > before && !now().daily) { // the moment itself, not only the result
@@ -370,7 +373,7 @@ export function mount(game, { onExit } = {}) {
   const streakNow = () => { const s = k.store.get('streak', null); return s?.last >= dayNumber() - 1 ? number(s.count) : 0; };
   // A round that was left in the middle, in a game that can keep one.
   const waiting = () => { const s = g.load && k.store.get('saved', null); return s?.game && Number.isFinite(s.score) ? s : null; };
-  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name; };
+  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name; root.classList.toggle('toned', !!toned && !name); };
 
   let shownDay = 0, ranking = null;
   function home() {

@@ -17,7 +17,7 @@ export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0,
     store: { get: (n, f) => saved[n] ?? f, set: none }, sfx: new Proxy({}, { get: () => none }),
-    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none, collect: none, calm: false, met: (all) => [].concat(saved.met ?? []).filter((x) => all.includes(x)), meet: none, title: none,
+    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none, collect: none, calm: false, met: (all) => [].concat(saved.met ?? []).filter((x) => all.includes(x)), meet: none, title: none, tone: none,
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);

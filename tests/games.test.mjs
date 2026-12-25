@@ -519,6 +519,45 @@ test('gum panic: every flavour can be passed by a good player, alone and with ev
   assert.deepEqual(lost, []);
 });
 
+// ---- Cuddle Pile: ten kinds of night, another forecast every round
+
+test('cuddle pile: somebody new meets snow and ice first, then one surprise a night; later no two forecasts are alike', () => {
+  const usual = pile.forecast(() => 0.5, [], true); assert.deepEqual([usual[1], usual[2], usual[3]], [[], [], []]); assert.deepEqual(usual.slice(4, 4 + pile.ORDER.length).flat(), pile.ORDER);
+  const all = new Set(); for (let seed = 1; seed <= 150; seed++) { const f = pile.forecast(kit.rng(seed)); all.add(f.slice(2, 6).join()); for (let n = 3; n < 60; n++) { assert.ok(!f[n].some((x) => f[n - 1].includes(x)), `seed ${seed}, night ${n}`); if (f[n].length > 1) assert.ok(pile.fits(...f[n])); } }
+  assert.ok(all.size > 140, `only ${all.size} different forecasts in 150 rounds`);
+});
+
+const nightOf = (what, n = 5, seed = 3) => { const run = start('cuddlepile', seed); run.g.jump(n, what); run.put = (...list) => { run.g.balls.length = 0; for (const [t, x, y] of list) run.g.balls.push({ t, x, y, vx: 0, vy: 0, a: 0, w: 0, age: 2, squash: 0, out: 0, ice: false }); }; run.wait = (frames) => { for (let i = 0; i < frames; i++) run.step(); }; return run; };
+test('cuddle pile: under the northern lights a cuddle skips a size, but never the size that is wanted', () => {
+  { const { g, put, wait } = nightOf(['aurora'], 5); assert.equal(g.info.now.want, 5); put([1, -18, 0], [1, 18, 0]); wait(30); assert.deepEqual(g.balls.map((b) => b.t), [3]); }
+  { const { g, put, wait } = nightOf(['aurora'], 5); put([4, -45, 0], [4, 45, 0]); wait(40); assert.equal(g.info.got, 1, 'two cats made something bigger than the dog that was wanted'); }
+});
+
+test('cuddle pile: with a second fire there are two piles, a shooting star makes somebody grow, and a dying fire lives on cuddles', () => {
+  { const { g, put, wait } = nightOf(['camp']); put([0, -90, 10], [1, 90, -10], [2, -80, -40], [3, 80, 40]); wait(200); const x = g.balls.map((b) => Math.sign(b.x)); assert.deepEqual(x, [-1, 1, -1, 1]); assert.equal(g.info.fires.length, 2); }
+  { const { g, put, wait } = nightOf(['meteor']); put([0, 0, 0]); for (let i = 0; i < 500 && g.balls[0]?.t === 0; i++) wait(1); assert.equal(g.balls[0].t, 1); }
+  { const { g, put, wait } = nightOf(['embers']); put([0, 0, 0]); wait(600); const low = g.info.heat; assert.ok(low < 0.4); put([0, -12, 0], [0, 12, 0]); wait(10); assert.ok(g.info.heat > low + 0.2); }
+});
+
+test('cuddle pile: the penguin pushes, but never merges, never freezes and leaves in the morning', () => {
+  const { k, g, step } = nightOf(['penguin']); assert.equal(g.balls.filter((b) => b.t === pile.GUEST).length, 1); let moved = 0; const was = g.balls.find((b) => b.t === pile.GUEST), from = [was.x, was.y];
+  for (let i = 0; i < 1500; i++) { step(); const p = g.balls.find((b) => b.t === pile.GUEST); assert.ok(p, 'it is gone'); moved = Math.max(moved, Math.hypot(p.x - from[0], p.y - from[1])); } assert.equal(k.ended, null); assert.ok(moved > 60);
+  const saved = JSON.parse(JSON.stringify(g.save())), other = start('cuddlepile', 9); other.g.load(saved); assert.deepEqual(JSON.parse(JSON.stringify(other.g.save())), saved); assert.equal(other.g.balls.filter((b) => b.t === pile.GUEST).length, 1);
+  g.jump(6, ['spin']); step(); assert.equal(g.balls.filter((b) => b.t === pile.GUEST).length, 0);
+});
+
+test('cuddle pile: a round that is taken up again brings the nights it would have brought, and old saves still open', () => {
+  const a = start('cuddlepile', 21), b = start('cuddlepile', 77); a.g.jump(5); const d = JSON.parse(JSON.stringify(a.g.save())); b.g.load(d); const nights = (r) => { const out = []; for (let n = 6; n < 20; n++) { r.g.jump(n); out.push(r.g.info.now.spin.toFixed(2), r.g.info.now.roam, r.g.info.fires.length); } return out; }; assert.deepEqual(nights(a), nights(b));
+  delete d.plan; const c = start('cuddlepile', 5); c.g.load(d); for (let i = 0; i < 60; i++) c.step(); assert.equal(c.k.ended, null);
+});
+
+test('cuddle pile: every kind of night can be passed by a good player, alone and with every other that fits', () => {
+  const lost = [], pass = (what, tries, n) => { let won = 0; for (let i = 0; i < tries; i++) { const run = start('cuddlepile', i * 7 + 1, { level: 5, upgrades: 1 }); run.g.jump(n, what); let next = false; run.k.stage = () => { next = true; run.k.ended ||= {}; }; bots.cuddlepile(run, 0.7, 110); won += next; } return won; };
+  for (const x of pile.ORDER) { const won = pass([x], 5, 6); if (won < 4) lost.push(`${x}: ${won} of 5`); }
+  for (const a of pile.ORDER) for (const b of pile.ORDER) if (a < b && pile.fits(a, b)) { const won = pass([a, b], 3, 14); if (won < 1) lost.push(`${a} and ${b}: ${won} of 3`); }
+  assert.deepEqual(lost, []);
+});
+
 test('ads: one that was loaded long ago is fetched again', () => {
   assert.equal(native.stale(0, 10 * 60000), false);
   assert.equal(native.stale(0, 55 * 60000), true); // Google's expire after an hour
