@@ -439,6 +439,43 @@ test('dangle: on the moon a jump lasts longer, a rocket carries you up, a blue f
   { const { g } = start('dangle', 3); g.jump(4, ['blue']); const blue = g.lamps.filter((l) => l.blue), others = g.lamps.filter((l) => !l.blue); assert.ok(blue.length && Math.max(...blue.map((l) => l.life)) < Math.min(...others.map((l) => l.life)) * 0.7); }
 });
 
+// ---- Clean Cut: thirteen surprises, dealt anew every round
+
+test('clean cut: there is always one line that halves two shapes at once, and the game finds it', () => {
+  for (let i = 0; i < 120; i++) {
+    const r = kit.rng(i * 7 + 1), at = (p, x, y) => p.map(([u, v]) => [u * 0.56 + x, v * 0.56 + y]), p = at(cut.makeShape(r), -82, -62), q = at(cut.makeShape(r), 82, 62), l = cut.both(p, q);
+    for (const s of [p, q]) assert.ok(Math.abs(cut.area(cut.side(s, ...l, 1)) / cut.area(s) - 0.5) < 0.012, `pair ${i}: ${cut.area(cut.side(s, ...l, 1)) / cut.area(s)}`);
+  }
+});
+
+test('clean cut: a hole has no paper, heavy paper counts double, and there is a fair line at every angle', () => {
+  let n = 0;
+  for (let i = 0; i < 200; i++) {
+    const r = kit.rng(i * 5 + 3), p = cut.makeShape(r, [0, 3, 6, 7, 1][i % 5]), h = cut.patch(p, r); if (!h) continue; n++;
+    const holed = cut.pierced(p, h), round = Math.PI * h.r ** 2; assert.ok(Math.abs(cut.area(p) - round - cut.area(holed)) < round * 0.02 + 5, `shape ${i}`);
+    for (const a of [0.3, 1.4, 2.6]) { const l = cut.solve(holed, a, 50); assert.ok(Math.abs(cut.area(cut.side(holed, ...l, 1)) / cut.area(holed) - 0.5) < 0.002, `shape ${i} at ${a}`); }
+    const disc = Array.from({ length: 36 }, (_, j) => [h.x + Math.cos(j / 36 * 6.2832) * h.r, h.y + Math.sin(j / 36 * 6.2832) * h.r]), l = cut.solve(p, 0.8, 50, disc), w = (s) => cut.area(cut.side(p, ...l, s)) + cut.area(cut.side(disc, ...l, s)); assert.ok(Math.abs(w(1) / (w(1) + w(-1)) - 0.5) < 0.002);
+  }
+  assert.ok(n > 150, `only ${n} of 200 shapes have room for a hole`);
+});
+
+test('clean cut: a cut for three friends leaves two equal parts to share, and all three get the same', () => {
+  const run = start('cleancut', 5), { k, g, step } = run; g.jump(2, ['thirds']); const ready = () => { for (let i = 0; i < 400 && g.phase !== 'aim'; i++) step(); };
+  ready(); assert.ok(Math.abs(g.share - 100 / 3) < 0.01); g.cutAt(...g.aim(1)); assert.ok(k.score > 0); ready(); assert.equal(g.share, 50); g.cutAt(...g.aim(2)); ready(); assert.ok(Math.abs(g.share - 100 / 3) < 0.01, 'the next friends wait'); assert.equal(k.ended, null);
+});
+
+test('clean cut: today’s five begin plain, then bring four surprises, the same for everyone and others tomorrow', () => {
+  const lines = (saved) => { const run = start('cleancut', 1, { mode: 'daily', saved }), out = []; run.k.sub = (t) => { if (!out.includes(t)) out.push(t); }; bots.cleancut(run, 1, 90); return out; };
+  const a = lines({}); assert.deepEqual(a, lines({ met: cut.ORDER })); assert.equal(new Set(a.map((t) => t.split(': ')[1])).size, 4, a.join(' | ')); assert.ok(!a.join().includes(cut.TWISTS.quick.line) && !a.join().includes(cut.TWISTS.thirds.line));
+});
+
+test('clean cut: every surprise can be passed by a good player, alone and with every other that fits', () => {
+  const lost = [], pass = (what, tries, s) => { let won = 0; for (let i = 0; i < tries; i++) { const run = start('cleancut', i * 7 + 1, { level: 5, upgrades: 1 }); run.g.jump(s, what); let next = false; run.k.stage = () => { next = true; run.k.ended ||= {}; }; bots.cleancut(run, 0.8, 60); won += next; } return won; };
+  for (const x of cut.ORDER) { const won = pass([x], 8, 5); if (won < 5) lost.push(`${x}: ${won} of 8`); }
+  for (const a of cut.ORDER) for (const b of cut.ORDER) if (a < b && cut.fits(a, b)) { const won = pass([a, b], 5, 14); if (won < 2) lost.push(`${a} and ${b}: ${won} of 5`); }
+  assert.deepEqual(lost, []);
+});
+
 test('ads: one that was loaded long ago is fetched again', () => {
   assert.equal(native.stale(0, 10 * 60000), false);
   assert.equal(native.stale(0, 55 * 60000), true); // Google's expire after an hour

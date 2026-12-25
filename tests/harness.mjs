@@ -80,7 +80,7 @@ export const bots = {
       if (g.phase !== 'aim') continue;
       for (let i = 0; i < (70 - skill * 25) * (k.slow || 1); i++) step();
       if (g.phase !== 'aim') continue;
-      const p = g.polygon, tries = Array.from({ length: Math.max(1, 1 + Math.round(skill * 8)) }, () => cut.solve(p, k.rand() * 6.28, g.share));
+      const tries = Array.from({ length: Math.max(1, 1 + Math.round(skill * 8)) }, () => g.aim(k.rand() * 6.28));
       const [a, b] = tries.sort((x, y) => Math.min(99, ...g.nails.map((n) => cut.reach(n, y))) - Math.min(99, ...g.nails.map((n) => cut.reach(n, x))))[0];
       const slip = () => ((k.rand() + k.rand() + k.rand()) / 1.5 - 1) * (4 + (1 - skill) * 19), sx = slip(), sy = slip();
       g.cutAt([a[0] + sx, a[1] + sy], [b[0] + sx + slip() * 0.4, b[1] + sy + slip() * 0.4]);
