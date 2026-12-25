@@ -9,7 +9,7 @@
     store.py setup          once per game: category, content rights, price and countries
     store.py contact        the review contact from Orbit's page, for every game
     store.py attach         build and review notes
-    store.py testflight     every game on Roni's own iPhone: a private test group with only the account holder in it
+    store.py testflight     the game on Roni's own iPhone: a private test group with only the account holder in it
     store.py submit         send the version, and every new or changed product, to App Review
     store.py unlock         take back a submission that is stuck, so its parts can be edited
     store.py withdraw       take back a version that still waits for review, to put a newer build in; it queues again
@@ -497,22 +497,20 @@ def testflight():
             return f()
         except SystemExit as e:
             raise SystemExit(f"{what}: Apple refused, {', '.join(sorted(set(re.findall(r'[A-Z_]+(?:[.][A-Z_]+)*(?=:)', str(e))))) or 'no reason given'}") from None
+    app = the_app()
     owner = next(u["attributes"] for u in quietly("users", lambda: every("/v1/users")) if "ACCOUNT_HOLDER" in u["attributes"]["roles"])
-    for folder in sorted((ROOT / "store").iterdir()):
-        bundle = json.loads((folder / "listing.json").read_text(encoding="utf-8"))["bundleId"]
-        app = call("GET", "/v1/apps", **{"filter[bundleId]": bundle})["data"][0]
-        group = next((g for g in every("/v1/betaGroups", **{"filter[app]": app["id"]}) if g["attributes"]["isInternalGroup"]), None)
-        if not group:
-            group = create("betaGroups", {"name": "Our own phones", "isInternalGroup": True, "hasAccessToAllBuilds": True}, app=ref("apps", app["id"]))
-        inside = f"/v1/betaGroups/{group['id']}/betaTesters"
-        if not quietly("testers", lambda: every(inside)):
-            known = quietly("tester", lambda: call("GET", "/v1/betaTesters", limit=1, **{"filter[email]": owner["username"]}))["data"]
-            if known:
-                quietly("adding the tester", lambda: call("POST", f"/v1/betaGroups/{group['id']}/relationships/betaTesters", {"data": [{"type": "betaTesters", "id": known[0]["id"]}]}))
-            else:
-                quietly("new tester", lambda: create("betaTesters", {"email": owner["username"], "firstName": owner["firstName"], "lastName": owner["lastName"]}, betaGroups={"data": [{"type": "betaGroups", "id": group["id"]}]}))
-        newest = call("GET", "/v1/builds", limit=1, sort="-uploadedDate", **{"filter[app]": app["id"]})["data"]
-        print(" ", folder.name, len(every(inside)), "tester, every build by itself:", group["attributes"].get("hasAccessToAllBuilds"), "| newest build", newest[0]["attributes"]["version"] if newest else "none", newest[0]["attributes"]["processingState"] if newest else "")
+    group = next((g for g in every("/v1/betaGroups", **{"filter[app]": app["id"]}) if g["attributes"]["isInternalGroup"]), None)
+    if not group:
+        group = create("betaGroups", {"name": "Our own phones", "isInternalGroup": True, "hasAccessToAllBuilds": True}, app=ref("apps", app["id"]))
+    inside = f"/v1/betaGroups/{group['id']}/betaTesters"
+    if not quietly("testers", lambda: every(inside)):
+        known = quietly("tester", lambda: call("GET", "/v1/betaTesters", limit=1, **{"filter[email]": owner["username"]}))["data"]
+        if known:
+            quietly("adding the tester", lambda: call("POST", f"/v1/betaGroups/{group['id']}/relationships/betaTesters", {"data": [{"type": "betaTesters", "id": known[0]["id"]}]}))
+        else:
+            quietly("new tester", lambda: create("betaTesters", {"email": owner["username"], "firstName": owner["firstName"], "lastName": owner["lastName"]}, betaGroups={"data": [{"type": "betaGroups", "id": group["id"]}]}))
+    newest = call("GET", "/v1/builds", limit=1, sort="-uploadedDate", **{"filter[app]": app["id"]})["data"]
+    print("  testers:", len(every(inside)), "| every new build by itself:", group["attributes"].get("hasAccessToAllBuilds"), "| newest build:", f"{newest[0]['attributes']['version']} {newest[0]['attributes']['processingState']}" if newest else "none")
 
 
 def countries():

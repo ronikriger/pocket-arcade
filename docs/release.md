@@ -33,7 +33,7 @@ Release the games one at a time: the next one only after Apple's yes to the one 
 
 ## What App Review asks about a new app
 On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:
-1. **A screen recording from a real iPhone with the newest iOS.** It begins with launching the app and shows how somebody uses it. Only Roni can make it: `STEPS=testflight` puts every game on their iPhone through TestFlight. Attach it by hand in App Store Connect, under App Review Information. It shows a private phone, so it never goes into this repo.
+1. **A screen recording from a real iPhone with the newest iOS.** It begins with launching the app and shows how somebody uses it. Only Roni can make it: `STEPS=testflight` puts the game on their iPhone through TestFlight. Attach it by hand in App Store Connect, under App Review Information. It shows a private phone, so it never goes into this repo.
 2. **The answers in writing:** purpose, audience, how to reach everything, outside services, regions, rights, purchases. They are the `reviewNotes` in `store/<game>/listing.json`, and `attach` sends them.
 
 If Apple asks again: put the new build in with `UPLOAD=1`, `STEPS=attach`, answer in the message thread on the App Review page with the recording, then press Resubmit to App Review there. `STEPS=submit` would take the submission back and start a new one without the thread.
