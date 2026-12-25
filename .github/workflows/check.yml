@@ -1,7 +1,9 @@
 # Every push: tests on Linux, then each game as a real iPhone app in the simulator of a rented Mac: on iOS 26, and on the newest iOS
 # on an iPhone, an iPad or the folding iPhone, where it plays by itself while pictures are taken (gh run download <run>).
 name: Check
-on: [push]
+on:
+  push:
+    paths-ignore: [".github/ship.env"] # an upload runs the tests itself, and must not cancel a check that is under way
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
