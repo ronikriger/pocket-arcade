@@ -21,7 +21,7 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 1. Raise `version` and `build` in `apps.json` and in `store/<game>/listing.json`. After the first version, add `whatsNew`.
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
 3. `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
-4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup`). Look at the page in App Store Connect.
+4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup` and `testflight`). Look at the page in App Store Connect, and play the build on a real iPhone.
 5. A new game: put it on the website too (`site/public/`), every store page links there.
 6. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
 
@@ -30,6 +30,16 @@ A better build while the old one still waits for review: raise `build`, `UPLOAD=
 From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until then upload warning 90725 is harmless.
 
 Release the games one at a time: the next one only after Apple's yes to the one before, and about a week later. Several alike from one account in one day look like spam to Apple (guideline 4.3).
+
+## What App Review asks about a new app
+On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:
+1. **A screen recording from a real iPhone with the newest iOS.** It begins with launching the app and shows how somebody uses it. Only Roni can make it: `STEPS=testflight` puts every game on their iPhone through TestFlight. Attach it by hand in App Store Connect, under App Review Information. It shows a private phone, so it never goes into this repo.
+2. **The answers in writing:** purpose, audience, how to reach everything, outside services, regions, rights, purchases. They are the `reviewNotes` in `store/<game>/listing.json`, and `attach` sends them.
+
+If Apple asks again: put the new build in with `UPLOAD=1`, `STEPS=attach`, answer in the message thread on the App Review page with the recording, then press Resubmit to App Review there. `STEPS=submit` would take the submission back and start a new one without the thread.
+
+## After Google has verified the AdMob account
+Google's server doesn't hand out our European consent form yet, although it is published for all five games (seen on December 24, 2026; most likely because the account isn't verified). Ask again: `PA_EEA=own PA_TESTADS=1 node scripts/ios.mjs loopsheep`, build, start in the simulator. "Pocket Arcade" has to ask for consent. If it doesn't, people in the UK, Switzerland, Norway and Iceland see few or no ads. `PA_EEA=1` shows Google's demo form instead, to look at how the game behaves with one.
 
 ## Privacy answers
 We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data, other diagnostic data. Which are linked to the person: `docs/setup-admob-apple.md`, E4.

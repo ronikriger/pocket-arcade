@@ -4,8 +4,8 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 
 ## Before you change anything
 - What people have now: nothing yet. Update this line with every release.
-- Loop the Sheep 1.0 (build 3) went to App Review on December 23, 2026 and goes live by itself after a yes. Then: link it in AdMob and verify app-ads.txt (`docs/setup-admob-apple.md`, H).
-- The other four are ready at Apple (1.0, build 2: store page, rankings, free, 147 countries without the EU and mainland China, no Mac version, privacy answers published) but not submitted. Release them slowly: the next one only after Apple's yes to the one before, about a week apart. Proposed order: Dangle, Gum Panic, Cuddle Pile, Clean Cut.
+- Loop the Sheep 1.0: Apple answered build 3 on December 24, 2026 with "Information Needed" (Guideline 2.1): no mistake named, but they want a recording from a real iPhone and written answers. Build 4 has the answers and more repairs. Open: Roni's recording, then the reply in the thread and Resubmit (`docs/release.md`, What App Review asks). It goes live by itself after a yes. Then: link it in AdMob and verify app-ads.txt (`docs/setup-admob-apple.md`, H).
+- The other four are ready at Apple (1.0, build 3: store page, answers for App Review, rankings, free, 147 countries without the EU and mainland China, no Mac version, privacy answers published) but not submitted. Release them slowly: the next one only after Apple's yes to the one before, about a week apart. Proposed order: Dangle, Gum Panic, Cuddle Pile, Clean Cut.
 - A scheduled task in the Claude app looks twice a day for Apple's answer and AdMob's verification, and links live games in AdMob. It reruns Ship run 51484704317, which only reads.
 - Roni said on December 23, 2026 that all five may be created and submitted without asking again, each once it is really finished. Spend money only when Roni says so.
 - Keys (`*.p8`, `.env`) stay out of chat, logs and commits. This repo is public: everything pushed can be read by anyone.
@@ -29,10 +29,12 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 - Each game needs its own mechanic, look and font. Apple rejects lookalikes (guideline 4.3), and that can hurt the whole account, also Orbit.
 
 ## Checking your work
-- `npm test`: rules, and bots that play every game. `npm run build && node scripts/look.mjs`: touch run and pictures in `shots/`. Look at them.
+- `npm test`: rules, bots that play every game, and `byHand`, a hand that isn't quite steady: bots draw too well to find what bothers people. `npm run build && node scripts/look.mjs`: touch run and pictures in `shots/`. Look at them.
 - `node scripts/people.mjs`: what people really do, like leaving in the middle, tapping twice, or coming back after midnight. `node scripts/phone.mjs`: a pretend iPhone with ads, consent form, Game Center and interruptions. Run both after any change to `src/kit.js` or `src/native.js`, and not next to other heavy work: on an overloaded computer clicks time out.
 - For the simulator only, before `node scripts/ios.mjs <game>`: `PA_TESTADS=1` (Google's test ads, safe to tap), `PA_TOUCHES=1` (logs every touch), `PA_SEED='{…}'` (starts as a returning player). Never upload such a build.
 - `node scripts/monkey.mjs`: random fingers on every game, and broken saves. `node scripts/stages.mjs`: can every stage be beaten? Run both after a change to a game.
 - `node scripts/watch.mjs <game> <stage>` films an autopilot in real time: look at the film after every change to how things move. `node scripts/jitter.mjs` finds what trembles, jumps or gets stuck. Bots may only do what a finger on a phone can do: a bot that drew outside the screen once hid that sheep got stuck at the edge.
 - `node scripts/balance.mjs [game]`: how long rounds last for a beginner, a regular and an expert. Run it after any change to difficulty.
-- A push builds all five iPhone apps on a rented Mac and starts them.
+- `node scripts/rate.mjs <game>`: is a round the same at 30, 60 and 120 pictures a second? Physics needs equally fine steps on every phone.
+- For the simulator also `PA_EEA=1` (Google's consent form, as in Europe) and `PA_DEMO=1` (plays by itself).
+- A push builds all five iPhone apps on rented Macs and starts them. The job `newest` lets them play by themselves on the newest iOS, on an iPhone, an iPad and the folding iPhone: `gh run download <run> -n newest-<game>` brings the pictures. Look at them before a release: Apple reviews on that iOS, and this Mac only has 26.3.

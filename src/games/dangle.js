@@ -126,11 +126,12 @@ export default {
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
         if (state === 'home') { const l = lamps[0], a = Math.sin(time * 1.5) * 0.3, r = k.slot.h * 0.58; l.lit = 1; p.x = l.x + Math.sin(a) * r; p.y = l.y + Math.cos(a) * r; p.vx = Math.cos(time * 1.5) * 260; return; } // dangles, as promised
         if (waiting) return;
-        dt *= 1 + Math.min(passed / 260, 0.7);
+        const real = dt; dt *= 1 + Math.min(passed / 260, 0.7);
         if (early > 0) { early -= dt; if (!rope && stun <= 0 && target()) grab(); }
         stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
-        for (let s = 0; s < 3; s++) {
-          const h = dt / 3; p.vx += wind * h;
+        const steps = Math.max(1, Math.round(real * 180)); // equally fine steps on a slow phone and a fast one, or the ranking wouldn't be fair
+        for (let s = 0; s < steps; s++) {
+          const h = dt / steps; p.vx += wind * h;
           p.vy += G * (1 - k.has('light') * 0.1) * h;
           if (rope) {
             const v = Math.hypot(p.vx, p.vy) || 1, push = v < 620 ? 330 : 0;

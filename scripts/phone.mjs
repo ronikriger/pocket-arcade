@@ -109,6 +109,12 @@ const tests = {
     const p = await open(id, { adLasts: 200 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); await p.click('.over button:has-text("Double")'); await wait(600); await p.click('.over .btn:has-text("Again")'); await wait(700);
     if ((await phone(p, 'ads')) > 1) return 'watched one by choice, and the next came at once';
   },
+  async 'every round counts towards the next ad, whichever way people leave it'(id) {
+    const p = await open(id, { adLasts: 150 }, { ...VETERAN, ads: { games: 0, at: 1, played: 999 } }); await wait(400); const ads = () => phone(p, 'ads');
+    await p.click('.home .btn'); await lose(p); await p.click('.back'); await wait(150); await p.click('.home .btn'); await lose(p); if (await ads()) return 'one came after two rounds';
+    await p.click('.over .two .btn'); await wait(150); await p.click('.page .btn'); await wait(500); if (await ads()) return 'one came after two rounds, by way of the upgrades'; await lose(p);
+    await p.click('.over .two .btn'); await wait(150); await p.click('.page .btn'); await wait(700); if ((await ads()) !== 1) return `${await ads()} ads after three rounds`; if (!['play', 'choose'].includes(await state(p))) return `then the state is ${await state(p)}`;
+  },
   async 'no ad in the first five rounds, second chances or not'(id) {
     const p = await open(id, { adLasts: 100 }, { ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn');
     for (let i = 1; i <= 4; i++) { await lose(p, 20); if (i < 3) { await p.click('.over .btn:has-text("Keep going")'); await wait(450); await p.evaluate(() => { globalThis.app.k.over({ cause: 'Test' }); }); await wait(2000); } const n = await phone(p, 'ads'); await p.click('.over .btn:has-text("Again")'); await wait(350); if ((await phone(p, 'ads')) > n) return `one came after round ${i}`; }

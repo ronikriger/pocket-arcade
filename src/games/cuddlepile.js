@@ -154,8 +154,9 @@ export default {
           if (gustT <= 0) { gustT = now.gust; const f = k.has('still') ? 105 : 210; for (const b of balls) { b.vx += blow.x * f; b.vy += blow.y * f; } k.shake(7); k.buzz('medium'); }
         }
         if (blow && (blow.t += dt) > 1.3) blow = null;
-        for (let s = 0; s < 4; s++) {
-          const h = dt / 4;
+        const steps = Math.max(1, Math.round(dt * 240)); // equally fine steps on a slow phone and a fast one, or the ranking wouldn't be fair
+        for (let s = 0; s < steps; s++) {
+          const h = dt / steps;
           for (const b of balls) {
             const gx = b.x - fx, gy = b.y - fy, d = Math.hypot(gx, gy) || 1, pull = PULL * Math.min(1, d / 40);
             b.vx -= (gx / d) * pull * h; b.vy -= (gy / d) * pull * h; b.vx *= 1 - 1.6 * h; b.vy *= 1 - 1.6 * h;

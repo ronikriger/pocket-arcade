@@ -204,7 +204,7 @@ export function mount(game, { onExit } = {}) {
   const $ = (q) => root.querySelector(q);
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
-  let state = 'home', held = false, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
+  let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
   let bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
@@ -447,7 +447,7 @@ export function mount(game, { onExit } = {}) {
       list.append(b);
     }
     const saved = state === 'home' && waiting(); // buying something must not cost the round that waits
-    $('.page').replaceChildren(text('', 'Upgrades', 'h1'), purseLine(), list, gap(), button(saved ? 'Continue' : 'Play', () => play(modes[0].id, saved)), button('Back', () => back(), true));
+    $('.page').replaceChildren(text('', 'Upgrades', 'h1'), purseLine(), list, gap(), button(saved ? 'Continue' : 'Play', async (b) => { if (state === 'over') { b.disabled = true; await maybeAd(); } if (!gone && state !== 'play') play(modes[0].id, saved); }), button('Back', () => back(), true));
     $('.back').hidden = true; $('.mute').hidden = true; $('.hud').hidden = true;
     show('page');
   }
@@ -524,6 +524,7 @@ export function mount(game, { onExit } = {}) {
     bank();
     if (isDaily) k.store.set('daily', { day: dayNumber(), score, share: shareText });
     if (!revived) k.store.set('games', played() + 1); // a second chance is still the same round
+    { const a = adBook(); store.set('ads', { ...a, games: a.games + (revived ? 0 : 1), played: a.played + Math.round(lasted) }); lasted = 0; } // every round counts, wherever the player goes from here
     if (!isDaily) k.store.set('deepest', Math.max(number(k.store.get('deepest', 0)), stageNo));
     const firstToday = k.store.get('streak', null)?.last !== dayNumber();
     k.store.set('streak', nextStreak(k.store.get('streak', null), dayNumber()));
@@ -602,11 +603,10 @@ export function mount(game, { onExit } = {}) {
     if (how === 'closed') toast('Only an ad you finish counts');
     return how === 'earned';
   }
+  const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played) }; }; // what has been played since the last ad
   async function maybeAd() {
-    const was = store.get('ads', null), a = { games: number(was?.games), at: number(was?.at), played: number(was?.played) + Math.round(lasted) };
-    a.games++;
-    if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played }) && (await during(native.interstitial))) { a.games = 0; a.played = 0; a.at = Date.now(); }
-    store.set('ads', a);
+    const a = adBook();
+    if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played }) && (await during(native.interstitial))) store.set('ads', { games: 0, played: 0, at: Date.now() });
   }
 
   async function share(message, b) {
