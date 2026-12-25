@@ -12,5 +12,5 @@ for (const [id, { name, bg }] of Object.entries(GAMES)) {
   await mkdir(`dist/${id}`, { recursive: true });
   await writeFile(`dist/${id}/index.html`, lock(page(name, bg, await bundle(`import {mount} from './kit.js';import {restore} from './native.js';import game from './games/${id}.js';document.body.style.background=game.theme.bg;restore().then(()=>{globalThis.app=mount(game)});`))));
 }
-await writeFile('dist/arcade.html', page('Pocket Arcade', '#17151f', await bundle(`import './arcade.js';`), '<meta name="claude:search" content="Five small touch games behind one menu: Loop the Sheep (draw a lasso around sheep), Cuddle Pile (merge animals around a fire), Gum Panic (blow bubbles, avoid wasps), Dangle (swing a spider between lanterns) and Clean Cut (slice shapes into equal parts). Pick a game and play with one finger.">'));
+await writeFile('dist/arcade.html', page('Pocket Arcade', '#17151f', await bundle(`import './arcade.js';`), '<meta name="claude:search" content="Five small touch games behind one menu: BaaLoop (draw a lasso around sheep), Cuddle Pile (merge animals around a fire), Gum Panic (blow bubbles, avoid wasps), Dangle (swing a spider between lanterns) and Clean Cut (slice shapes into equal parts). Pick a game and play with one finger.">'));
 console.log('built', Object.keys(GAMES).join(', '), 'and arcade');

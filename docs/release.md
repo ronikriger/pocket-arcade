@@ -31,6 +31,13 @@ From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until t
 
 Release the games one at a time: the next one only after Apple's yes to the one before, and about a week later. Several alike from one account in one day look like spam to Apple (guideline 4.3).
 
+## BaaLoop 2.0
+Everything is ready on the branch `v2/sheep`: `apps.json`, the texts and seven pictures in `store/loopsheep/`. Loop the Sheep 1.0 stays untouched while Apple looks at it, so 2.0 goes only to TestFlight until then (`UPLOAD=1`, `STEPS=check`: this puts a build next to the submission, not into it).
+1. After Apple's yes to 1.0: merge `v2/sheep` into the release branch, and look at the first real players for a few days. If Apple wants something changed instead, do it on `launch/loopsheep` first, then bring it over.
+2. `UPLOAD=1` with a new build number and `STEPS=listing leaderboards attach`. Apple can only make a version 2.0, and only take the new name, when 1.0 is through. The name "BaaLoop" was free in 32 App Stores on December 25, 2026; names of apps that aren't out yet can't be seen from outside. If Apple refuses it: Loopherd and Flocko were free, too.
+3. Look at the page, then `STEPS=submit`.
+4. The new name also in AdMob (app and consent message), on the website, in `PRIVACY.md`, `README.md` and `SUPPORT.md`.
+
 ## What App Review asks about a new app
 On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:
 1. **A screen recording from a real iPhone with the newest iOS.** It begins on the Home Screen with a tap on the icon and shows how somebody uses it. Only Roni can make it, through TestFlight: `STEPS=testflight` makes the group; if Apple refuses the tester there (it did for Loop the Sheep), add the account holder by hand under TestFlight, Our own phones. Look through the video for anything private, and say in the text only what can be seen in it. It shows a private phone, so it never goes into this repo. Under 10 MB it still looks sharp: `ffmpeg`, 590 pixels wide, 30 pictures a second, x265 in two passes at 385 kbit/s, `-tag:v hvc1`. Attach it in App Store Connect under App Review Information.
@@ -45,6 +52,5 @@ Google's server doesn't hand out our European consent form yet, although it is p
 We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data, other diagnostic data. Which are linked to the person: `docs/setup-admob-apple.md`, E4.
 
 ## Ideas for an update
-- Whoever picks another look still gets the original colour on the result and boost screens (`veil` in each game's theme).
 - Vietnam asks for a licence for games (App Store Connect, App Compliance). Without one Apple may take a game off the store there.
 - Help goes through GitHub issues, which needs an account there. An email address of its own would be easier for players.

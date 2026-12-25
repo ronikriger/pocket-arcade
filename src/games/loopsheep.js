@@ -7,11 +7,11 @@ import { animal as paint, ufo as paintUfo, umbrella } from './sheep-art.js';
 export const DAY = 30; // seconds, on the first days
 // What a day can bring. how: the one line that explains it, label: what counts, when it isn't simply sheep, less: so many fewer to catch, time: so much more of it.
 export const TWISTS = {
-  black: { name: 'Black sheep', how: 'Only the black ones count', label: 'Black sheep only', less: 3, time: 1.3 },
+  black: { name: 'Black sheep', how: 'Only the black ones count', label: 'Black sheep only', less: 4, time: 1.4 },
   night: { name: 'Lights out', how: 'You only see what’s near your finger', less: 3 },
   ufo: { name: 'UFO!', how: 'Loop them before it takes them', less: 3 },
   hedge: { name: 'Hedges', how: 'They tear your rope', less: 3 },
-  run: { name: 'Stampede!', how: 'Everybody runs the same way', less: 4 },
+  run: { name: 'Stampede!', how: 'Everybody runs the same way', less: 6, time: 1.35 },
   ice: { name: 'Frozen over', how: 'Nobody can stop', less: 2 },
   bull: { name: 'Bulls', how: 'They snap your rope', less: 2 },
   fake: { name: 'Wolf in disguise', how: 'One sheep has a wolf’s tail', less: 2 },
@@ -99,7 +99,7 @@ export default {
   ],
   boosts: [
     { id: "rope", icon: "🪢", name: "Long rope", text: "18% more rope", max: 3 },
-    { id: "clock", icon: "⏰", name: "Extra time", text: "A fifth more time every day", max: 3 },
+    { id: "clock", icon: "⏰", name: "Extra time", text: "A quarter more time every day", max: 3 },
     { id: "heart", icon: "❤️", name: "Extra heart", text: "One more mistake", max: 3 },
     { id: "gold", icon: "⭐", name: "Golden flock", text: "More golden sheep", max: 2 },
     { id: "calm", icon: "😴", name: "Calm sheep", text: "They walk slower and don’t run away", max: 2 },
@@ -159,7 +159,7 @@ export default {
       const v = c.createRadialGradient(W / 2, h * 0.5, h * 0.28, W / 2, h * 0.5, h * 0.72); v.addColorStop(0, 'rgba(20,50,10,0)'); v.addColorStop(1, 'rgba(20,50,10,.2)'); c.fillStyle = v; c.fillRect(0, 0, W, h);
     });
     let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9, fed = false;
-    const SCRATCHES = (() => { const r = rng(5); return Array.from({ length: 18 }, () => [r() * W, r(), r() * TAU, 24 + r() * 70]); })(), HUES = ['#ff5fa2', '#ffd23f', '#ff6b1a', '#7a5cff', '#1fb58f'];
+    const SCRATCHES = (() => { const r = rng(5); return Array.from({ length: 18 }, () => [r() * W, r(), r() * TAU, 24 + r() * 70]); })(), RAIN = (() => { const r = rng(8); return Array.from({ length: 48 }, () => [r(), r(), 820 + r() * 260]); })(), HUES = ['#ff5fa2', '#ffd23f', '#ff6b1a', '#7a5cff', '#1fb58f'];
     let days = usual, away = [], guest = null, saucer = null, bolt = {}, drip = 0, beat = 0, dog = null, dusk = 0;
     const met = () => k.met(Object.keys(TWISTS)); // what this player has seen already
     const mood = Object.fromEntries(Object.keys(TWISTS).map((x) => [x, 0])); // how much of a kind of day can be seen, 0 to 1
@@ -206,8 +206,8 @@ export default {
     const ink = () => (dark() > 0.5 ? '#fff3c9' : '#21340c');
     const label = () => { const what = d.rules.map((x) => TWISTS[x].label).find(Boolean); k.sub(what ? `Day ${n}: ${what}` : n === 1 && k.newbie ? 'Draw a loop around the sheep' : `Day ${n}`); };
     function tune() { // the day, with the player's boosts
-      d = day(n, days[n] || []); d.rope *= 1 + k.has('rope') * 0.18 + k.up('rope') * 0.04; d.pace *= 1 - k.has('calm') * 0.15; if (k.has('calm')) d.shy = 0;
-      full = d.gift ? d.secs + k.has('over') * 4 : d.secs * (1 + k.has('clock') * 0.2 + k.up('clock') * 0.04);
+      d = day(n, days[n] || []); d.rope *= 1 + k.has('rope') * 0.18 + k.up('rope') * 0.05; d.pace *= 1 - k.has('calm') * 0.15; if (k.has('calm')) d.shy = 0;
+      full = d.gift ? d.secs + k.has('over') * 4 : d.secs * (1 + k.has('clock') * 0.25 + k.up('clock') * 0.06);
     }
     function start(m) {
       n = m; tune(); left = full; t = 0; forgiven = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; die = k.dice(`day ${m}`); wave = k.dice(`newcomers ${m}`); wayX = luck() < 0.5 ? -1 : 1; hedges = []; bolt = { at: 1.2, light: 0, boom: 0 }; drip = 0;
@@ -442,7 +442,7 @@ export default {
           for (const o of herd) { const wolf = o.kind === 'wolf' || o.kind === 'fake'; if (storm && !wolf) continue; c.fillStyle = wolf ? '#ffe14a' : 'rgba(255,255,255,.55)'; c.globalAlpha = black; c.beginPath(); c.arc(o.x + lookScale(o) * 15, o.y - 7, wolf ? 2.8 : 1.6, 0, TAU); c.fill(); } c.globalAlpha = 1; // in the dark its eyes give a wolf away, also the one in disguise
           const top = c.createLinearGradient(0, k.top + 26, 0, k.top + 90); top.addColorStop(0, L.bg); top.addColorStop(1, `${L.bg}00`); c.fillStyle = top; c.fillRect(-20, k.top + 24, W + 40, 68); // dusk instead of a hard edge
         }
-        if (mood.storm > 0.02) { c.strokeStyle = `rgba(205,225,255,${0.42 * mood.storm})`; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); const high = k.H - k.top; for (let i = 0; i < 44; i++) { const y = k.top + 40 + ((i * 97.3 + time * 940) % high), x = (((i * 61.7 - time * 190) % 430) + 430) % 430 - 20; c.moveTo(x, y); c.lineTo(x - 4, y + 19); } c.stroke(); }
+        if (mood.storm > 0.02) { c.strokeStyle = `rgba(205,225,255,${0.42 * mood.storm})`; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); const deep = k.H - k.top; for (const [u, v, speed] of RAIN) { const y = k.top + 40 + ((v * deep + time * speed) % deep), x = (((u * 430 - time * speed * 0.2) % 430) + 430) % 430 - 20; c.moveTo(x, y); c.lineTo(x - 4, y + 19); } c.stroke(); }
         if (saucer) { for (const o of herd) if (o.lift) one(o); paintUfo(c, saucer.x, saucer.y, saucer.down, saucer.beam, time); }
         const rope = k.home ? Array.from({ length: 40 }, (_, i) => { const a = i * 0.152 + time * 0.4; return [185 + Math.cos(a) * (118 + Math.sin(a * 3) * 8), k.slot.y + Math.sin(a) * Math.min(95, k.slot.h * 0.42)]; }) : path;
         if (rope.length > 1) {

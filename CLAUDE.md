@@ -1,9 +1,11 @@
 # Pocket Arcade
 
-Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger games for iPhone, each its own app, paid for by ads. What counts is people who come back, not downloads.
+BaaLoop (version 1.0 was called Loop the Sheep), Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger games for iPhone, each its own app, paid for by ads. What counts is people who come back, not downloads.
 
 ## Before you change anything
 - What people have now: nothing yet. Update this line with every release.
+- Two branches. `launch/loopsheep` is exactly what waits at Apple (Loop the Sheep 1.0, build 5): only what Apple asks for goes in there. `v2/sheep` is BaaLoop 2.0 (build 6) and build 4 of the other four, which are not submitted yet. It becomes the only one after Apple's yes to 1.0.
+- BaaLoop 2.0 waits until 1.0 is out (`docs/release.md`, BaaLoop 2.0). Roni asked for it on December 25, 2026: the game got boring after a while, and the old name didn't fit under the icon.
 - Loop the Sheep 1.0 (build 5) went back to App Review on December 24, 2026 and waits. Apple had answered build 3 with "Information Needed" (Guideline 2.1): no mistake named, but they wanted a recording from a real iPhone and written answers, and now have both. It goes live by itself after a yes. Then: link it in AdMob and verify app-ads.txt (`docs/setup-admob-apple.md`, H).
 - The other four are ready at Apple (1.0, build 3: store page, answers for App Review, rankings, free, 147 countries without the EU and mainland China, no Mac version, privacy answers published, on Roni's iPhone through TestFlight) but not submitted. Each needs its own recording from Roni's iPhone first (`docs/release.md`, What App Review asks). Release them slowly: the next one only after Apple's yes to the one before, about a week apart. Proposed order: Dangle, Gum Panic, Cuddle Pile, Clean Cut.
 - A scheduled task in the Claude app looks twice a day for Apple's answer and AdMob's verification, and links live games in AdMob. It reruns Ship run 51484704317, which only reads.
@@ -18,7 +20,9 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 ## How it fits together
 - `src/kit.js` is the engine, `src/games/*.js` one file per game, `src/native.js` ads, haptics and sharing. `apps.json` has names, versions and ad ids.
 - Without `ads` in `apps.json` a game uses Google's public test ads. Never ship that, and never tap your own real ads.
-- `src/progress.js` has the goals and levels. Every game needs something new within 30 seconds and at every stage after that; the tests check it.
+- `src/deck.js` deals the surprises: kinds of day, places, flavours, nights, shapes. Every round gets another order, what a player hasn't met yet comes early, and once everything has been there two come together. Each game has a table of them, and `fits` says what doesn't go together. `g.jump(6, ['ufo'])` brings a certain one, for pictures and tests. A new surprise needs a name, one line that explains it, a look of its own that is seen at once, a bot that can deal with it, and tests.
+- BaaLoop has an album: one rare sheep for every kind of day (`album` and `portrait` in the game, `k.collect` in the engine). `src/games/sheep-art.js` draws everybody.
+- `src/progress.js` has the goals and levels. New goals only go to the end of the list: what people have saved counts them by their place. Every game needs something new within 30 seconds and at every stage after that; the tests check it.
 - Boosts last one round, upgrades stay. Today's run ignores upgrades and unlocks, and chance comes from `k.dice(what)` instead of `Math.random`, so that it's equal for everyone. Use one die for each thing: what a player does with one must not change another. After a change, look at the pacing: `PACE=1 npm test` prints the rounds in which a typical player gets something new.
 - `g.jump(n)` starts at a later stage, for pictures and tests only.
 - `native/game-center` is our own plugin: rankings, the star question, and telling the game that something of Apple's covers it. `store/<game>/` has the store page. Releasing: `docs/release.md`.
@@ -33,8 +37,9 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 - `node scripts/people.mjs`: what people really do, like leaving in the middle, tapping twice, or coming back after midnight. `node scripts/phone.mjs`: a pretend iPhone with ads, consent form, Game Center and interruptions. Run both after any change to `src/kit.js` or `src/native.js`, and not next to other heavy work: on an overloaded computer clicks time out.
 - For the simulator only, before `node scripts/ios.mjs <game>`: `PA_TESTADS=1` (Google's test ads, safe to tap), `PA_TOUCHES=1` (logs every touch), `PA_SEED='{…}'` (starts as a returning player). Never upload such a build.
 - `node scripts/monkey.mjs`: random fingers on every game, and broken saves. `node scripts/stages.mjs`: can every stage be beaten? Run both after a change to a game.
-- `node scripts/watch.mjs <game> <stage>` films an autopilot in real time: look at the film after every change to how things move. `node scripts/jitter.mjs` finds what trembles, jumps or gets stuck. Bots may only do what a finger on a phone can do: a bot that drew outside the screen once hid that sheep got stuck at the edge.
-- `node scripts/balance.mjs [game]`: how long rounds last for a beginner, a regular and an expert. Run it after any change to difficulty.
+- `node scripts/watch.mjs <game> <stage> [seconds] [height] [surprise]` films an autopilot in real time: look at the film after every change to how things move. `node scripts/jitter.mjs` finds what trembles, jumps or gets stuck. Bots may only do what a finger on a phone can do: a bot that drew outside the screen once hid that sheep got stuck at the edge.
+- `node scripts/balance.mjs [game]`: how long rounds last for a beginner, a regular and an expert. Run it after any change to difficulty. `node scripts/surprises.mjs <game>`: how hard each surprise is. `node scripts/players.mjs 80 10 <game>`: a crowd of ordinary people.
+- Roni's recording of December 24, 2026 is the one real measurement of a good player: about one loop a second, six seconds a day, day 21 after three minutes. In 1.0 the last new thing came on day 9. A bot with skill 1 and `k.slow = 5` plays the sheep game like that. In 2.0 it gets to about day 18 in two and a half minutes, with something new almost every day.
 - `node scripts/rate.mjs <game>`: is a round the same at 30, 60 and 120 pictures a second? Physics needs equally fine steps on every phone.
 - For the simulator also `PA_EEA=1` (Google's consent form, as in Europe) and `PA_DEMO=1` (plays by itself).
 - A push builds all five iPhone apps on rented Macs and starts them. The job `newest` lets them play by themselves on the newest iOS, each on another device (iPhones, iPad, the folding iPhone): `gh run download <run> -n newest-<game>` brings the pictures. Look at them before a release: Apple reviews on that iOS, and this Mac only has 26.3.

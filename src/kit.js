@@ -509,7 +509,7 @@ export function mount(game, { onExit } = {}) {
     const list = text('flock', '', 'div'), line = text('tag two-lines', known() ? 'Tap one to see where it lives' : 'Rare sheep look in now and then. Who will be your first?');
     for (const who of game.album) {
       const b = document.createElement('button'), pic = document.createElement('canvas'), c = pic.getContext('2d'), n = album[who.id] || 0;
-      pic.width = 192; pic.height = 156; c.translate(90, 94); c.scale(3.3, 3.3); game.portrait(c, who.id);
+      pic.width = 192; pic.height = 156; c.translate(97, 96); c.scale(3, 3); game.portrait(c, who.id);
       b.append(pic, text('', n ? who.name : '?', 'span')); b.className = n ? '' : 'no'; b.setAttribute('aria-label', n ? who.name : `Not found yet. ${who.hint}`);
       b.onclick = () => { wakeAudio(); sfx.note(n ? 6 : 2); line.textContent = n ? `${who.name}: ${who.hint.toLowerCase()}. Caught ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}` : who.hint; };
       list.append(b);
