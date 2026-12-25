@@ -13,7 +13,8 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "askForReview", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "covered", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "playing", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "playing", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "device", returnType: CAPPluginReturnPromise)
     ]
     private var waiting: CAPPluginCall?
 
@@ -72,6 +73,11 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         DispatchQueue.main.async {
             call.resolve(["covered": self.bridge?.viewController?.presentedViewController != nil])
         }
+    }
+
+    /// An iPad runs the game as an iPhone app in a window. Its own buttons lie at the top left, over whatever is there.
+    @objc public func device(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(["pad": UIDevice.current.model.hasPrefix("iPad")]) }
     }
 
     /// While a round is running, a first swipe from the edge belongs to the game. App.swift listens (see scripts/ios.mjs).

@@ -119,6 +119,7 @@ const CSS = `
 .pa .corner{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 10px);min-width:44px;height:44px;font-size:15px;padding:0 14px}
 .pa .corner svg{width:24px;height:24px;display:block;margin:auto}
 .pa .l{left:4px}.pa .r{right:4px}
+.pa.pad .l{left:auto;right:4px}
 .pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center}
 .pa .panel.dim{background:var(--veil)}.pa .panel.solid{background:var(--bg)}
 .pa h1{font-size:min(76px,19vw);line-height:.92;font-weight:inherit;letter-spacing:-.01em}
@@ -167,6 +168,7 @@ const CSS = `
 @media (max-height:620px),(max-width:340px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
  .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,11vw)}}
+.pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 62px)}
 @keyframes pa-in{from{opacity:0;transform:translateY(14px)}}
 .pa .in>*{animation:pa-in .28s backwards}.pa .in>:nth-child(2){animation-delay:.05s}.pa .in>:nth-child(3){animation-delay:.1s}
 @keyframes pa-pop{from{opacity:0;transform:scale(.7)}60%{transform:scale(1.05)}}
@@ -177,6 +179,7 @@ const CSS = `
 const ICON = {
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 10l4 4m0-4l-4 4"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 };
 
@@ -753,6 +756,7 @@ export function mount(game, { onExit } = {}) {
   const watch = globalThis.ResizeObserver && new ResizeObserver(() => { if (Math.abs(k.top - 100 - $('.notch').offsetHeight / scale) > 0.5) resize(); });
   watch?.observe($('.notch'));
   raf = requestAnimationFrame(frame);
+  native.onPad().then((pad) => { if (!pad || gone) return; root.classList.add('pad'); $('.back').innerHTML = ICON.close; resize(); }); // the way out moves to the right, where nothing covers it
   native.init({
     signedIn: () => { if (state === 'home') ranking?.(); native.submitScore('best', best(modes[0].id)); },
     cover: () => { save(); pause(); }, // something of Apple's or Google's lies over the game

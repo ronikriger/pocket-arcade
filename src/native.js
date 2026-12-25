@@ -180,6 +180,8 @@ export const showBoards = () => plugin('GameCenter').show().catch(() => {});
 export function submitScore(board, score) {
   if (signedIn && score > 0) plugin('GameCenter').submit({ board, score }).catch(() => {});
 }
+// An iPad shows the game in a window, with the window's own buttons at the top left.
+export const onPad = () => (isNative ? plugin('GameCenter').device().then((r) => !!r.pad, () => false) : Promise.resolve(false));
 // While a round is running, a swipe that starts at the edge of the screen belongs to the game, not to the phone.
 export function playing(on) {
   if (isNative) plugin('GameCenter').playing({ on }).catch(() => {});

@@ -28,7 +28,7 @@ function iphone(set) {
       showInterstitial: async () => { const p = show('interstitial', 'interstitialAd'); if (P.ad === 'broken') return p; return {}; },
       showRewardVideoAd: () => show('rewarded', 'onRewardedVideoAd'), showPrivacyOptionsForm: async () => { P.log.push('privacy options'); },
     },
-    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), playing: async ({ on }) => { P.edges = on; }, submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); } },
+    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), playing: async ({ on }) => { P.edges = on; }, device: async () => ({ pad: !!P.pad }), submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); } },
     Preferences: {
       keys: () => (P.storage === 'silent' ? never() : later(5, { keys: Object.keys(JSON.parse(sessionStorage.getItem('phone') || '{}')) })), get: async ({ key }) => ({ value: JSON.parse(sessionStorage.getItem('phone') || '{}')[key] ?? null }),
       set: async ({ key, value }) => { const s = JSON.parse(sessionStorage.getItem('phone') || '{}'); s[key] = value; sessionStorage.setItem('phone', JSON.stringify(s)); },
@@ -62,7 +62,7 @@ async function open(id, set = {}, saved = {}) {
 }
 const VETERAN = { '.games': 20, '.best.main': 900, '.coins': 5, '.progress': { xp: 5, level: 2, tiers: {}, active: [0, 1, 2], next: 3, have: [0, 0, 0] } };
 const phone = (p, name) => p.evaluate((n) => globalThis.PHONE[n], name), state = (p) => p.evaluate(() => globalThis.app?.state), score = (p) => p.evaluate(() => globalThis.app.k.score);
-const lose = async (p, points = 50) => { await p.evaluate((n) => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(n); a.k.over({ cause: 'Test' }); }, points); await wait(2700); };
+const lose = async (p, points = 50) => { await p.evaluate((n) => { const a = globalThis.app; if (a.state === 'choose' || a.state === 'home') { a.home(); a.play('main', null, true); } a.k.add(n); a.k.over({ cause: 'Test' }); }, points); await wait(2700); };
 
 const tests = {
   async 'the consent form never covers a running round'(id) {
@@ -133,8 +133,15 @@ const tests = {
     await p.evaluate(() => (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({}))); await wait(120); if (await edges()) return 'still held while the game is paused'; await p.click('.paused'); await wait(900); if (!(await edges())) return 'not held after the pause';
     await lose(p); if (await edges()) return 'still held on the result screen';
   },
+  async 'on an iPad nothing lies under the window’s own buttons'(id) {
+    const p = await open(id, { pad: true }, VETERAN); await p.setViewportSize({ width: 375, height: 667 }); await wait(600); // as iPadOS 27 draws them, with some room around
+    const under = () => p.evaluate(() => { const b = { l: 12, r: 64, t: 14, b: 48 }, out = []; for (const e of document.querySelectorAll('.pa button, .pa h1, .pa p, .pa .score, .pa .sub, .pa .card, .pa .big')) { const q = document.createRange(); q.selectNodeContents(e); const r = (e.tagName === 'BUTTON' ? e : q).getBoundingClientRect(); if (r.width && r.height && r.left < b.r && r.right > b.l && r.top + (e.tagName === 'BUTTON' ? 0 : r.height * 0.2) < b.b && r.bottom > b.t) out.push(e.className || e.textContent); if (e.tagName === 'BUTTON' && r.height && r.bottom > innerHeight - 20) out.push(`cut off at the bottom: ${e.textContent}`); } return out.join(', '); }); // 20 less than here is what the status bar takes
+    let u = await under(); if (u) return `first screen: ${u}`; await p.click('.home .btn'); await wait(300); u = await under(); if (u) return `in a round: ${u}`;
+    await lose(p, 12345); u = await under(); if (u) return `result: ${u}`; await p.click('.back'); await wait(200); if ((await state(p)) !== 'home') return 'no way back to the menu';
+  },
   async 'a sheet of Apple’s pauses the round under it'(id) {
-    const p = await open(id, { signInAfter: 2500, sheetAfter: 600 }); await wait(250); await p.click('.home .btn'); await wait(1300); if ((await state(p)) !== 'paused') return `Game Center asked for the password, and the round went on: ${await state(p)}`;
+    const p = await open(id, { signInAfter: 60000, sheetAfter: 2500 }); await p.click('.home .btn'); if ((await state(p)) !== 'play') return 'no round to test with'; // first the round, then the sheet, however slow this computer is
+    await p.waitForSelector('.fake-sheet', { state: 'attached' }); await wait(700); if ((await state(p)) !== 'paused') return `Game Center asked for the password, and the round went on: ${await state(p)}`;
   },
   async 'without the internet everything but the ads is there'(id) {
     const p = await open(id, { ad: 'none', signIn: false, consentAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
