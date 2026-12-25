@@ -109,14 +109,17 @@ jobs:
             NAME=${WHO%%:*}; ID=$(pick "${WHO#*:}"); [ -n "$ID" ] || { echo "::warning title=${{ matrix.game }}::no $NAME here"; continue; }
             xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b > /dev/null
             for i in 1 2 3; do xcrun simctl install "$ID" build/${{ matrix.game }}/ios/App/dd/Build/Products/Debug-iphonesimulator/App.app && break; sleep 10; done
-            UP=0
-            for i in 1 2 3 4; do
+            UP=0 # the log arrives late, so the pictures don't wait for it
+            for i in 1 2 3; do
               xcrun simctl launch --console-pty "$ID" "$APP" > "shots/$NAME-$i.log" 2>&1 &
-              for j in $(seq 1 60); do sleep 2; grep -q 'demo: plays' "shots/$NAME-$i.log" && { UP=1; break 2; }; done
+              for j in $(seq -w 1 75); do
+                xcrun simctl io "$ID" screenshot --type=jpeg "shots/$NAME-$i-$j.jpg" > /dev/null 2>&1; sleep 2
+                grep -q 'demo: looks' "shots/$NAME-$i.log" && { UP=1; break 2; }
+              done
               xcrun simctl terminate "$ID" "$APP" || true
             done
-            [ $UP = 1 ] || { echo "::error title=${{ matrix.game }} $NAME::the game never began"; BAD=1; xcrun simctl io "$ID" screenshot "shots/$NAME-never.png"; xcrun simctl shutdown "$ID"; continue; }
-            for s in $(seq 10 10 80); do sleep 7; xcrun simctl io "$ID" screenshot --type=jpeg "shots/$NAME-$s.jpg" > /dev/null 2>&1; sips -Z 1100 "shots/$NAME-$s.jpg" > /dev/null; done
+            for f in shots/$NAME-*.jpg; do sips -Z 1100 "$f" > /dev/null; done
+            [ $UP = 1 ] || { echo "::error title=${{ matrix.game }} $NAME::the demo never got to its end"; BAD=1; }
             grep -hE 'demo:|rror|ads:|ad ready|ad failed' shots/$NAME-*.log | cut -c1-200 | awk '!seen[$0]++' | head -30
             grep -q 'demo: failed' shots/$NAME-*.log && { echo "::error title=${{ matrix.game }} $NAME::$(grep -h 'demo: failed' shots/$NAME-*.log | head -3 | tr '\n' ' ')"; BAD=1; }
             xcrun simctl spawn "$ID" launchctl list | grep "$APP" > /dev/null || { echo "::error title=${{ matrix.game }} $NAME::stopped by itself"; BAD=1; }
