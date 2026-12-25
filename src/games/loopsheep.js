@@ -28,6 +28,8 @@ export function inside(p, x, y) {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit;
   return hit;
 }
+const twice = (p) => { let s = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(s); }; // twice the area
+const TINY = 1800; // smaller than this it's no loop, only a hand that isn't quite steady
 export function crossing(a, b, c, d) { // where a-b meets c-d
   const rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1], q = rx * sy - ry * sx;
   if (Math.abs(q) < 1e-9) return null;
@@ -85,7 +87,7 @@ export default {
       }
       const v = c.createRadialGradient(W / 2, h * 0.5, h * 0.28, W / 2, h * 0.5, h * 0.72); v.addColorStop(0, 'rgba(20,50,10,0)'); v.addColorStop(1, 'rgba(20,50,10,.2)'); c.fillStyle = v; c.fillRect(0, 0, W, h);
     });
-    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9;
+    let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9, fed = false;
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: k.H - 34 });
     let die = null, wave = null; // today's run deals everyone the same days
     const luck = () => (die ? die() : k.rand());
@@ -146,14 +148,15 @@ export default {
       const mx = loop.reduce((s, q) => s + q[0], 0) / loop.length, my = loop.reduce((s, q) => s + q[1], 0) / loop.length;
       // A sheep on the line counts as in. A wolf on the line doesn't.
       const all = herd.filter((o) => { if (inside(loop, o.x, o.y)) return true; const e = Math.hypot(mx - o.x, my - o.y) || 1; return o.kind !== 'wolf' && o.kind !== 'bull' && wanted(o) && inside(loop, o.x + ((mx - o.x) / e) * 13, o.y + ((my - o.y) / e) * 13); });
-      if (!all.length) { let size = 0; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) size += loop[j][0] * loop[i][1] - loop[i][0] * loop[j][1]; if (Math.abs(size) > 1800) { const cost = n < 2 && k.newbie ? 0.5 : 2; left -= cost; chain = 0; k.pop(mx, my, cost > 1 ? `Empty! -${cost} s` : 'Nobody in there', '#c9184a', 24); k.sfx.thud(); } return; } // or else blind scribbling wins
+      if (!all.length) { if (twice(loop) > TINY) { if (fed) { fed = false; return; } path = []; const cost = n < 2 && k.newbie ? 0.5 : 2; left -= cost; chain = 0; k.pop(mx, my, cost > 1 ? `Empty! -${cost} s` : 'Nobody in there', '#c9184a', 24); k.sfx.thud(); } return; } // or else blind scribbling wins. Whoever circles on after a catch gets one round for free: the sheep have only just left
       const cx = all.reduce((s, o) => s + o.x, 0) / all.length, cy = all.reduce((s, o) => s + o.y, 0) / all.length;
       for (const o of all) o.scare = 0.9;
+      if (all.some((o) => o.kind === 'wolf' || o.kind === 'bull' || !wanted(o))) path = []; // one mistake costs once: the rope is gone until the next touch
       if (all.some((o) => o.kind === 'wolf') && k.has('pass') && !forgiven) { forgiven = true; k.pop(cx, cy, 'Good wolf', ink(), 28); return; }
       if (all.some((o) => o.kind === 'wolf')) { const w = all.find((o) => o.kind === 'wolf'); k.blame(w.x, w.y); left -= 2; hurt('Wolf!', cx, cy); return; }
       if (all.some((o) => o.kind === 'bull')) { chain = 0; k.pop(cx, cy, 'Too strong!', ink(), 28); k.sfx.thud(); return; }
       if (all.some((o) => !wanted(o))) { chain = 0; left -= 1; k.pop(cx, cy, 'Wrong wool! -1 s', ink(), 28); k.sfx.tick(); k.buzz('medium'); return; }
-      chain++; chainT = 4;
+      chain++; chainT = 4; fed = true;
       const gold = all.filter((o) => o.kind === 'gold').length, m = all.length, pts = worth(m) * (1 + Math.min(chain - 1, 9) * 0.25) * (1 + gold) * (m >= 5 ? 1 + k.has('big') * 0.5 : 1) | 0;
       k.add(pts); k.count('sheep', m); k.peak('one', m); k.peak('chain', chain); if (gold) k.count('gold', gold);
       got += m; left = Math.min(full, left + gold * 3);
@@ -174,8 +177,10 @@ export default {
       if (!last) { path.push(p); return; }
       if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 5) return;
       for (let i = path.length - 3; i > 0; i--) {
-        const x = crossing(last, p, path[i - 1], path[i]);
-        if (x) { const loop = [x, ...path.slice(i)]; path = [x, p]; close(loop); return; }
+        const x = crossing(path[path.length - 1], p, path[i - 1], path[i]); if (!x) continue;
+        const loop = [x, ...path.slice(i)];
+        if (twice(loop) <= TINY && !herd.some((o) => inside(loop, o.x, o.y))) { path = [...path.slice(0, i), x]; continue; } // a curl in the line: it's cut out, the rope stays whole
+        path = [x, p]; close(loop); return;
       }
       path.push(p); trim();
     }
@@ -183,10 +188,12 @@ export default {
       reset() { started = false; herd = []; flocks = []; hearts = 3; time = 0; chain = chainT = 0; t = 0; start(1); if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i })); },
       revive() { hearts = Math.max(hearts, 1); left = Math.max(left, 15); warned = 9; path = []; label(); },
       boosted(id) { const was = full; tune(); left += full - was; if (id === 'heart') hearts++; },
-      down(x, y) { if (st === 'play') { path = [[x, y]]; cutOff = false; started = true; } },
+      down(x, y) { if (st === 'play') { path = [[x, y]]; cutOff = fed = false; started = true; } },
       move(x, y) { if (st === 'play' && path.length) { const e = path[path.length - 1]; if (Math.hypot(e[0] - x, e[1] - y) >= 5) moved = time; add([x, y]); } },
       up(x, y, cancelled) {
-        if (!cancelled && path.length > 7 && Math.hypot(path[0][0] - x, path[0][1] - y) < 64) { const loop = path; path = []; close(loop); }
+        // A big loop may stay open a little wider.
+        const long = path.reduce((s, q, i) => s + (i ? Math.hypot(q[0] - path[i - 1][0], q[1] - path[i - 1][1]) : 0), 0);
+        if (!cancelled && path.length > 7 && Math.hypot(path[0][0] - x, path[0][1] - y) < Math.max(64, long * 0.18)) { const loop = path; path = []; close(loop); }
         else if (!cancelled && path.length > 14 && n < 4) k.pop(x, y - 30, cutOff ? 'Rope too short' : 'Close the loop', ink(), 22);
         path = [];
       },
@@ -233,6 +240,7 @@ export default {
             if (!run) ax += wall(o.x - f.x0) - wall(f.x1 - o.x);
             ay += wall(o.y - f.y0) - wall(f.y1 - o.y);
           }
+          if (k.home) { const rx = 84, ry = Math.min(95, k.slot.h * 0.42) * 0.62, ex = (o.x - 185) / rx, ey = (o.y - k.slot.y) / ry, q = Math.hypot(ex, ey); if (q > 0.8) { ax -= (ex / q) * (q - 0.8) * 5; ay -= (ey / q) * (q - 0.8) * 5; } } // on the first screen they stay inside the rope
           const m = Math.hypot(ax, ay) || 1, e = Math.min(1, dt * 5); o.vx += ((ax / m) * v - o.vx) * e; o.vy += ((ay / m) * v - o.vy) * e;
           o.x += o.vx * dt; o.y += o.vy * dt; o.hop += dt * (4 + v / 9);
           turnRound(o, o.vx, dt);

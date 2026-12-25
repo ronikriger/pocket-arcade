@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
+import { byHand, bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
 
 test('ads: none in the first games, never two close together', () => {
   assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9, playedSinceAd: 1e9 }), false);
@@ -57,6 +57,29 @@ test('loop the sheep: aimed loops beat blind scribbling by far', () => {
   };
   const seeds = Array.from({ length: 25 }, (_, i) => i * 3 + 1), aimed = median(seeds.map((s) => play(s, false))), blind = median(seeds.map((s) => play(s, true)));
   assert.ok(aimed > blind * 3, `aimed ${aimed}, blind ${blind}`);
+});
+
+// Real fingers aren't bots: a small curl in the line once threw away the rope before it, and circling on after a catch cost two seconds.
+test('loop the sheep: a hand that isn’t quite steady catches what it circles', () => {
+  const R = kit.rng(11);
+  for (const [what, hand, least] of [['one turn', {}, 1], ['a wobbly turn', { wobble: 0.13 }, 1], ['a tick at the start', { tick: true }, 1], ['a curl on the way', { curl: true }, 0.99], ['a third too far', { turns: 1.35 }, 1], ['round twice', { turns: 2.1 }, 1], ['a bit too short', { turns: 0.88 }, 0.75]]) {
+    let caught = 0, fined = 0; const N = 150;
+    for (let i = 0; i < N; i++) {
+      const { k, g, step } = start('loopsheep', i * 3 + 1); k.pop = (x, y, t) => { if (/Empty|Wrong/.test(t)) fined++; }; for (let j = 0; j < 20; j++) step();
+      g.info.herd.forEach((o, j) => { Object.assign(o, j < 2 ? { x: 195 + (j ? 12 : -12), y: 450 } : { x: 20 + j * 4, y: 210 }, { vx: 0, vy: 0 }); });
+      const pts = byHand(R, { r: 45 + R() * 50, speed: 7 + R() * 9, ...hand }); g.down(...pts[0]); for (const p of pts.slice(1)) { g.move(...p); if (k.score) step(); } g.up(...pts.at(-1)); if (k.score) caught++;
+    }
+    assert.ok(caught >= N * least, `${what}: ${caught} of ${N} loops caught their sheep`); assert.equal(fined, 0, `${what}: punished ${fined} times`);
+  }
+});
+
+test('loop the sheep: circling a wolf twice costs one heart, not two', () => {
+  const R = kit.rng(5); let hit = 0;
+  for (let i = 0; i < 120; i++) {
+    const { g, step } = start('loopsheep', i * 5 + 2); g.jump(2); const w = g.info.herd.find((o) => o.kind === 'wolf'), had = g.info.hearts; g.info.herd.forEach((o, j) => { o.x = 20 + j * 4; o.y = 210; }); Object.assign(w, { x: 195, y: 450, vx: 0, vy: 0 });
+    const pts = byHand(R, { r: 60 + R() * 30, turns: 2.1 }); g.down(...pts[0]); for (const p of pts.slice(1)) { g.move(...p); step(); } g.up(...pts.at(-1)); const lost = had - g.info.hearts; assert.ok(lost <= 1, `lost ${lost} hearts`); hit += lost;
+  }
+  assert.ok(hit > 60, `only ${hit} loops held the wolf, so this proves nothing`);
 });
 
 test('dangle: a blind steady rhythm doesn’t get far', () => {

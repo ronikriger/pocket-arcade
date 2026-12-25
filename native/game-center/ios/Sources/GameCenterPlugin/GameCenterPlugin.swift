@@ -12,7 +12,8 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         CAPPluginMethod(name: "submit", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "askForReview", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "covered", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "covered", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "playing", returnType: CAPPluginReturnPromise)
     ]
     private var waiting: CAPPluginCall?
 
@@ -70,6 +71,15 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
     @objc public func covered(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             call.resolve(["covered": self.bridge?.viewController?.presentedViewController != nil])
+        }
+    }
+
+    /// While a round is running, a first swipe from the edge belongs to the game. App.swift listens (see scripts/ios.mjs).
+    @objc public func playing(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: Notification.Name("PocketArcadePlaying"), object: on)
+            call.resolve()
         }
     }
 

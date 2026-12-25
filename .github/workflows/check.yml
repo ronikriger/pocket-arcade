@@ -1,4 +1,5 @@
-# Every push: tests and a touch run on Linux, then each game as a real iPhone app in the simulator of a rented Mac.
+# Every push: tests on Linux, then each game as a real iPhone app in the simulator of a rented Mac: on iOS 26, and on the newest iOS
+# on an iPhone, an iPad and the folding iPhone, where it plays by itself while pictures are taken (gh run download <run>).
 name: Check
 on: [push]
 concurrency:
@@ -70,4 +71,55 @@ jobs:
           path: |
             build/${{ matrix.game }}/ios/App/screen.png
             build/${{ matrix.game }}/ios/App/app.log
+          if-no-files-found: ignore
+  newest:
+    needs: games
+    runs-on: xcode-27 # Apple reviews on the newest iOS, and people update quickly
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [loopsheep, cuddlepile, gumpanic, dangle, cleancut]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && PA_DEMO=1 PA_TESTADS=1 node scripts/ios.mjs ${{ matrix.game }}
+      - name: Build
+        run: |
+          cd build/${{ matrix.game }}/ios/App
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || { grep -E "error:|FAILED" build.log | sort -u | head -40; exit 1; }
+          tail -3 build.log
+      - name: Let it play by itself
+        env:
+          APP: com.ronikriger.${{ matrix.game }}
+        run: |
+          mkdir -p shots; xcrun simctl list devices available | grep -E '^--|iPhone|iPad' | cut -c1-90
+          pick() { xcrun simctl list devices available | grep -E "$1" | tail -1 | sed -nE 's/.*\(([0-9A-F-]{36})\).*/\1/p'; }
+          BAD=0
+          for WHO in 'phone:iPhone [0-9]+ Pro \(' 'pad:iPad Air 11' 'duo:iPhone Duo'; do
+            NAME=${WHO%%:*}; ID=$(pick "${WHO#*:}"); [ -n "$ID" ] || { echo "::warning title=${{ matrix.game }}::no $NAME here"; continue; }
+            xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b > /dev/null
+            for i in 1 2 3; do xcrun simctl install "$ID" build/${{ matrix.game }}/ios/App/dd/Build/Products/Debug-iphonesimulator/App.app && break; sleep 10; done
+            UP=0
+            for i in 1 2 3 4; do
+              xcrun simctl launch --console-pty "$ID" "$APP" > "shots/$NAME-$i.log" 2>&1 &
+              for j in $(seq 1 60); do sleep 2; grep -q 'demo: plays' "shots/$NAME-$i.log" && { UP=1; break 2; }; done
+              xcrun simctl terminate "$ID" "$APP" || true
+            done
+            [ $UP = 1 ] || { echo "::error title=${{ matrix.game }} $NAME::the game never began"; BAD=1; xcrun simctl io "$ID" screenshot "shots/$NAME-never.png"; xcrun simctl shutdown "$ID"; continue; }
+            for s in $(seq 10 10 80); do sleep 7; xcrun simctl io "$ID" screenshot --type=jpeg "shots/$NAME-$s.jpg" > /dev/null 2>&1; sips -Z 1100 "shots/$NAME-$s.jpg" > /dev/null; done
+            grep -hE 'demo:|rror|ads:|ad ready|ad failed' shots/$NAME-*.log | cut -c1-200 | awk '!seen[$0]++' | head -30
+            grep -q 'demo: failed' shots/$NAME-*.log && { echo "::error title=${{ matrix.game }} $NAME::$(grep -h 'demo: failed' shots/$NAME-*.log | head -3 | tr '\n' ' ')"; BAD=1; }
+            xcrun simctl spawn "$ID" launchctl list | grep "$APP" > /dev/null || { echo "::error title=${{ matrix.game }} $NAME::stopped by itself"; BAD=1; }
+            xcrun simctl shutdown "$ID"
+          done
+          exit $BAD
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: newest-${{ matrix.game }}
+          path: shots
           if-no-files-found: ignore

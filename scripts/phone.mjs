@@ -28,7 +28,7 @@ function iphone(set) {
       showInterstitial: async () => { const p = show('interstitial', 'interstitialAd'); if (P.ad === 'broken') return p; return {}; },
       showRewardVideoAd: () => show('rewarded', 'onRewardedVideoAd'), showPrivacyOptionsForm: async () => { P.log.push('privacy options'); },
     },
-    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); } },
+    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), playing: async ({ on }) => { P.edges = on; }, submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); } },
     Preferences: {
       keys: () => (P.storage === 'silent' ? never() : later(5, { keys: Object.keys(JSON.parse(sessionStorage.getItem('phone') || '{}')) })), get: async ({ key }) => ({ value: JSON.parse(sessionStorage.getItem('phone') || '{}')[key] ?? null }),
       set: async ({ key, value }) => { const s = JSON.parse(sessionStorage.getItem('phone') || '{}'); s[key] = value; sessionStorage.setItem('phone', JSON.stringify(s)); },
@@ -120,6 +120,12 @@ const tests = {
   async 'a glance at the notifications pauses the round'(id) {
     const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await wait(100); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(7); (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({})); }); await wait(50); if ((await state(p)) !== 'paused') return `state ${await state(p)}`;
     await p.click('.paused'); await wait(700); if ((await state(p)) !== 'play' || (await score(p)) < 7) return 'does not go on';
+  },
+  async 'a swipe from the edge belongs to the game only while a round is running'(id) {
+    const p = await open(id, {}, VETERAN), edges = () => phone(p, 'edges'); await wait(400); if (await edges()) return 'in the menu nobody could leave with one swipe';
+    await p.click('.home .btn'); await wait(120); if (await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } return a.state !== 'play'; })) return 'no round to test with'; await wait(120); if (!(await edges())) return 'a loop or cut from the bottom of the screen would throw people out of the round';
+    await p.evaluate(() => (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({}))); await wait(120); if (await edges()) return 'still held while the game is paused'; await p.click('.paused'); await wait(900); if (!(await edges())) return 'not held after the pause';
+    await lose(p); if (await edges()) return 'still held on the result screen';
   },
   async 'a sheet of Apple’s pauses the round under it'(id) {
     const p = await open(id, { signInAfter: 2500, sheetAfter: 600 }); await wait(250); await p.click('.home .btn'); await wait(1300); if ((await state(p)) !== 'paused') return `Game Center asked for the password, and the round went on: ${await state(p)}`;

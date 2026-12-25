@@ -204,7 +204,7 @@ export function mount(game, { onExit } = {}) {
   const $ = (q) => root.querySelector(q);
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
-  let state = 'home', mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
+  let state = 'home', held = false, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
   let bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
@@ -704,6 +704,7 @@ export function mount(game, { onExit } = {}) {
     const dt = Math.min((now - (last || now)) / 1000, 0.034);
     last = now;
     if (state === 'play') lasted += dt;
+    if ((state === 'play') !== held) native.playing(held = state === 'play');
     if (freeze > 0) freeze -= dt;
     else if (state !== 'paused' && state !== 'choose' && dt > 0) g.update(dt, state);
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= 0.985; p.life -= dt * 1.5; }

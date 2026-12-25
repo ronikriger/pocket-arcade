@@ -107,3 +107,16 @@ export const bots = {
     }
   },
 };
+
+// A loop as a hand draws it: never quite round, sometimes with a tick at the start, a curl on the way, a turn too many or a bit too short.
+export function byHand(R, { x = 195, y = 450, r = 70, turns = 1.03, wobble = 0.06, tick = false, curl = false, speed = 10 } = {}) {
+  const pts = [], a0 = R() * 6.28, way = R() < 0.5 ? -1 : 1, len = 6.28 * turns, n = Math.max(12, Math.round((r * len) / speed)), p1 = R() * 6, p2 = R() * 6, flat = 0.8 + R() * 0.4;
+  const at = (a) => { const q = r * (1 + wobble * Math.sin(2 * a + p1) + wobble * 0.7 * Math.sin(3 * a + p2)); return [x + Math.cos(a0 + way * a) * q * flat, y + (Math.sin(a0 + way * a) * q) / flat]; };
+  if (tick) { const [u, v] = at(0), t = R() * 6.28; for (let i = 3; i > 0; i--) pts.push([u + Math.cos(t) * i * 6, v + Math.sin(t) * i * 6]); }
+  const where = curl ? Math.floor(n * (0.2 + R() * 0.6)) : -1;
+  for (let i = 0; i <= n; i++) {
+    const p = at((i / n) * len); pts.push(p);
+    if (i === where) { const t = R() * 6.28, q = 6 + R() * 7, s = R() < 0.5 ? -1 : 1; for (let j = 0; j <= 7; j++) pts.push([p[0] + (Math.cos(t + s * j * 0.9) - Math.cos(t)) * q, p[1] + (Math.sin(t + s * j * 0.9) - Math.sin(t)) * q]); }
+  }
+  return pts.map(([u, v]) => [u + (R() + R() - 1) * 1.2, v + (R() + R() - 1) * 1.2]);
+}

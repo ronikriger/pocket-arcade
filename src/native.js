@@ -73,7 +73,7 @@ async function startAds() {
     let c;
     say('ads: asking for consent');
     try {
-      c = await within(15000, ad.requestConsentInfo(), 'consent');
+      c = await within(15000, ad.requestConsentInfo(globalThis.PA_EEA ? { debugGeography: 1 } : {}), 'consent');
       if (!c.canRequestAds && c.isConsentFormAvailable) {
         while (!game.quiet()) await wait(400); // never in the middle of a round
         const form = ad.showConsentForm();
@@ -179,6 +179,10 @@ export const hasBoards = () => signedIn;
 export const showBoards = () => plugin('GameCenter').show().catch(() => {});
 export function submitScore(board, score) {
   if (signedIn && score > 0) plugin('GameCenter').submit({ board, score }).catch(() => {});
+}
+// While a round is running, a swipe that starts at the edge of the screen belongs to the game, not to the phone.
+export function playing(on) {
+  if (isNative) plugin('GameCenter').playing({ on }).catch(() => {});
 }
 export function askForReview() {
   if (isNative) plugin('GameCenter').askForReview().catch(() => {});
