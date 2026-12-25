@@ -476,6 +476,49 @@ test('clean cut: every surprise can be passed by a good player, alone and with e
   assert.deepEqual(lost, []);
 });
 
+// ---- Gum Panic: nine flavours, another menu every round
+
+test('gum panic: somebody new meets wasps, tacks and hornets plain, then one flavour after another; later no two menus are alike', () => {
+  const plain = gum.menu(() => 0.5, [], true), met = []; for (let n = 1; n < 60; n++) { assert.ok(!(gum.jackpot(n) || gum.queen(n)) || !plain[n].length); met.push(...plain[n]); } for (const n of [1, 2, 4, 7]) assert.deepEqual(plain[n], []); assert.deepEqual([...new Set(met)], gum.ORDER);
+  const menus = new Set(); for (let seed = 1; seed <= 150; seed++) { const m = gum.menu(kit.rng(seed)), taste = m.slice(2, 80).filter((x) => x.length); menus.add(taste.slice(0, 4).join()); for (let i = 1; i < taste.length; i++) { assert.ok(!taste[i].some((x) => taste[i - 1].includes(x)), `seed ${seed}: ${taste[i]} after ${taste[i - 1]}`); if (taste[i].length > 1) assert.ok(gum.fits(...taste[i])); } }
+  assert.ok(menus.size > 140, `only ${menus.size} different menus in 150 rounds`);
+});
+
+const blow = (what, lv = 6) => { const run = start('gumpanic', 4); run.g.jump(lv, what); const s = run.g.info; s.bugs.length = 0; s.spikes.length = 0; s.stars.length = 0; run.hold = (x, y, frames) => { run.g.down(x, y); for (let i = 0; i < frames && run.g.info.grow; i++) run.step(); run.g.up(); }; return run; };
+test('gum panic: twin gum blows two, and a sting on one costs both, but only one life', () => {
+  { const { g, hold } = blow(['twin']); hold(110, 400, 30); assert.equal(g.info.bubbles.length, 2); const [a, b] = g.info.bubbles; assert.ok(Math.abs(a.x + b.x - 390) < 1 && a.y === b.y && a.r === b.r); }
+  { const { g, step } = blow(['twin']); g.down(110, 400); for (let i = 0; i < 20; i++) step(); const { twin, lives } = g.info; g.info.bugs.push({ x: twin.x, y: twin.y, vx: 1, vy: 1 }); step(); assert.equal(g.info.lives, lives - 1); assert.equal(g.info.grow, null); assert.equal(g.info.twin, null); assert.equal(g.info.bubbles.length, 0); }
+});
+
+test('gum panic: balloon gum floats to the lid and then lies still', () => {
+  const { g, step, hold } = blow(['helium']); for (const [x, y] of [[195, 560], [110, 430], [290, 500], [200, 420]]) hold(x, y, 26); for (let i = 0; i < 400; i++) step();
+  const { bubbles, box } = g.info, top = Math.min(...bubbles.map((b) => b.y - b.r)); assert.ok(top - box.y < 3, `${top - box.y} below the lid`); const was = bubbles.map((b) => [b.x, b.y]); let most = 0; for (let i = 0; i < 60; i++) { const b4 = bubbles.map((b) => [b.x, b.y]); step(); bubbles.forEach((b, j) => { most = Math.max(most, Math.hypot(b.x - b4[j][0], b.y - b4[j][1])); }); }
+  assert.ok(most < 0.6, `trembles by ${most}`); for (const a of bubbles) for (const b of bubbles) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > (a.r + b.r) * 0.9); assert.ok(was.length === 4);
+});
+
+test('gum panic: popping candy throws wasps back, and for a moment they can’t sting', () => {
+  const { k, g, step } = blow(['popping']); g.down(195, 420); for (let i = 0; i < 25; i++) step(); const { grow } = g.info, w = { x: grow.x + grow.r + 40, y: grow.y, vx: -1, vy: 0, seen: 0 }; g.info.bugs.push(w); g.up(); assert.ok(w.vx > 0 && w.dizzy > 1 && k.score > 0);
+  g.down(w.x, w.y + 60); for (let i = 0; i < 12; i++) { const q = g.info.grow; if (q) Object.assign(w, { x: q.x, y: q.y }); step(); } assert.equal(g.info.lives, 3);
+});
+
+test('gum panic: nobody leaves the round jar', () => {
+  for (let seed = 1; seed < 8; seed++) { const run = start('gumpanic', seed), { g, k, step } = run; g.jump(9, ['jar']); const { box } = g.info, cx = box.x + box.w / 2, cy = box.y + box.h / 2, R = box.w / 2; bots.gumpanic({ ...run, step: (d) => { step(d); const s = g.info; if (s.lv === 9) for (const o of [...s.bugs, ...s.spikes, ...s.stars, ...s.bubbles]) assert.ok(Math.hypot(o.x - cx, o.y - cy) + (o.full ? o.r : 0) < R + 1.5, 'out of the jar'); } }, 0, 25); assert.ok(k.score > 0); }
+});
+
+test('gum panic: wasps get stuck on sticky gum and come free again, chili grows twice as fast, sour gum shrinks, magnets pull', () => {
+  { const { g, step, hold } = blow(['sticky']); hold(195, 420, 30); const b = g.info.bubbles[0], w = { x: b.x + b.r + 12, y: b.y, vx: -150, vy: 0, seen: 0 }; g.info.bugs.push(w); for (let i = 0; i < 20; i++) step(); assert.ok(w.stuck > 0, 'it flew on'); for (let i = 0; i < 200; i++) step(); assert.ok(!(w.stuck > 0) || w.on, 'never came free'); assert.ok(Math.hypot(w.vx, w.vy) > 50); }
+  const size = (what) => { const { g, step } = blow(what); g.down(195, 420); for (let i = 0; i < 30; i++) step(); return g.info.grow.r; }; assert.ok(size(['chili']) > size([]) * 1.6);
+  { const { g, step, hold } = blow(['sour']); hold(195, 420, 40); const had = g.info.fill; for (let i = 0; i < 300; i++) step(); assert.ok(g.info.fill < had * 0.9 && g.info.fill > had * 0.5); }
+  { const { g, step } = blow(['magnet']); const s = { x: 60, y: 300, vx: 0, vy: 0 }; g.info.spikes.push(s); g.down(300, 560); const far = Math.hypot(s.x - 300, s.y - 560); for (let i = 0; i < 40; i++) step(); assert.ok(Math.hypot(s.x - 300, s.y - 560) < far - 8); }
+});
+
+test('gum panic: every flavour can be passed by a good player, alone and with every other that fits', () => {
+  const lost = [], pass = (what, tries, n) => { let won = 0; for (let i = 0; i < tries; i++) { const run = start('gumpanic', i * 7 + 1, { level: 5, upgrades: 1 }); run.g.jump(n, what); let next = false; run.k.stage = () => { next = true; run.k.ended ||= {}; }; bots.gumpanic(run, 0.3, 90); won += next; } return won; };
+  for (const x of gum.ORDER) { const won = pass([x], 6, 8); if (won < 4) lost.push(`${x}: ${won} of 6`); }
+  for (const a of gum.ORDER) for (const b of gum.ORDER) if (a < b && gum.fits(a, b)) { const won = pass([a, b], 4, 16); if (won < 2) lost.push(`${a} and ${b}: ${won} of 4`); }
+  assert.deepEqual(lost, []);
+});
+
 test('ads: one that was loaded long ago is fetched again', () => {
   assert.equal(native.stale(0, 10 * 60000), false);
   assert.equal(native.stale(0, 55 * 60000), true); // Google's expire after an hour

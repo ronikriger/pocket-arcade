@@ -61,12 +61,12 @@ export const bots = {
     let think = 0;
     while (!k.ended && k.time < limit) {
       const s = g.info; think -= 1 / 60;
-      const eta = (x, y, r) => Math.min(...s.bugs.map((w) => (Math.hypot(w.x - x, w.y - y) - r - 7) / (Math.hypot(w.vx, w.vy) + 90)));
-      if (s.grow) { if (s.spikes.some((q) => Math.hypot(q.x - s.grow.x, q.y - s.grow.y) < s.grow.r + 13 + skill * 6) || eta(s.grow.x, s.grow.y, s.grow.r) < 0.1 + (k.rand() - 0.5) * (0.06 + (1 - skill) * 0.22)) { g.up(); think = (0.2 + (1 - skill) * 0.4) * (k.slow || 1); } } else if (s.st === 'play' && think <= 0) {
+      const eta = (x, y, r) => Math.min(9, ...s.bugs.filter((w) => !(w.stuck > 0.5) && !(w.dizzy > 0.4)).map((w) => (Math.hypot(w.x - x, w.y - y) - r - 7) / (Math.hypot(w.vx, w.vy) + 90)));
+      if (s.grow) { const both = [s.grow, s.twin].filter(Boolean); if (both.some((o) => s.spikes.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < o.r + 13 + skill * 6)) || Math.min(...both.map((o) => eta(o.x, o.y, o.r))) < 0.1 + (k.rand() - 0.5) * (0.06 + (1 - skill) * 0.22)) { g.up(); think = (0.2 + (1 - skill) * 0.4) * (k.slow || 1); } } else if (s.st === 'play' && think <= 0) {
         let best = null, bv = 0.25;
         for (let i = 0; i < Math.max(3, 6 + skill * 30); i++) {
           const x = s.box.x + 10 + k.rand() * (s.box.w - 20), y = s.box.y + 10 + k.rand() * (s.box.h - 20);
-          const room = Math.min(x - s.box.x, s.box.x + s.box.w - x, y - s.box.y, s.box.y + s.box.h - y, ...s.bubbles.map((b) => Math.hypot(b.x - x, b.y - y) - b.r), ...s.spikes.map((b) => (Math.hypot(b.x - x, b.y - y) - 14) * 1.0));
+          const room = Math.min(s.wall(x, y), ...s.bubbles.map((b) => Math.hypot(b.x - x, b.y - y) - b.r), ...s.spikes.map((b) => (Math.hypot(b.x - x, b.y - y) - 14) * 1.0));
           const v = room > 8 ? Math.min(room / 60, eta(x, y, 5)) : 0; if (v > bv) { bv = v; best = [x, y]; }
         }
         if (best) { g.down(...best); think = 0; } else think = 0.12;
