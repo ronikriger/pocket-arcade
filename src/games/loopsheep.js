@@ -89,11 +89,11 @@ export default {
       const v = c.createRadialGradient(W / 2, h * 0.5, h * 0.28, W / 2, h * 0.5, h * 0.72); v.addColorStop(0, 'rgba(20,50,10,0)'); v.addColorStop(1, 'rgba(20,50,10,.2)'); c.fillStyle = v; c.fillRect(0, 0, W, h);
     });
     let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, night, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9, fed = false;
-    const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: k.H - 34 });
+    const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: Math.min(k.H - 34, k.top + 756) }); // not taller in the tall window of an iPad: it would be another game there
     let die = null, wave = null; // today's run deals everyone the same days
     const luck = () => (die ? die() : k.rand());
     const animal = (kind, edge) => {
-      const f = field(), a = luck() * TAU, side = [0, 1, 3][Math.floor(luck() * 3)]; // never from above: that is where the numbers are
+      const f = field(), a = luck() * TAU, side = [0, 1, k.H - f.y1 > 60 ? 0 : 3][Math.floor(luck() * 3)]; // never from above: that is where the numbers are. From below only where the screen ends there
       const x = edge ? [f.x0 - 40, f.x1 + 40, f.x0 + luck() * (f.x1 - f.x0), f.x0 + luck() * (f.x1 - f.x0)][side] : f.x0 + 20 + luck() * (f.x1 - f.x0 - 40);
       const y = edge ? [f.y0 + luck() * (f.y1 - f.y0), f.y0 + luck() * (f.y1 - f.y0), f.y0 - 40, f.y1 + 40][side] : f.y0 + 20 + luck() * (f.y1 - f.y0 - 40);
       return { kind, x, y, vx: Math.cos(a) * 20, vy: Math.sin(a) * 20, a, turn: luck() * 2, hop: luck() * 6, scare: 0, bold: luck() * 7, life: kind === 'gold' ? 9 : 1e9 };

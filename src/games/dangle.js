@@ -59,11 +59,11 @@ export default {
   create(k) {
     let early = 0, stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
-    const floor = () => k.H + 30;
+    const floor = () => Math.min(k.H, 850) + 30; // in the tall window of an iPad on the rooftops: from further down the net couldn't throw anybody back up
     function lamp(i) {
       const r = k.dice(`lantern ${i}`); // today's run hangs them in the same places for everyone
       const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), gap = 128 + hard * 70 + r() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150);
-      const x = prev ? prev.x0 + gap : 235, /* from where it hangs, not from where it has swung to */ y = Math.max(k.top + 78, k.H * (0.17 + r() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      const x = prev ? prev.x0 + gap : 235, /* from where it hangs, not from where it has swung to */ y = Math.max(k.top + 78, Math.min(k.H, 850) * (0.17 + r() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
       if (prev && !k.home) {
         const mid = (x + prev.x0) / 2, low = Math.max(y, prev.y0);
         if (r() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + r() * 20 - Math.abs(j) * 14 });
@@ -173,7 +173,7 @@ export default {
         lamps = lamps.filter((l) => l.x > cam - 120); fill();
         trail.push([p.x, p.y]); if (trail.length > 16) trail.shift();
         if (passed === 2) where();
-        if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); k.pop(p.x - cam, k.H - 90, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
+        if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); k.pop(p.x - cam, floor() - 120, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
         if (offered) { offered = false; if (k.playing === false) waiting = true; } // hang in the air until the next touch
         if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); k.over({ cause: why || 'You missed the lantern', note: `${stage + 1}. ${place(stage)[0]}` }); }
       },

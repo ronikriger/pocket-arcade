@@ -21,7 +21,7 @@ if (process.env.PA_SEED) html = html.replace('<body>', () => `<body><script>if (
 if (process.env.PA_TOUCHES) html = html.replace('<body>', () => `<body><script>for (const t of ['pointerdown','pointerup','pointercancel','click','blur','focus','visibilitychange']) addEventListener(t, (e) => console.log('touch', t, e.target?.className ?? 'window', document.hidden, globalThis.app?.state), true)</script>`); // writes every touch into the log
 // Plays by itself and walks through the screens, so that pictures can be taken where nobody can tap: on GitHub's Macs.
 const demo = () => {
-  const at = (s, f) => setTimeout(() => { try { console.log(`demo: ${f.name}`); f(); } catch (e) { console.log(`demo: failed, ${e.message}`); } }, s * 1000), tap = (q) => { const b = document.querySelector(q); if (!b) throw new Error(`no ${q}`); b.click(); }, line = document.title === 'Clean Cut';
+  const at = (s, f) => setTimeout(() => { try { console.log(`demo: ${f.name}`); f(); } catch (e) { console.log(`demo: failed, ${e.message}`); } }, s * 1000 * globalThis.PA_DEMO), tap = (q) => { const b = document.querySelector(q); if (!b) throw new Error(`no ${q}`); b.click(); }, line = document.title === 'Clean Cut';
   const send = (t, x, y) => document.querySelector('.pa canvas').dispatchEvent(new PointerEvent(t, { pointerId: 1, isPrimary: true, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
   const finger = () => {
     if (globalThis.app?.state === 'choose' && Math.random() < 0.25) return document.querySelector('.picks button')?.click();
@@ -36,7 +36,7 @@ const demo = () => {
   at(58, function home() { tap('.page .btn.alt'); tap('.back'); });
   at(68, function looks() { tap('.tiles button:nth-child(2)'); });
 };
-if (process.env.PA_DEMO) html = html.replace('<body>', () => `<body><script>globalThis.PA_DEMO=1;(${demo})()</script>`);
+if (process.env.PA_DEMO) html = html.replace('<body>', () => `<body><script>globalThis.PA_DEMO=${+process.env.PA_DEMO || 1};(${demo})()</script>`);
 writeFileSync(`${root}/www/index.html`, lock(html));
 cpSync('package.json', `${root}/package.json`);
 writeFileSync(`${root}/capacitor.config.json`, JSON.stringify({ appId: bundle, appName: app.name, webDir: 'www', backgroundColor: app.bg, ios: { contentInset: 'never', scrollEnabled: false } }, null, 1));

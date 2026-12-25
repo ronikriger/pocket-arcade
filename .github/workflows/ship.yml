@@ -153,7 +153,7 @@ jobs:
           if ads:
               assert info["GADApplicationIdentifier"] == ads["app"], "the AdMob id in the app is not the one in apps.json"
               assert '"test":false' in web and ads["interstitial"] in web and ads["rewarded"] in web, "the app would show test ads"
-          left = [x for x in ("globalThis.PA_DEBUG=1", "globalThis.PA_EEA=1", "globalThis.PA_DEMO=1", "sessionStorage.seeded", "'pointercancel','click'") if x in web]
+          left = [x for x in ("globalThis.PA_DEBUG=1", "globalThis.PA_EEA=1", "globalThis.PA_DEMO", "sessionStorage.seeded", "'pointercancel','click'") if x in web]
           assert not left, f"a switch for the simulator is still on: {left}"
           subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
           print("ok", info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"], *inside)

@@ -92,7 +92,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci && npm run build && PA_DEMO=1 PA_TESTADS=1 node scripts/ios.mjs ${{ matrix.game }}
+      - run: npm ci && npm run build && PA_DEMO=4 PA_TESTADS=1 node scripts/ios.mjs ${{ matrix.game }}
       - name: Build
         run: |
           cd build/${{ matrix.game }}/ios/App
@@ -106,21 +106,27 @@ jobs:
         run: |
           mkdir -p shots; xcrun simctl list devices available | grep -E '^--|iPhone|iPad' | cut -c1-90
           pick() { xcrun simctl list devices available | grep -E "$1" | tail -1 | sed -nE 's/.*\(([0-9A-F-]{36})\).*/\1/p'; }
+          picture() { # a phone with two screens wants to know which one
+            for D in "" --display=internal --display=external; do xcrun simctl io "$ID" screenshot --type=jpeg $D "$1" > /dev/null 2> shots/why.txt && return 0; done
+            [ -s shots/displays.txt ] || { cat shots/why.txt; xcrun simctl io "$ID" enumerate; xcrun simctl help io; } > shots/displays.txt 2>&1 || true
+            return 0
+          }
           BAD=0
           for WHO in "$DEVICE"; do # several, one per line, are possible too
             NAME=${WHO%%:*}; ID=$(pick "${WHO#*:}"); [ -n "$ID" ] || { echo "::warning title=${{ matrix.game }}::no $NAME here"; continue; }
             xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b > /dev/null
             for i in 1 2 3; do xcrun simctl install "$ID" build/${{ matrix.game }}/ios/App/dd/Build/Products/Debug-iphonesimulator/App.app && break; sleep 10; done
             UP=0 # the log arrives late, so the pictures don't wait for it
-            for i in 1 2 3; do
+            for i in 1 2; do
               xcrun simctl launch --console-pty "$ID" "$APP" > "shots/$NAME-$i.log" 2>&1 &
-              for j in $(seq -w 1 75); do
-                xcrun simctl io "$ID" screenshot --type=jpeg "shots/$NAME-$i-$j.jpg" > /dev/null 2>&1; sleep 2
-                grep -q 'demo: looks' "shots/$NAME-$i.log" && { UP=1; break 2; }
+              END=$((SECONDS + 660)); j=100
+              while [ $SECONDS -lt $END ]; do
+                j=$((j + 1)); picture "shots/$NAME-$i-$j.jpg"; sleep 2
+                if grep -q 'demo: looks' "shots/$NAME-$i.log"; then UP=1; break 2; fi
               done
               xcrun simctl terminate "$ID" "$APP" || true
             done
-            for f in shots/$NAME-*.jpg; do sips -Z 1100 "$f" > /dev/null; done
+            for f in shots/$NAME-*.jpg; do [ -e "$f" ] && sips -Z 1100 "$f" > /dev/null; done
             [ $UP = 1 ] || { echo "::error title=${{ matrix.game }} $NAME::the demo never got to its end"; BAD=1; }
             grep -hE 'demo:|rror|ads:|ad ready|ad failed' shots/$NAME-*.log | cut -c1-200 | awk '!seen[$0]++' | head -30
             grep -q 'demo: failed' shots/$NAME-*.log && { echo "::error title=${{ matrix.game }} $NAME::$(grep -h 'demo: failed' shots/$NAME-*.log | head -3 | tr '\n' ' ')"; BAD=1; }

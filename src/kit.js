@@ -112,18 +112,18 @@ const CSS = `
 .pa canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .pa button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 .pa button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.pa .hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;pointer-events:none}
-.pa .score{font-size:56px;line-height:1;font-variant-numeric:tabular-nums;transition:transform .12s}
+.pa .hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--w)*.036);left:0;right:0;text-align:center;pointer-events:none}
+.pa .score{font-size:calc(var(--w)*.1436);line-height:1;font-variant-numeric:tabular-nums;transition:transform .12s}
 .pa .score.bump{transform:scale(1.18);transition:none}
-.pa .sub{font-size:15px;margin-top:4px;min-height:1.3em}
+.pa .sub{font-size:max(12.5px,calc(var(--w)*.0385));margin-top:calc(var(--w)*.01);min-height:1.3em}
 .pa .corner{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 10px);min-width:44px;height:44px;font-size:15px;padding:0 14px}
 .pa .corner svg{width:24px;height:24px;display:block;margin:auto}
 .pa .l{left:4px}.pa .r{right:4px}
 .pa.pad .l{left:auto;right:4px}
 .pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center}
 .pa .panel.dim{background:var(--veil)}.pa .panel.solid{background:var(--bg)}
-.pa h1{font-size:min(76px,19vw);line-height:.92;font-weight:inherit;letter-spacing:-.01em}
-.pa .page h1,.pa .choose h1{font-size:min(50px,12.5vw)}
+.pa h1{font-size:min(76px,calc(var(--w)*.19));line-height:.92;font-weight:inherit;letter-spacing:-.01em}
+.pa .page h1,.pa .choose h1{font-size:min(50px,calc(var(--w)*.125))}
 .pa .tag{font-size:18px;margin-top:12px;max-width:17em;line-height:1.3;text-wrap:balance}
 .pa .gap{flex:1}
 .pa .fx{z-index:4;pointer-events:none}
@@ -164,11 +164,12 @@ const CSS = `
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
 .pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .pa [hidden]{display:none!important}
-@media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,13.4vw)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
-@media (max-height:620px),(max-width:340px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
+@media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
+@media (max-height:620px),(max-width:340px){.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
- .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,11vw)}}
-.pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 62px)}
+ .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,calc(var(--w)*.11))}}
+@media (max-height:560px){.pa .home .goal:not(.top){display:none}}
+.pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 48px)}
 @keyframes pa-in{from{opacity:0;transform:translateY(14px)}}
 .pa .in>*{animation:pa-in .28s backwards}.pa .in>:nth-child(2){animation-delay:.05s}.pa .in>:nth-child(3){animation-delay:.1s}
 @keyframes pa-pop{from{opacity:0;transform:scale(.7)}60%{transform:scale(1.05)}}
