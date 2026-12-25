@@ -31,6 +31,7 @@ const demo = () => {
     send('pointerdown', ...p()); const t = setInterval(() => { i++; if (i <= 16) send('pointermove', ...p()); else { clearInterval(t); send('pointerup', ...p()); } }, 40);
   };
   at(14, function plays() { tap('.home .btn'); setInterval(finger, 1100); });
+  at(24, function further() { globalThis.app.g.jump(6); }); // something of the later stages, too
   at(34, function loses() { if (globalThis.app.state === 'choose') tap('.picks button'); globalThis.app.k.add(40); globalThis.app.k.over({ cause: 'The demo ends here', canRevive: true }); });
   at(48, function upgrades() { tap('.over .two .btn'); });
   at(58, function home() { tap('.page .btn.alt'); tap('.back'); });

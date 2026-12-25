@@ -121,7 +121,7 @@ export default {
     { name: 'Heather', at: 3, dot: '#b79be8', bg: '#b79be8', tuft: '#9b7bd6', rope: '#4a1f6b', bloom: ['#f3e8ff', '#ff9ee0', '#d8c2ff'] },
     { name: 'Harvest', at: 6, dot: '#f5b83d', bg: '#f5b83d', tuft: '#dc9a1f', rope: '#7a1f2b', bloom: ['#ff6b4a', '#fff1c2', '#e0452f'] },
     { name: 'Snowfield', at: 10, dot: '#c5e4f2', bg: '#c5e4f2', tuft: '#a3cde2', rope: '#c22f2f', bloom: ['#ffffff', '#e9f6fd', '#8fc3de'] },
-    { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', tuft: '#cf5c3f', rope: '#35183f', rocks: true },
+    { name: 'Mars', at: 15, dot: '#e8785a', bg: '#e8785a', accent: '#6b2f8f', edge: '#3f1759', tuft: '#cf5c3f', rope: '#35183f', rocks: true },
     { name: 'Moon', at: 20, dot: '#c6c9d6', bg: '#c6c9d6', tuft: '#a9adbf', rope: '#3b2f63', rocks: true },
   ],
   // The rare ones. Each has its own kind of day, and stays only for a moment.

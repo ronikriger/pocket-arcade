@@ -285,6 +285,12 @@ export function mount(game, { onExit } = {}) {
   };
   const looks = game.looks || [{ name: 'Classic', at: 1 }];
   let chosen = store.get(key('look'), looks[0].name), picking = null;
+  // A look colours every page, not only the game: the choice of boosts, the result, the album. On a dark ground the veil is darker still.
+  function wear() {
+    const bg = k.look.bg, rgb = bg && [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16)), dark = rgb && rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 < 128;
+    for (const name of ['accent', 'edge']) root.style.setProperty(`--${name}`, k.look[name] || theme[name]);
+    root.style.setProperty('--bg', bg || theme.bg); root.style.setProperty('--veil', bg && bg !== theme.bg ? `rgba(${rgb.map((v) => Math.round(dark ? v * 0.55 : v)).join()},.88)` : theme.veil);
+  }
   function choose(name, line) {
     const cards = offer(game.boosts, boosts, prog.level, k.dice(`boost ${stageNo}`), fixed());
     if (!cards.length) return false; // has them all: then only the title
@@ -488,7 +494,7 @@ export function mount(game, { onExit } = {}) {
       b.disabled = !open;
       b.setAttribute('aria-pressed', k.look === l);
       b.append(dot, text('', l.name, 'span'), text('', open ? (k.look === l ? 'On' : '') : `Rank ${l.at}`, 'small'));
-      b.onclick = () => { chosen = l.name; k.store.set('look', chosen); sfx.note(4); looksPage(); };
+      b.onclick = () => { chosen = l.name; k.store.set('look', chosen); wear(); sfx.note(4); looksPage(); };
       list.append(b);
     }
     $('.page').replaceChildren(text('', 'Looks', 'h1'), text('tag', 'Every rank brings something new.'), list, gap(), button('Done', home));
@@ -793,6 +799,7 @@ export function mount(game, { onExit } = {}) {
     }
   }
 
+  wear();
   resize();
   home();
   // iOS reports the space around the camera only after the page has started: measure again as soon as it does.

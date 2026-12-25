@@ -11,9 +11,9 @@ export const tight = (lv) => lv > 7 && lv % 4 === 0 && !queen(lv); // never toge
 export const tacks = (lv) => (lv < 4 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 4) / 4), 4));
 export const hornets = (lv) => (lv < 7 || jackpot(lv) || queen(lv) ? 0 : Math.min(1 + Math.floor((lv - 7) / 8), 2));
 export const goal = (lv) => (queen(lv) ? 30 : Math.min(26 + lv * 0.9, 39) - (tight(lv) ? 6 : 0));
-export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 - Math.floor(lv / 6), 12) - Math.min(Math.floor(Math.max(0, lv - 24) / 6), 4) + (tight(lv) ? 2 : 0));
+export const breaths = (lv) => (jackpot(lv) ? 3 : queen(lv) ? 16 : Math.max(14 - Math.floor(lv / 6), 12) - Math.min(Math.floor(Math.max(0, lv - 16) / 5), 4) + (tight(lv) ? 2 : 0));
 export const wasps = (lv) => (jackpot(lv) ? 4 : queen(lv) ? 1 : Math.min(1 + Math.floor((lv + 1) / 4), 5) - (hornets(lv)));
-export const speed = (lv) => Math.min(140 + lv * 5, 250) + Math.max(0, lv - 24) * 7;
+export const speed = (lv) => Math.min(140 + lv * 5, 250) + Math.max(0, lv - 16) * 9; // from level 16 on it really gets fast
 
 // Every flavour does something of its own. box: the colour of its box, gum: its own colours, where the taste asks for them, less: so much less to fill, because it's harder.
 export const FLAVORS = {
@@ -208,7 +208,7 @@ export default {
         for (const s of spikes) if (s.vx || s.vy) { s.x += s.vx * dt; s.y += s.vy * dt; bounce(s, 16); for (const b of bubbles) { const e = Math.hypot(s.x - b.x, s.y - b.y) || 1, m = b.r + 13; if (e < m) { const nx = (s.x - b.x) / e, ny = (s.y - b.y) / e, v = s.vx * nx + s.vy * ny; s.x = b.x + nx * m; s.y = b.y + ny * m; if (v < 0) { s.vx -= 2 * v * nx; s.vy -= 2 * v * ny; } } } }
         const boss = bugs.find((w) => w.lay); if (boss && state === 'play' && st === 'play' && (boss.lay -= dt) <= 0) { boss.lay = 6; if (bugs.length < 6) { const a = k.rand() * TAU; bugs.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace() }); k.burst(boss.x, boss.y, '#ffb400', 10); k.sfx.tick(); } }
         for (const w of bugs) {
-          if (w.dizzy > 0) w.dizzy -= dt;
+          if (w.dizzy > 0) { w.dizzy -= dt; for (const g of [grow, twin]) if (g) { const dx = w.x - g.x, dy = w.y - g.y, e = Math.hypot(dx, dy) || 1, m = g.r + 9; if (e < m) { w.x = g.x + (dx / e) * m; w.y = g.y + (dy / e) * m; } } } // it can't sting now, but it's in the way: the bubble pushes it along
           if (w.stuck > 0) { // glued to the gum, buzzing
             w.stuck -= dt; const b = w.on; if (!bubbles.includes(b)) w.stuck = 0; w.x = b.x + Math.cos(w.at) * (b.r + 7); w.y = b.y + Math.sin(w.at) * (b.r + 7);
             if (w.stuck > 0) continue; w.vx = Math.cos(w.at) * pace(); w.vy = Math.sin(w.at) * pace(); w.free = 1.2;

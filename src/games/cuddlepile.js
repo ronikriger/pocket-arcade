@@ -106,11 +106,11 @@ export default {
     { id: "warm", icon: "🪵", name: "Dry wood", text: "Warmth reaches further" },
   ],
   looks: [
-    { name: 'Snowy day', at: 1, dot: '#bfe3f2', sky: ['#a9d6ec', '#e6f5fa'], floor: '#f7fcfe', ring: '#7db8d3' },
-    { name: 'Cherry', at: 3, dot: '#ffc2d4', sky: ['#ffb3c9', '#fff0f4'], floor: '#fffafb', ring: '#e8829f' },
-    { name: 'Lagoon', at: 6, dot: '#7fe0cf', sky: ['#6fd8c6', '#e0fbf5'], floor: '#f6fffd', ring: '#2fa893' },
-    { name: 'Honey', at: 10, dot: '#ffd98a', sky: ['#ffd077', '#fff6e0'], floor: '#fffdf6', ring: '#d99a2b' },
-    { name: 'Lilac', at: 15, dot: '#cdbbf5', sky: ['#c0abf2', '#f3eeff'], floor: '#fdfcff', ring: '#8f74d8' },
+    { name: 'Snowy day', at: 1, dot: '#bfe3f2', bg: '#bfe3f2', sky: ['#a9d6ec', '#e6f5fa'], floor: '#f7fcfe', ring: '#7db8d3' },
+    { name: 'Cherry', at: 3, dot: '#ffc2d4', bg: '#ffd3de', sky: ['#ffb3c9', '#fff0f4'], floor: '#fffafb', ring: '#e8829f' },
+    { name: 'Lagoon', at: 6, dot: '#7fe0cf', bg: '#a4e6da', sky: ['#6fd8c6', '#e0fbf5'], floor: '#f6fffd', ring: '#2fa893' },
+    { name: 'Honey', at: 10, dot: '#ffd98a', bg: '#ffe3a8', sky: ['#ffd077', '#fff6e0'], floor: '#fffdf6', ring: '#d99a2b' },
+    { name: 'Lilac', at: 15, dot: '#cdbbf5', bg: '#d9cbf7', sky: ['#c0abf2', '#f3eeff'], floor: '#fdfcff', ring: '#8f74d8' },
   ],
   create(k) {
     let hasty = null; // a tap that came too soon after the last one: that animal goes a moment later
