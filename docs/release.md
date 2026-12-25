@@ -46,4 +46,5 @@ We collect nothing ourselves; AdMob does. Compare with Google's current list for
 
 ## Ideas for an update
 - Whoever picks another look still gets the original colour on the result and boost screens (`veil` in each game's theme).
+- Vietnam asks for a licence for games (App Store Connect, App Compliance). Without one Apple may take a game off the store there.
 - Help goes through GitHub issues, which needs an account there. An email address of its own would be easier for players.

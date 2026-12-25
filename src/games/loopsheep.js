@@ -82,6 +82,7 @@ export default {
       for (let i = 0; i < 40; i++) { const x = ((i % 5) + 0.15 + r() * 0.7) * (W / 5), y = (Math.floor(i / 5) + 0.15 + r() * 0.7) * (h / 8); c.beginPath(); c.moveTo(x - 5, y - 6); c.lineTo(x, y); c.lineTo(x + 5, y - 7); c.stroke(); }
       for (let i = 0; i < (L.rocks ? 13 : 26); i++) {
         const x = 12 + r() * (W - 24), y = k.top + 48 + r() * (h - k.top - 68);
+        if (k.home && Math.abs(y - k.slot.y) > k.slot.h / 2) { r(); continue; } // nor behind the words of the first screen
         if (L.rocks) { const q = 7 + r() * 17; c.fillStyle = 'rgba(80,20,20,.16)'; c.beginPath(); c.ellipse(x, y, q, q * 0.62, 0, 0, TAU); c.fill(); c.fillStyle = L.bg; c.beginPath(); c.ellipse(x + 1.5, y + 2.5, q * 0.82, q * 0.46, 0, 0, TAU); c.fill(); continue; }
         const q = 1.7 + r() * 1.1; c.fillStyle = L.bloom[i % 3]; for (let j = 0; j < 5; j++) { const a = j * 1.2566 + i; c.beginPath(); c.arc(x + Math.cos(a) * q * 1.35, y + Math.sin(a) * q * 1.35, q, 0, TAU); c.fill(); } c.fillStyle = i % 3 === 1 ? '#e08a00' : '#ffc72e'; c.beginPath(); c.arc(x, y, q * 0.8, 0, TAU); c.fill();
       }
@@ -251,7 +252,7 @@ export default {
         const lost = herd.filter((o) => o.life <= 0); if (lost.length) { herd = herd.filter((o) => o.life > 0); for (const _ of lost) herd.push(newcomer()); }
       },
       draw(c) {
-        const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40); meadow(c, `${L.name} ${Math.round(k.top)}`, k.H);
+        const L = k.look, f = field(); c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40); meadow(c, `${L.name} ${Math.round(k.top)} ${k.home ? `${Math.round(k.slot.y)} ${Math.round(k.slot.h)}` : ''}`, k.H);
         for (const h of hedges) { c.fillStyle = 'rgba(30,45,10,.22)'; c.beginPath(); c.ellipse(h.x, h.y + 19, 27, 8, 0, 0, TAU); c.fill(); for (const [x, y, r, col] of [[-13, 5, 13, '#2f6b1e'], [13, 5, 13, '#2f6b1e'], [0, -7, 16, '#37791f'], [-5, -11, 6, '#4d8f2c'], [10, -1, 5, '#4d8f2c']]) { c.fillStyle = col; c.beginPath(); c.arc(h.x + x, h.y + y, r, 0, TAU); c.fill(); } }
         const one = (o, grow = 1, fade = 1) => {
           const y = o.y - Math.abs(Math.sin(o.hop)) * 4; c.save(); c.globalAlpha = fade;

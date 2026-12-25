@@ -37,4 +37,4 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 - `node scripts/balance.mjs [game]`: how long rounds last for a beginner, a regular and an expert. Run it after any change to difficulty.
 - `node scripts/rate.mjs <game>`: is a round the same at 30, 60 and 120 pictures a second? Physics needs equally fine steps on every phone.
 - For the simulator also `PA_EEA=1` (Google's consent form, as in Europe) and `PA_DEMO=1` (plays by itself).
-- A push builds all five iPhone apps on rented Macs and starts them. The job `newest` lets them play by themselves on the newest iOS, on an iPhone, an iPad and the folding iPhone: `gh run download <run> -n newest-<game>` brings the pictures. Look at them before a release: Apple reviews on that iOS, and this Mac only has 26.3.
+- A push builds all five iPhone apps on rented Macs and starts them. The job `newest` lets them play by themselves on the newest iOS, each on another device (iPhones, iPad, the folding iPhone): `gh run download <run> -n newest-<game>` brings the pictures. Look at them before a release: Apple reviews on that iOS, and this Mac only has 26.3.

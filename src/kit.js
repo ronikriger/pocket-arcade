@@ -129,7 +129,7 @@ const CSS = `
 .pa .tiles{display:flex;gap:9px;width:100%;max-width:300px;margin-top:10px}
 .pa .tiles button{position:relative;flex:1 1 0;min-width:0;min-height:58px;border-radius:14px;background:var(--soft);padding:7px 4px;font:700 13px/1.2 ui-rounded,system-ui,sans-serif;transition:transform .06s}
 .pa .tiles button:active{transform:scale(.95)}.pa .tiles .pic{display:block;font-style:normal;font-size:21px;line-height:1.15}
-.pa .tiles .dot::after{content:'';position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#ff2d55;border:2.5px solid var(--bg)}
+.pa .purse{white-space:nowrap}.pa .tiles .dot::after{content:'';position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#ff2d55;border:2.5px solid var(--bg)}
 .pa i.coin{display:inline-block;width:.95em;height:.95em;border:0;border-radius:50%;background:#ffc933;box-shadow:inset 0 0 0 .13em #e39a00;vertical-align:-.12em;margin-right:.3em}
 .pa .notch{position:absolute;visibility:hidden;width:1px;height:env(safe-area-inset-top,0px)}
 .pa .goal.top{font-size:15px;padding-bottom:5px}
@@ -141,7 +141,7 @@ const CSS = `
 .pa .small{display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;margin-top:4px}.pa .small button{min-height:44px;padding:0 11px;font:600 14px ui-rounded,system-ui,sans-serif;opacity:.9}
 .pa .looks{display:grid;gap:10px;width:100%;max-width:330px;margin-top:22px}
 .pa .looks button{display:flex;align-items:center;gap:14px;min-height:56px;border-radius:14px;background:var(--card);padding:10px 14px;font-size:18px;text-align:left}
-.pa .looks i{width:32px;height:32px;border-radius:50%;flex:none;border:3px solid var(--ink)}.pa .looks span{flex:1}.pa .looks .pic{border:0;border-radius:0;width:34px;height:auto;font-style:normal;font-size:29px;line-height:1.1;text-align:center}.pa .looks small{font:600 15px system-ui}
+.pa .looks i{width:32px;height:32px;border-radius:50%;flex:none;border:3px solid var(--ink)}.pa .looks i.coin{width:.95em;height:.95em;border:0}.pa .looks span{flex:1}.pa .looks .pic{border:0;border-radius:0;width:34px;height:auto;font-style:normal;font-size:29px;line-height:1.1;text-align:center}.pa .looks small{font:600 16px system-ui;white-space:nowrap}
 .pa .looks [aria-pressed=true]{outline:3px solid var(--accent)}.pa .looks :disabled{opacity:.8}.pa .looks :disabled i{opacity:.5}
 .pa .picks{display:grid;gap:10px;width:100%;max-width:320px;margin-top:14px}
 .pa .picks button{display:grid;grid-template-columns:44px 1fr;align-items:center;column-gap:12px;min-height:78px;border-radius:16px;background:var(--accent);color:var(--accentInk);box-shadow:0 4px 0 var(--edge);padding:10px 18px;text-align:left}
@@ -387,7 +387,8 @@ export function mount(game, { onExit } = {}) {
     const tiles = text('tiles', '', 'div');
     const tile = (icon, label, go, dot) => { const b = document.createElement('button'); b.append(text('pic', icon, 'i'), ...[label].flat()); if (dot) b.className = 'dot'; b.onclick = () => { wakeAudio(); sfx.tick(); native.haptic('light'); go(b); }; tiles.append(b); };
     if (played()) { // nothing to buy or dress up before the first round
-      tile('🛠️', coins ? ['Upgrades ', coin(), String(coins)] : 'Upgrades', () => upgradesPage(), canBuy());
+      const purse = text('purse', '', 'span'); purse.append(coin(), String(coins)); // the coin stays with its number
+      tile('🛠️', coins ? ['Upgrades ', purse] : 'Upgrades', () => upgradesPage(), canBuy());
       tile('🎨', 'Looks', looksPage, newLooks().length > 0);
       ranking = () => { tile('🏆', 'Ranking', () => native.showBoards()); ranking = null; }; // Apple says only after a moment who is signed in
       if (native.hasBoards()) ranking();
