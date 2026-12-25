@@ -1,6 +1,7 @@
 // BaaLoop: draw a loop around as many sheep as you dare. Never around a wolf. (Version 1.0 was called Loop the Sheep.)
 import font from '@fontsource/chewy/files/chewy-latin-400-normal.woff2';
 import { TAU, W, backdrop, clamp, lookScale, rng, turnRound } from '../kit.js';
+import { deck, mix } from '../deck.js';
 import { animal as paint, ufo as paintUfo, umbrella } from './sheep-art.js';
 
 export const DAY = 30; // seconds, on the first days
@@ -29,24 +30,16 @@ export const fits = (a, b) => a !== b && !NOT[a]?.includes(b) && !NOT[b]?.includ
 export const bonusDay = (n) => n % 5 === 4;
 export const payday = (n) => n % 10 === 0;
 
-// Which day brings what. Every round is dealt anew, so that no two are alike. What a player hasn't met yet comes early, one at a time;
-// once everything has been there, two come together. `from` is the day the round begins with.
+// Which day brings what, anew for every round. `from` is the day the round begins with.
 export function deal(r, met = [...ORDER, ...BONUS], from = 3) {
-  const mix = (a) => a.map((x) => [r(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
-  const fresh = ORDER.filter((x) => !met.includes(x)), old = mix(ORDER.filter((x) => met.includes(x))), alone = [], days = [];
-  while (fresh.length || old.length) alone.push(!old.length || (fresh.length && alone.length % 3 === 1) ? fresh.shift() : old.shift());
-  let bag = [...BONUS.filter((x) => !met.includes(x)), ...mix(BONUS.filter((x) => met.includes(x)))], deck = [], last = [];
-  const two = () => {
-    if (deck.length < 7) deck.push(...mix(ORDER.filter((x) => !deck.includes(x) && !last.includes(x))));
-    const a = deck.shift(), b = deck.splice(deck.findIndex((x) => fits(a, x)), 1)[0];
-    return (last = [a, b]);
-  };
+  const next = deck(r, ORDER, met, fits), days = [];
+  let bag = [...BONUS.filter((x) => !met.includes(x)), ...mix(r, BONUS.filter((x) => met.includes(x)))];
   for (let n = from; n < 200; n++) {
-    if (bonusDay(n)) { if (!bag.length) bag = mix(BONUS); days[n] = [bag.shift()]; }
+    if (bonusDay(n)) { if (!bag.length) bag = mix(r, BONUS); days[n] = [bag.shift()]; }
     else if (payday(n)) days[n] = ['pay'];
-    else days[n] = alone.length ? (last = [alone.shift()]) : two();
+    else days[n] = next();
   }
-  for (let n = 20; n < 199; n += 10) if (n > from) days[n].push(mix(['night', 'hedge', 'bull', 'ice', 'run', 'fire']).find((x) => ![...days[n - 1], ...days[n + 1]].includes(x))); // later the wolves have help
+  for (let n = 20; n < 199; n += 10) if (n > from) days[n].push(mix(r, ['night', 'hedge', 'bull', 'ice', 'run', 'fire']).find((x) => ![...days[n - 1], ...days[n + 1]].includes(x))); // later the wolves have help
   return days;
 }
 const usual = deal(() => 0.5, []);
@@ -168,7 +161,7 @@ export default {
     let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9, fed = false;
     const SCRATCHES = (() => { const r = rng(5); return Array.from({ length: 18 }, () => [r() * W, r(), r() * TAU, 24 + r() * 70]); })(), HUES = ['#ff5fa2', '#ffd23f', '#ff6b1a', '#7a5cff', '#1fb58f'];
     let days = usual, away = [], guest = null, saucer = null, bolt = {}, drip = 0, beat = 0, dog = null, dusk = 0;
-    const met = [].concat(k.store.get('met', [])).filter((x) => Object.hasOwn(TWISTS, x)); // what this player has seen already
+    const met = () => k.met(Object.keys(TWISTS)); // what this player has seen already
     const mood = Object.fromEntries(Object.keys(TWISTS).map((x) => [x, 0])); // how much of a kind of day can be seen, 0 to 1
     const on = (x) => d.rules.includes(x), dark = () => Math.max(mood.night, mood.storm), hurry = () => Math.min(d.gift ? 4 : 6, full * 0.4); // when the clock gets loud
     const field = () => (k.home ? { x0: 50, x1: W - 50, y0: k.slot.y - k.slot.h * 0.36, y1: k.slot.y + k.slot.h * 0.36 } : { x0: 18, x1: W - 18, y0: k.top + 56, y1: Math.min(k.H - 34, k.top + 756) }); // not taller in the tall window of an iPad: it would be another game there
@@ -228,7 +221,7 @@ export default {
       die = null;
       if (k.home) { guest = null; return; }
       old.forEach(leave); label(); k.peak('day', n);
-      for (const x of d.rules) if (!met.includes(x)) { met.push(x); k.store.set('met', met); }
+      k.meet(...d.rules);
       const [a, b] = d.rules.map((x) => TWISTS[x]);
       if (d.gift) k.sfx.zap(); // the first days bring a boost each, later there's one every other day: whoever is in the flow stays in it
       if (n > 1) k.stage(b || !a ? `Day ${n}` : a.name, b ? `${a.name} + ${b.name}` : a ? `Day ${n}. ${a.how}` : 'Never loop a wolf', !d.gift && (n < 9 || n % 2 === 0));
@@ -326,7 +319,7 @@ export default {
     return {
       reset() {
         started = false; herd = []; flocks = []; away = []; saucer = null; dog = null; hearts = 3; time = 0; chain = chainT = 0; for (const x in mood) mood[x] = 0; dusk = 0;
-        days = k.mode === 'daily' ? deal(k.dice('days')) : deal(k.dice('days'), met); start(1);
+        days = k.mode === 'daily' ? deal(k.dice('days')) : deal(k.dice('days'), met()); start(1);
         if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i }));
       },
       revive() { hearts = Math.max(hearts, 1); left = full; warned = 9; path = []; label(); },
@@ -342,7 +335,7 @@ export default {
       },
       // how: true for a head start (what comes from there on is dealt anew), or a list of what the day should bring, for pictures and tests.
       jump(m, how) {
-        if (how === true) days = deal(k.dice('days'), met, m); else if (how) { days = [...days]; days[m] = how; }
+        if (how === true) days = deal(k.dice('days'), met(), m); else if (how) { days = [...days]; days[m] = how; }
         herd = []; start(m); for (const o of herd) if (o.kind !== 'bull') { o.x = 60 + k.rand() * 270; o.y = k.top + 110 + k.rand() * (k.H - k.top - 230); }
       },
       get info() { return { hedges, herd, d, n, left, full, hearts, got, st, field: field(), wanted, light: on('storm') ? bolt.light : 1, saucer }; },
@@ -425,7 +418,7 @@ export default {
         const L = k.look, f = field(), mid = (f.y0 + f.y1) / 2, wash = (col, a) => { if (a > 0.01) { c.globalAlpha = a; c.fillStyle = col; c.fillRect(-20, -20, W + 40, k.H + 40); c.globalAlpha = 1; } };
         c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40); meadow(c, `${L.name} ${Math.round(k.top)} ${k.home ? `${Math.round(k.slot.y)} ${Math.round(k.slot.h)}` : ''}`, k.H);
         // Every kind of day has a light of its own, so that one look says what has changed.
-        for (const [x, col, a] of [['pay', '#ff4d1f', 0.36], ['fire', '#ff7a1f', 0.24], ['ufo', '#0f3a3a', 0.32], ['fake', '#3a2466', 0.22], ['rain', '#5aa9ff', 0.36], ['flash', '#ffe11f', 0.84], ['gold', '#ffbf1a', 0.5], ['ice', '#e8f6ff', 0.8]]) wash(col, mood[x] * a);
+        for (const [x, col, a] of [['pay', '#ff4d1f', 0.36], ['fire', '#ff7a1f', 0.24], ['ufo', '#0f3a3a', 0.32], ['fake', '#3a2466', 0.22], ['rain', '#5aa9ff', 0.36], ['flash', '#ffe11f', 0.84], ['gold', '#ffbf1a', 0.5], ['ice', '#e8f6ff', 0.8]]) wash(col, mood[x] * a * (1 - dark())); // at night the night is enough
         wash('#ff4d1a', dusk * 0.3);
         if (mood.flash > 0.01) { c.globalAlpha = mood.flash * 0.3; c.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { const a = i * 0.5236 + time * 0.35; c.beginPath(); c.moveTo(W / 2, mid); c.lineTo(W / 2 + Math.cos(a) * 900, mid + Math.sin(a) * 900); c.lineTo(W / 2 + Math.cos(a + 0.26) * 900, mid + Math.sin(a + 0.26) * 900); c.fill(); } c.globalAlpha = 1; }
         if (mood.ice > 0.01) { c.globalAlpha = mood.ice; c.strokeStyle = 'rgba(120,175,215,.45)'; c.lineWidth = 2; c.lineCap = 'round'; for (const [x, y, a, l] of SCRATCHES) { c.beginPath(); c.moveTo(x, f.y0 + y * (f.y1 - f.y0)); c.quadraticCurveTo(x + Math.cos(a + 0.4) * l * 0.5, f.y0 + y * (f.y1 - f.y0) + Math.sin(a + 0.4) * l * 0.5, x + Math.cos(a) * l, f.y0 + y * (f.y1 - f.y0) + Math.sin(a) * l); c.stroke(); } c.globalAlpha = 1; }
@@ -456,8 +449,8 @@ export default {
           const line = (list = rope) => { c.beginPath(); list.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
           c.lineJoin = c.lineCap = 'round'; c.strokeStyle = dark() > 0.5 ? '#ffb86b' : L.rope; c.lineWidth = 7; line();
           if (d.burn && !k.home && !k.has('iron')) { // glows from its end, where the fire is
-            for (const [old, col] of [[0.45, '#ff6b1a'], [0.68, '#ffd23f']]) { const hot = rope.filter((p) => time - p[2] > d.burn * old); if (hot.length > 1) { c.strokeStyle = col; line(hot); } }
-            const [x, y] = rope[0]; for (const [r, col] of [[11, '#ff6b1a'], [7.5, '#ffb01f'], [4, '#fff3a8']]) { c.fillStyle = col; c.beginPath(); c.arc(x + Math.sin(time * 31 + r) * 2, y - r * 0.4 + Math.cos(time * 23 + r) * 2, r, 0, TAU); c.fill(); }
+            for (const [old, col] of [[0.3, '#e0381a'], [0.52, '#ff7a1a'], [0.74, '#ffd23f']]) { const hot = rope.filter((p) => time - p[2] > d.burn * old); if (hot.length > 1) { c.strokeStyle = col; line(hot); } }
+            const [x, y] = rope[0]; for (const [r, col] of [[14, '#ff4d1a'], [9.5, '#ffa01f'], [5, '#fff3a8']]) { const up = r * (1.5 + Math.sin(time * 29 + r) * 0.35), lean = Math.sin(time * 17) * 3; c.fillStyle = col; c.beginPath(); c.moveTo(x - r * 0.8, y); c.quadraticCurveTo(x - r * 0.9, y - r * 0.7, x + lean, y - up); c.quadraticCurveTo(x + r * 0.9, y - r * 0.7, x + r * 0.8, y); c.arc(x, y, r * 0.8, 0, Math.PI); c.fill(); } // a small flame
           }
           c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.setLineDash([5, 8]); line(); c.setLineDash([]);
         }

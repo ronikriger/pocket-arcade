@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const out = await build({
-  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js';`, resolveDir: 'src' },
+  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js'; export * as deck from './deck.js';`, resolveDir: 'src' },
   bundle: true, format: 'esm', platform: 'node', loader: { '.woff2': 'empty' }, write: false,
 });
 const dir = mkdtempSync(join(tmpdir(), 'pa-')), file = join(dir, 'games.mjs');
 writeFileSync(file, out.outputFiles[0].text);
-export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art } = await import(file);
+export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art, deck } = await import(file);
 rmSync(dir, { recursive: true });
 
 const none = () => {};
@@ -17,7 +17,7 @@ export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0,
     store: { get: (n, f) => saved[n] ?? f, set: none }, sfx: new Proxy({}, { get: () => none }),
-    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none, collect: none, calm: false,
+    setScore(n) { k.score = n; }, add(n) { k.score += n; }, sub: none, shake: none, freeze: none, buzz: none, burst: none, pop: none, say: none, blame: none, collect: none, calm: false, met: (all) => [].concat(saved.met ?? []).filter((x) => all.includes(x)), meet: none, title: none,
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);

@@ -1,22 +1,38 @@
-// Dangle: a spider swings from lantern to lantern. Hold to hang on, let go to fly. Every 16 lanterns a new place with a new danger.
+// Dangle: a spider swings from lantern to lantern. Hold to hang on, let go to fly. Every twelve lanterns a new place with a danger of its own.
 import font from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2';
 import { TAU, W, clamp } from '../kit.js';
+import { deck } from '../deck.js';
 
 const G = 1150, REACH = 330;
 export const burnTime = (i) => Math.max(0.62, 3 - Math.min(i, 60) * 0.03 - Math.max(0, i - 60) * 0.006); // seconds a lantern lasts
-const SKY = [['#1b1440', '#4b2a78'], ['#132a55', '#2b6a8f'], ['#3b1d4f', '#c2476b'], ['#5a2a4a', '#ff9e57'], ['#0d2f3f', '#2fa07f']];
 const mix = (a, b, t) => { const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16); return `rgb(${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * t))})`; };
 
-export const SPAN = 16;
-const PLACES = [['Rooftops', '', []], ['Harbor', 'The lanterns sway', ['bob']], ['Belfry', 'Mind the bats', ['bats']], ['The pass', 'Hold on, it’s windy', ['wind']], ['Old mine', 'Lights out', ['dark']], ['Clock tower', 'Round and round they go', ['spin']], ['Funfair', 'Some lanterns blink', ['blink']]];
-const EXTRA = ['bob', 'bats', 'wind', 'dark', 'spin', 'blink'];
-// After the last place they come round again, two dangers at a time.
-export function place(s) {
-  if (s < PLACES.length) return PLACES[s];
-  const NAMES = { bob: 'swaying', bats: 'bats', wind: 'wind', dark: 'darkness', spin: 'circling', blink: 'blinking' }, n = s - PLACES.length;
-  const a = EXTRA[n % 6], b = EXTRA[(n + 1 + (Math.floor(n / 6) % 5)) % 6];
-  return [`Night ${n + 2}`, `${NAMES[a][0].toUpperCase()}${NAMES[a].slice(1)} and ${NAMES[b]}`, [a, b]];
+export const SPAN = 12; // lanterns to the next place
+// Every place has a sky and a danger of its own. word: what it is called when two dangers come together.
+export const PLACES = {
+  home: { name: 'Rooftops', line: '', sky: ['#1b1440', '#4b2a78'] },
+  rise: { name: 'Fireworks', line: 'Hold on, they take off', word: 'take-offs', sky: ['#120d38', '#7b2d74'] },
+  bob: { name: 'Harbor', line: 'The lanterns sway', word: 'swaying', sky: ['#132a55', '#2b6a8f'] },
+  moon: { name: 'The moon', line: 'You weigh next to nothing', word: 'no weight', sky: ['#04050e', '#3d4266'] },
+  bats: { name: 'Belfry', line: 'Mind the bats', word: 'bats', sky: ['#3b1d4f', '#c2476b'] },
+  mirror: { name: 'Mirror lake', line: 'Everything the other way round', word: 'mirrors', sky: ['#0d3444', '#4fa39c'] },
+  wind: { name: 'The pass', line: 'Hold on, it’s windy', word: 'wind', sky: ['#5a2a4a', '#ff9e57'] },
+  blue: { name: 'Haunted house', line: 'Blue flames don’t last', word: 'blue flames', sky: ['#0f2320', '#4a3d80'] },
+  spin: { name: 'Clock tower', line: 'Round and round they go', word: 'circling', sky: ['#0d2f3f', '#2fa07f'] },
+  tide: { name: 'High tide', line: 'The water is rising', word: 'high water', sky: ['#0a2145', '#3b78ad'] },
+  dark: { name: 'Old mine', line: 'Lights out', word: 'darkness', sky: ['#1d1226', '#5a3340'] },
+  blink: { name: 'Funfair', line: 'Some lanterns blink', word: 'blinking', sky: ['#2b1055', '#d2416e'] },
+};
+export const ORDER = Object.keys(PLACES).slice(1); // as somebody new meets them
+const NOT = [['bob', 'spin'], ['dark', 'blink'], ['moon', 'wind'], ['blue', 'bob'], ['blue', 'spin'], ['blue', 'blink']]; // together they'd be a matter of luck
+export const fits = (a, b) => a !== b && !NOT.some((x) => x.includes(a) && x.includes(b));
+// The way of one round, anew every time. Whoever is new gets to know the rooftops first.
+export function journey(r, met = ORDER, fromHome = false) {
+  const next = deck(r, ORDER, met, fits), road = fromHome ? [{ ...PLACES.home, has: [] }] : [];
+  while (road.length < 90) { const has = next(), [a, b] = has.map((x) => PLACES[x]); road.push(b ? { name: `Night ${road.length + 1}`, line: `${a.word[0].toUpperCase()}${a.word.slice(1)} and ${b.word}`, has, sky: a.sky } : { ...a, has }); }
+  return road;
 }
+export const usual = journey(() => 0.5, [], true);
 
 export default {
   id: 'dangle', name: 'Dangle', tag: 'Swing from lantern to lantern. Don’t look down.', hint: 'Hold to hang on. Let go to fly.', oneTouch: true,
@@ -57,22 +73,22 @@ export default {
     { name: 'Neon', at: 15, dot: '#ff3df0', body: '#ff3df0', legs: '#3dfff0', thread: '#3dfff0', stripes: '#3dfff0' },
   ],
   create(k) {
-    let early = 0, stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
+    let road = usual, sea = 0, flip = 1, lunar = 0, early = 0, stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
-    const floor = () => Math.min(k.H, 850) + 30; // in the tall window of an iPad on the rooftops: from further down the net couldn't throw anybody back up
+    const on = (x) => here.includes(x), floor = () => Math.min(k.H, 850) * (1 - sea * 0.2) + 30; // the tide comes up; in the tall window of an iPad on the rooftops: from further down the net couldn't throw anybody back up
     function lamp(i) {
       const r = k.dice(`lantern ${i}`); // today's run hangs them in the same places for everyone
-      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), gap = 128 + hard * 70 + r() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150);
-      const x = prev ? prev.x0 + gap : 235, /* from where it hangs, not from where it has swung to */ y = Math.max(k.top + 78, Math.min(k.H, 850) * (0.17 + r() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05))), has = place(Math.floor(Math.max(0, i - 1) / SPAN))[2];
+      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), has = road[Math.floor(Math.max(0, i - 1) / SPAN)].has, gap = (128 + hard * 70 + r() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150)) * (has.includes('moon') ? 1.12 : 1);
+      const x = prev ? prev.x0 + gap : 235, /* from where it hangs, not from where it has swung to */ y = Math.max(k.top + 78, Math.min(k.H, 850) * (0.17 + r() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05)));
       if (prev && !k.home) {
         const mid = (x + prev.x0) / 2, low = Math.max(y, prev.y0);
         if (r() < 0.7) for (let j = -1; j < 2; j++) flies.push({ x: mid + j * 26, y: low + 95 + r() * 20 - Math.abs(j) * 14 });
         if (has.includes('bats') && r() < 0.45) bats.push({ x: mid, y0: low + 40 + r() * 90, y: -99, s: r() * 6 });
       }
-      return { x, y, y0: y, x0: x, bob: has.includes('bob') ? 26 + hard * 22 : 0, spin: has.includes('spin') ? (i % 2 ? 1 : -1) * 30 : 0, blink: has.includes('blink') && i % 2 === 0, i, lit: 0, burn: 0, life: burnTime(i) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
+      return { x, y, y0: y, x0: x, bob: has.includes('bob') ? 26 + hard * 22 : 0, spin: has.includes('spin') ? (i % 2 ? 1 : -1) * 30 : 0, blink: has.includes('blink') && i % 2 === 0, rise: has.includes('rise'), blue: has.includes('blue') && i % 2 === 1, i, lit: 0, burn: 0, life: burnTime(i) * (has.includes('moon') ? 1.35 : 1) * (has.includes('blue') && i % 2 === 1 ? 0.5 : 1) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
     }
     const fill = () => { while (lamps[lamps.length - 1].x < cam + W * 2.4) lamps.push(lamp(lamps.length ? lamps[lamps.length - 1].i + 1 : 0)); };
-    const where = () => k.sub(`${stage + 1}. ${place(stage)[0]}`);
+    const where = () => k.sub(`${stage + 1}. ${road[stage].name}`);
     function target() { // the lantern the next thread would reach
       let best = null, bd = 1e9;
       for (const l of lamps) {
@@ -94,13 +110,17 @@ export default {
     function drop(mine) {
       if (!rope) return;
       const a = Math.atan2(p.x - rope.l.x, p.y - rope.l.y); if (mine) why = a < 0.3 ? 'You let go too early' : a > 1.15 ? 'You let go too late' : p.vx < 0 ? 'You let go swinging back' : 'You missed the next lantern'; // letting go on the way up, at about 45 degrees, carries furthest
-      if (mine && p.vx > 0 && a > 0.62 && a < 0.92) { sharp++; const n = Math.min(sharp, 5); k.add(n); k.count('sharp'); k.say(sharp > 1 ? `Perfect x${sharp} +${n}` : 'Perfect!', '#fff4dc', 20 + n * 2); k.burst(p.x - cam, p.y, ['#ffc44d', '#fff'], 6 + n * 2, 150, 4); k.sfx.note(4 + n); p.vx *= 1.05; } else if (mine) sharp = 0;
+      if (mine && p.vx > 0 && a > 0.62 && a < 0.92) { sharp++; const n = Math.min(sharp, 5); k.add(n); k.count('sharp'); k.say(sharp > 1 ? `Perfect x${sharp} +${n}` : 'Perfect!', '#fff4dc', 20 + n * 2); spark(p.x, p.y, ['#ffc44d', '#fff'], 6 + n * 2, 150, 4); k.sfx.note(4 + n); p.vx *= 1.05; } else if (mine) sharp = 0;
+      if (rope.l.rise) { rope.l.fly = 1; rope.l.burn = rope.l.life; } // off it goes
       rope = null; p.vx *= 1.06; p.vy *= 1.06; if (p.vy < 0) p.vy -= 40;
       k.sfx.whoosh();
     }
+    // Where something is on the screen. On the mirror lake that's the other side.
+    const at = (x) => (flip < 0 ? W - (x - cam) : x - cam), spark = (x, y, ...how) => k.burst(at(x), y, ...how), word = (x, y, ...how) => k.pop(at(x), y, ...how);
     const api = {
       reset() {
-        cam = 0; flies = []; bats = []; stage = 0; here = []; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) { lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.36; lamps[0].x = lamps[0].x0 = W / 2; } fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = []; if (k.playing && !k.newbie) where();
+        const met = k.met(ORDER), daily = k.mode === 'daily'; road = k.home ? usual : journey(k.dice('places'), daily ? ORDER : met, !daily && met.length < 3); sea = 0; flip = 1;
+        cam = 0; flies = []; bats = []; stage = 0; here = road[0].has; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) { lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.36; lamps[0].x = lamps[0].x0 = W / 2; } fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = []; if (k.playing && !k.newbie) where(); if (k.playing && here.length) { k.title(road[0].name, road[0].line); k.meet(...here); } if (on('mirror')) flip = -1;
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },
@@ -112,14 +132,16 @@ export default {
       resumed() { waiting = true; }, // or whoever comes back from a call falls at once
       down() { waiting = false; grab(); },
       up(x, y, cancelled) { early = 0; drop(!cancelled); },
-      jump(n) { stage = n - 1; passed = stage * SPAN; here = place(stage)[2]; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); },
+      jump(n, how) { if (Array.isArray(how)) { road = [...road]; road[n - 1] = { ...PLACES[how[0]], has: how }; } stage = n - 1; passed = stage * SPAN; here = road[stage].has; flip = on('mirror') ? -1 : 1; sea = 0; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); },
       get spider() { return p; }, get lamps() { return lamps; },
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
       update(dt, state) {
-        time += dt; dark += ((here.includes('dark') ? 1 : 0) - dark) * Math.min(1, dt * 1.5);
+        time += dt; dark += ((on('dark') ? 1 : 0) - dark) * Math.min(1, dt * 1.5); lunar += ((on('moon') ? 1 : 0) - lunar) * Math.min(1, dt * 2); flip = clamp(flip + (on('mirror') ? -1 : 1) * dt * 4, -1, 1);
         for (const l of lamps) {
           l.y = l.y0 + Math.sin(time * 1.7 + l.i * 2) * l.bob + Math.sin(time * 1.5 * Math.sign(l.spin) + l.i) * Math.abs(l.spin);
           l.x = l.x0 + Math.cos(time * 1.5 * Math.sign(l.spin) + l.i) * Math.abs(l.spin);
+          if (l.rise && rope?.l === l) l.y0 = Math.max(k.top + 34, l.y0 - 105 * dt);
+          if (l.fly) { l.fly += dt; l.y0 -= 640 * dt; if (l.fly && l.y0 < k.top + 10) { l.fly = 0; spark(l.x, l.y, ['#ffd23f', '#ff5fa2', '#4cc9f0', '#fff'], 26, 260, 5); k.sfx.note(9, 0.08); } }
           l.off = l.blink && rope?.l !== l && (time * 0.8 + l.i * 0.37) % 1 > 0.62;
         }
         for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
@@ -128,11 +150,11 @@ export default {
         if (waiting) return;
         const real = dt; dt *= 1 + Math.min(passed / 260, 0.7);
         if (early > 0) { early -= dt; if (!rope && stun <= 0 && target()) grab(); }
-        stun -= dt; gust += dt; wind += ((here.includes('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
+        stun -= dt; gust += dt; sea += ((on('tide') ? 1 : 0) - sea) * Math.min(1, dt * 0.45); wind += ((on('wind') ? (Math.sin(gust * 0.9) > 0 ? 210 : -240) : 0) - wind) * Math.min(1, dt * 3);
         const steps = Math.max(1, Math.round(real * 180)); // equally fine steps on a slow phone and a fast one, or the ranking wouldn't be fair
         for (let s = 0; s < steps; s++) {
           const h = dt / steps; p.vx += wind * h;
-          p.vy += G * (1 - k.has('light') * 0.1) * h;
+          p.vy += G * (on('moon') ? 0.52 : 1) * (1 - k.has('light') * 0.1) * h;
           if (rope) {
             const v = Math.hypot(p.vx, p.vy) || 1, push = v < 620 ? 330 : 0;
             p.vx += (p.vx / v) * push * h; p.vy += (p.vy / v) * push * h;
@@ -151,7 +173,7 @@ export default {
         }
         if (rope) {
           rope.l.lit = 1; rope.l.burn += dt;
-          if (rope.l.burn >= rope.l.life) { k.pop(rope.l.x - cam, rope.l.y + 40, 'Burnt out!', '#ffc44d', 24); k.burst(rope.l.x - cam, rope.l.y, '#ff8a3d', 16); drop(); why = 'The lantern burnt out'; }
+          if (rope.l.burn >= rope.l.life) { word(rope.l.x, rope.l.y + 40, 'Burnt out!', '#ffc44d', 24); spark(rope.l.x, rope.l.y, rope.l.blue ? '#7fd4ff' : '#ff8a3d', 16); drop(); why = 'The lantern burnt out'; }
         }
         for (const l of lamps) {
           if (l.done || l.x > p.x) continue;
@@ -160,38 +182,44 @@ export default {
           const skip = !l.lit && !rope; combo = skip ? combo + 1 : l.lit ? combo : 0;
           const bonus = skip ? 1 + Math.min(combo, 5) + k.has('skip') : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
           if (skip) owed += bonus; else k.add(bonus);
-          if (skip) { k.burst(l.x - cam, l.y, ['#ffc44d', '#fff'], 18); }
-          if (passed % SPAN === 0) { stage++; const [name, line, has] = place(stage); here = has; gust = 0; k.add(5); k.stage(name, line, true); offered = true; where(); k.peak('stage', stage + 1); }
+          if (skip) { spark(l.x, l.y, ['#ffc44d', '#fff'], 18); }
+          if (passed % SPAN === 0) { stage++; const { name, line, has } = road[stage]; here = has; gust = 0; k.meet(...has); k.add(5); k.stage(name, line, stage < 6 || stage % 2 === 0); offered = true; where(); k.peak('stage', stage + 1); }
         }
         flies = flies.filter((f) => {
-          if (Math.hypot(f.x - p.x, f.y - p.y) < 30 + k.has('lure') * 24 + k.up('lure') * 5) { k.add(1 + k.has('gold')); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); k.burst(f.x - cam, f.y, '#d8ff7a', 5, 110, 4); return false; }
+          if (Math.hypot(f.x - p.x, f.y - p.y) < 30 + k.has('lure') * 24 + k.up('lure') * 5) { k.add(1 + k.has('gold')); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); spark(f.x, f.y, '#d8ff7a', 5, 110, 4); return false; }
           return f.x > cam - 60;
         });
-        for (const b of bats) if (stun <= 0 && !k.has('bats') && Math.hypot(b.x - p.x, b.y - p.y) < 24) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; why = 'A bat knocked you off'; k.pop(p.x - cam, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
+        for (const b of bats) if (stun <= 0 && !k.has('bats') && Math.hypot(b.x - p.x, b.y - p.y) < 24) { stun = 1; rope = null; combo = 0; p.vx *= 0.55; p.vy = -230; why = 'A bat knocked you off'; word(p.x, p.y - 34, 'Bonk!', '#ff9a8a', 28); k.shake(9); k.sfx.thud(); k.buzz('heavy'); }
         bats = bats.filter((b) => b.x > cam - 60);
         cam += (p.x - W * 0.3 - cam) * Math.min(1, dt * 9);
         lamps = lamps.filter((l) => l.x > cam - 120); fill();
         trail.push([p.x, p.y]); if (trail.length > 16) trail.shift();
         if (passed === 2) where();
-        if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); k.pop(p.x - cam, floor() - 120, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
+        if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); word(p.x, floor() - 120, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
         if (offered) { offered = false; if (k.playing === false) waiting = true; } // hang in the air until the next touch
-        if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); k.over({ cause: why || 'You missed the lantern', note: `${stage + 1}. ${place(stage)[0]}` }); }
+        if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); if (sea > 0.4) { spark(p.x, floor() - 20, ['#bfe6ff', '#fff'], 30, 300, 7); k.sfx.thud(); } k.over({ cause: why || 'You missed the lantern', note: `${stage + 1}. ${road[stage].name}` }); }
       },
       draw(c) {
-        const phase = passed / SPAN, a = SKY[Math.floor(phase) % SKY.length], b = SKY[(Math.floor(phase) + 1) % SKY.length], f = clamp((phase % 1) * 3 - 2, 0, 1);
+        const phase = passed / SPAN, a = road[Math.floor(phase)].sky, b = road[Math.floor(phase) + 1].sky, f = clamp((phase % 1) * 3 - 2, 0, 1);
         const sky = c.createLinearGradient(0, 0, 0, k.H); sky.addColorStop(0, mix(a[0], b[0], f)); sky.addColorStop(1, mix(a[1], b[1], f));
         c.fillStyle = sky; c.fillRect(-20, -20, W + 40, k.H + 40);
+        const turned = Math.abs(flip) < 0.06 ? 0.06 : flip; c.save(); if (turned !== 1) { c.translate(W / 2, 0); c.scale(turned, 1); c.translate(-W / 2, 0); } // on the mirror lake the whole world is the other way round
         c.fillStyle = 'rgba(255,244,220,.55)';
         for (let i = 0; i < 40; i++) { const x = (((i * 97.3 - cam * 0.06) % (W + 20)) + W + 20) % (W + 20); c.fillRect(x, (i * 53.7) % (k.H * 0.6), 2, 2); }
-        if (!k.home || k.slot.h > 190) { const x = W * (k.home ? 0.2 : 0.88) - ((cam * 0.012) % (W * 1.5)), at = x < -60 ? x + W * 1.5 : x, y = k.home ? k.slot.y - k.slot.h * 0.28 : k.H * 0.13 + 34; const g = c.createRadialGradient(at, y, 20, at, y, 110); g.addColorStop(0, 'rgba(255,244,220,.2)'); g.addColorStop(1, 'rgba(255,244,220,0)'); c.fillStyle = g; c.fillRect(at - 110, y - 110, 220, 220); c.fillStyle = 'rgba(240,232,255,.3)'; c.beginPath(); c.arc(at, y, 33, 0, TAU); c.fill(); c.fillStyle = 'rgba(40,20,80,.13)'; for (const [mx, my, r] of [[-10, -8, 8], [11, 6, 6], [-4, 14, 5]]) { c.beginPath(); c.arc(at + mx, y + my, r, 0, TAU); c.fill(); } }
-        hills.forEach(({ s, seed }, j) => { // rooftops of a sleeping town
-          c.fillStyle = `rgba(12,6,34,${0.34 + j * 0.3})`;
+        if (!k.home || k.slot.h > 190) { const x = W * (k.home ? 0.2 : 0.88) - ((cam * 0.012) % (W * 1.5)), at = x < -60 ? x + W * 1.5 : x, y = k.home ? k.slot.y - k.slot.h * 0.28 : k.H * 0.13 + 34; const g = c.createRadialGradient(at, y, 20, at, y, 110); g.addColorStop(0, 'rgba(255,244,220,.2)'); g.addColorStop(1, 'rgba(255,244,220,0)'); c.fillStyle = g; c.fillRect(at - 110, y - 110, 220, 220); c.fillStyle = 'rgba(240,232,255,.3)'; c.beginPath(); c.arc(at, y, 33, 0, TAU); c.fill(); c.fillStyle = 'rgba(40,20,80,.13)'; for (const [mx, my, r] of [[-10, -8, 8], [11, 6, 6], [-4, 14, 5]]) { c.beginPath(); c.arc(at + mx, y + my, r, 0, TAU); c.fill(); }
+          if (lunar > 0.02) { c.save(); c.globalAlpha = lunar; c.fillStyle = '#2f7fd6'; c.beginPath(); c.arc(at, y, 33, 0, TAU); c.fill(); c.clip(); c.fillStyle = '#5fc46a'; for (const [mx, my, w, h, a] of [[-14, -10, 15, 10, 0.5], [13, 5, 11, 15, -0.3], [-12, 19, 9, 6, 0], [16, -21, 9, 5, 0.4]]) { c.beginPath(); c.ellipse(at + mx, y + my, w, h, a, 0, TAU); c.fill(); } c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 4; for (const [a, b] of [[-14, 4], [6, -5], [20, 3]]) { c.beginPath(); c.moveTo(at - 40, y + a); c.quadraticCurveTo(at, y + a + b * 3, at + 40, y + a - b); c.stroke(); } c.restore(); } }
+        if (lunar > 0.02) { // no town on the moon, only hills and craters
+          c.globalAlpha = lunar; for (const [j, col, dark2] of [[0, '#4d5272', '#3c4060'], [1, '#2c3050', '#20233c']]) { const off = cam * (0.25 + j * 0.25), top = (x) => k.H * (0.83 + j * 0.08) + Math.sin((x + off) * 0.013 + j * 2) * 24 + Math.sin((x + off) * 0.031 + j) * 9; c.fillStyle = col; c.beginPath(); c.moveTo(-20, k.H + 30); for (let x = -20; x <= W + 22; x += 14) c.lineTo(x, top(x)); c.lineTo(W + 22, k.H + 30); c.fill(); c.fillStyle = dark2; for (let i = Math.floor(off / 90) - 1; i < off / 90 + 6; i++) { const x = i * 90 - off + (i * 37) % 40, w = 13 + ((i * 53) % 17 + 17) % 17; c.beginPath(); c.ellipse(x, top(x) + 20 + ((i * 29) % 22 + 22) % 22, w, w * 0.34, 0, 0, TAU); c.fill(); } } c.globalAlpha = 1;
+        }
+        if (lunar < 0.98) hills.forEach(({ s, seed }, j) => { // rooftops of a sleeping town
+          c.globalAlpha = 1 - lunar; c.fillStyle = `rgba(12,6,34,${0.34 + j * 0.3})`;
           const w = 74 + j * 22, off = cam * s, first = Math.floor(off / w);
           for (let i = first - 1; i < first + 9; i++) {
             const q = Math.abs(Math.sin(i * 12.9 + seed) * 43758) % 1, h = k.H * (0.17 - j * 0.07) + q * 70, x = i * w - off, y = k.H - h;
             c.beginPath(); c.moveTo(x, k.H + 30); c.lineTo(x, y); c.lineTo(x + w / 2, y - 18 - q * 26); c.lineTo(x + w, y); c.lineTo(x + w, k.H + 30); c.fill();
             const was = c.fillStyle; c.fillStyle = `rgba(255,196,77,${0.2 + j * 0.22})`; for (let e = 0; e < 4; e++) if ((q * 1000 * (e + 3)) % 5 < 1.7 && !k.home) c.fillRect(x + w * (0.26 + (e % 2) * 0.36), y + 16 + Math.floor(e / 2) * 24, 7 + j * 2, 9 + j * 2); c.fillStyle = was; // somebody is still up
           }
+          c.globalAlpha = 1;
         });
         c.save(); c.translate(-cam, 0);
         const aim = k.playing && !rope ? target() : null;
@@ -200,11 +228,12 @@ export default {
           c.strokeStyle = 'rgba(12,6,34,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(l.x, -20); c.lineTo(l.x + sway, l.y - 16); c.stroke();
           if (left > 0) {
             const R = 34 + (l === aim ? 22 : 0) + l.lit * 26, gl = c.createRadialGradient(l.x + sway, l.y, 4, l.x + sway, l.y, R);
-            gl.addColorStop(0, `rgba(255,196,77,${0.35 + 0.35 * left})`); gl.addColorStop(1, 'rgba(255,196,77,0)'); c.fillStyle = gl; c.fillRect(l.x - R - 4, l.y - R, R * 2 + 8, R * 2);
+            const hue = l.blue ? '110,200,255' : '255,196,77'; gl.addColorStop(0, `rgba(${hue},${0.35 + 0.35 * left})`); gl.addColorStop(1, `rgba(${hue},0)`); c.fillStyle = gl; c.fillRect(l.x - R - 4, l.y - R, R * 2 + 8, R * 2);
           }
-          c.fillStyle = left > 0 ? (l.lit ? '#ffd97a' : '#ff9a4a') : '#4a3a5c';
+          c.fillStyle = l.fly ? '#ff5fa2' : left > 0 ? (l.blue ? (l.lit ? '#d6f3ff' : '#56b8f5') : l.lit ? '#ffd97a' : '#ff9a4a') : '#4a3a5c';
           c.beginPath(); c.ellipse(l.x + sway, l.y, 14, 16, 0, 0, TAU); c.fill();
           c.fillStyle = '#5b2333'; c.fillRect(l.x + sway - 7, l.y - 18, 14, 4); c.fillRect(l.x + sway - 7, l.y + 14, 14, 4);
+          if (l.fly || (l.rise && rope?.l === l)) for (let i = 0; i < 5; i++) { const e = (time * 3 + i * 0.2) % 1; c.globalAlpha = 1 - e; c.fillStyle = ['#fff3a8', '#ffb01f', '#ff5fa2'][i % 3]; c.beginPath(); c.arc(l.x + sway + Math.sin(i * 7 + time * 20) * 5, l.y + 20 + e * 42, 5.5 - e * 4, 0, TAU); c.fill(); c.globalAlpha = 1; } // a tail of sparks
           if (k.playing && !rope && l !== aim && left > 0 && l.x > p.x - 30 && l.y < p.y + 20 && Math.hypot(l.x - p.x, l.y - p.y) < REACH) { c.strokeStyle = 'rgba(255,244,220,.45)'; c.lineWidth = 2; c.beginPath(); c.arc(l.x, l.y, 23, 0, TAU); c.stroke(); }
           if (l === aim) { c.strokeStyle = '#fff4dc'; c.lineWidth = 2.5; c.beginPath(); c.arc(l.x, l.y, 25 + Math.sin(time * 7) * 2, 0, TAU); c.stroke(); }
         }
@@ -223,8 +252,12 @@ export default {
           c.fillStyle = '#5a1230'; c.beginPath(); c.arc(4, 6, 2.6, 0, Math.PI); c.fill(); c.restore();
         }
         c.restore();
+        if (sea > 0.02) { // the tide
+          const y = floor() - 14; for (const [dy, col, sp] of [[-9, 'rgba(120,200,240,.45)', 1.3], [0, 'rgba(40,120,180,.75)', -1.8], [12, 'rgba(14,60,110,.9)', 1.1]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-20, k.H + 40); for (let x = -20; x <= W + 24; x += 12) c.lineTo(x, y + dy + Math.sin((x + cam * 0.9) * 0.035 + time * sp) * 5); c.lineTo(W + 24, k.H + 40); c.fill(); }
+        }
+        c.restore();
         if (Math.abs(wind) > 60) { c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; for (let j = 0; j < 9; j++) { const x = ((((j * 71 + time * wind * 2.4) % 460) + 460) % 460) - 30, y = ((j * 137) % 100) / 100 * k.H * 0.8 + 60; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sign(wind) * 46, y); c.stroke(); } }
-        if (dark > 0.02) { const g = c.createRadialGradient(p.x - cam, p.y, 60 + k.has('oil') * 90, p.x - cam, p.y, 270 + k.has('oil') * 150); g.addColorStop(0, 'rgba(5,3,16,0)'); g.addColorStop(1, `rgba(5,3,16,${0.95 * dark})`); c.fillStyle = g; c.fillRect(-20, -20, W + 40, k.H + 40); }
+        if (dark > 0.02) { const g = c.createRadialGradient(at(p.x), p.y, 60 + k.has('oil') * 90, at(p.x), p.y, 270 + k.has('oil') * 150); g.addColorStop(0, 'rgba(5,3,16,0)'); g.addColorStop(1, `rgba(5,3,16,${0.95 * dark})`); c.fillStyle = g; c.fillRect(-20, -20, W + 40, k.H + 40); }
         if (waiting && k.playing) { // stays until the touch comes: somebody may be back from a phone call
           c.globalAlpha = 0.8 + Math.sin(time * 4) * 0.2; c.fillStyle = '#fff4dc'; c.font = '25px Baloo, system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(passed ? 'Hold to go on' : 'Hold to start', W / 2, k.H * 0.62); c.globalAlpha = 1;
         }

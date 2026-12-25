@@ -246,7 +246,8 @@ export function mount(game, { onExit } = {}) {
     stage(name, line = '', pick = false) {
       stageNo++;
       if (pick && state === 'play' && choose(name, line)) return;
-      const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2, halo: theme.halo }); sfx.win(); native.haptic('success'); },
+      k.title(name, line); sfx.win(); native.haptic('success'); },
+    title(name, line = '') { const at = Math.max(k.H * 0.3, k.top + 118); pops.push({ x: W / 2, y: at, text: name, color: theme.ink, size: 40, life: 1.7, halo: theme.halo }); if (line) pops.push({ x: W / 2, y: at + 38, text: line, color: theme.ink, size: 19, life: 2, halo: theme.halo }); },
     add(n) {
       k.setScore(score + n);
       if (!topped && state === 'play' && before > 0 && score > before && !now().daily) { // the moment itself, not only the result
@@ -269,6 +270,9 @@ export function mount(game, { onExit } = {}) {
     say(text, color, size = 26) { pops = pops.filter((p) => !p.line); pops.push({ x: W / 2, y: k.top + (game.sayAt || 62), text, color, size, life: 1, line: true, halo: theme.halo }); },
     pop(x, y, text, color, size = 30) { for (const o of [...pops].sort((a, b) => b.y - a.y)) if (o.life > 0.35 && Math.abs(o.y - y) < (o.size + size) * 0.55 && Math.abs(o.x - x) < 170) y = o.y - (o.size + size) * 0.56; if (pops.length > 4) pops.shift(); y = Math.max(y, k.top + 34); pops.push({ x: clamp(x, 50, W - 50), y, text, color, size, life: 1 }); },
     over(result = {}) { if (state === 'play') end(result); },
+    // What this player has met in earlier rounds, so that something new can come early (src/deck.js).
+    met: (all) => [].concat(k.store.get('met', [])).filter((x) => all.includes(x)),
+    meet(...list) { const had = [].concat(k.store.get('met', [])).filter((x) => typeof x === 'string'), now = [...new Set([...had, ...list])]; if (now.length > had.length) k.store.set('met', now); },
     // Somebody for the album. The first of its kind is a small celebration, and stays whatever happens to the round.
     collect(id) {
       const who = game.album?.find((x) => x.id === id), had = album[id] || 0; if (!who) return;

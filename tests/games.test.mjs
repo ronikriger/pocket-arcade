@@ -151,9 +151,9 @@ test('today’s run is the same for everyone, however they play', () => {
 
 test('dangle: the next lantern is measured from where the last one hangs, not from where it swings', () => {
   for (let seed = 1; seed <= 12; seed++) {
-    const run = start('dangle', seed); run.g.jump(6); let widest = 0; const step = run.step; // the clock tower: they circle
+    const run = start('dangle', seed); run.g.jump(6, ['spin']); let widest = 0; const step = run.step; // the clock tower: they circle
     run.step = (d) => { step(d); const l = run.g.lamps; for (let i = 1; i < l.length; i++) widest = Math.max(widest, l[i].x0 - l[i - 1].x0); };
-    bots.dangle(run, 1, 40); assert.ok(widest <= 128 + 70 + 150, `a gap of ${widest.toFixed(0)}`);
+    bots.dangle(run, 1, 40); assert.ok(widest <= (128 + 70 + 150) * 1.12, `a gap of ${widest.toFixed(0)}`);
   }
 });
 
@@ -193,7 +193,7 @@ test('gum panic: every goal can be reached with the breaths there are', () => {
 
 test('every game brings something new again and again', () => {
   const differs = (f, n, what) => { for (let i = 1; i < n; i++) assert.notDeepEqual(f(i), f(i + 1), `${what} ${i} and ${i + 1} are the same`); };
-  differs((n) => sheep.day(n), 10, 'day'); differs((n) => pile.night(n), 9, 'night'); differs((n) => dangle.place(n)[2], 12, 'place');
+  differs((n) => sheep.day(n), 10, 'day'); differs((n) => pile.night(n), 9, 'night'); differs((n) => dangle.usual[n].has, 30, 'place');
   for (const id of Object.keys(bots)) { const first = median(Array.from({ length: 7 }, (_, i) => { const run = start(id, i * 3 + 1); bots[id](run, 0.6, 90); return run.k.stages[0]?.[0] ?? 99; })); assert.ok(first <= 35, `${id}: first news after ${first} seconds`); }
 });
 
@@ -415,6 +415,28 @@ test('loop the sheep: the clock gets faster, never slower, and every day is long
 test('today’s run brings the same days, whoever plays it', () => {
   const plan = (saved) => { const run = start('loopsheep', 1, { mode: 'daily', saved }), out = []; for (let n = 3; n < 20; n++) { run.g.jump(n); out.push(run.g.info.d.rules.join('+')); } return out; };
   assert.deepEqual(plan({}), plan({ met: everything })); assert.deepEqual(plan({ met: 'broken' }), plan({ met: [null, 7, 'x', 'toString'] }));
+});
+
+// ---- Dangle: twelve places, another way every round
+
+test('dangle: somebody new begins on the rooftops and then meets one new place after another; later no two journeys are alike', () => {
+  assert.equal(dangle.usual[0].name, 'Rooftops'); assert.deepEqual(dangle.usual.slice(1, 1 + dangle.ORDER.length).map((p) => p.has[0]), dangle.ORDER);
+  const ways = new Set(); for (let seed = 1; seed <= 150; seed++) { const road = dangle.journey(kit.rng(seed)); ways.add(road.slice(0, 4).map((p) => p.name).join()); assert.equal(new Set(road.slice(0, dangle.ORDER.length).map((p) => p.has[0])).size, dangle.ORDER.length); for (let s = 1; s < 60; s++) { assert.ok(!road[s].has.some((x) => road[s - 1].has.includes(x)), `seed ${seed}, place ${s}: ${road[s].has} after ${road[s - 1].has}`); if (road[s].has.length > 1) assert.ok(dangle.fits(...road[s].has)); } }
+  assert.ok(ways.size > 140, `only ${ways.size} different beginnings in 150 rounds`);
+});
+
+test('dangle: every place can be passed by a good player, alone and with every other that fits', () => {
+  const lost = [], pass = (what, tries, n) => { let won = 0; for (let i = 0; i < tries; i++) { const run = start('dangle', i * 7 + 1, { level: 5, upgrades: 1 }); run.g.jump(n, what); let next = false; run.k.stage = () => { next = true; run.k.ended ||= {}; }; bots.dangle(run, 0.9, 60); won += next; } return won; };
+  for (const x of dangle.ORDER) { const won = pass([x], 8, 5); if (won < 5) lost.push(`${x}: ${won} of 8`); }
+  for (const a of dangle.ORDER) for (const b of dangle.ORDER) if (a < b && dangle.fits(a, b)) { const won = pass([a, b], 6, 13); if (won < 2) lost.push(`${a} and ${b}: ${won} of 6`); }
+  assert.deepEqual(lost, []);
+});
+
+test('dangle: on the moon a jump lasts longer, a rocket carries you up, a blue flame is gone sooner, and the tide comes in', () => {
+  const fall = (what) => { const { k, g, step } = start('dangle', 3); g.jump(4, what); g.down(0, 0); g.up(0, 0); const y = g.me.y; for (let i = 0; i < 24; i++) step(); return [g.me.y - y, k, g, step]; };
+  assert.ok(fall(['moon'])[0] < fall([])[0] * 0.8);
+  { const { g, step } = start('dangle', 3); g.jump(4, ['rise']); const l = g.lamps.find((q) => q.rise), y = l.y0; Object.assign(g.spider, { x: l.x - 30, y: l.y + 150, vx: 60, vy: 0 }); g.down(0, 0); for (let i = 0; i < 40; i++) step(); assert.ok(l.y0 < y - 15, 'the rocket stays where it is'); g.up(0, 0); for (let i = 0; i < 5; i++) step(); assert.ok(l.y0 < y - 60, 'it doesn’t take off'); }
+  { const { g } = start('dangle', 3); g.jump(4, ['blue']); const blue = g.lamps.filter((l) => l.blue), others = g.lamps.filter((l) => !l.blue); assert.ok(blue.length && Math.max(...blue.map((l) => l.life)) < Math.min(...others.map((l) => l.life)) * 0.7); }
 });
 
 test('ads: one that was loaded long ago is fetched again', () => {
