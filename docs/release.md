@@ -22,7 +22,7 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
 3. `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
 4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup` and `testflight`). Look at the page in App Store Connect, and play the build on a real iPhone.
-5. A new game: put it on the website too (`site/public/`), every store page links there.
+5. A new game: put it on the website too (`site/public/`, with its App Store link and `app-id` for the banner in Safari), every store page links there.
 6. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
 
 A better build while the old one still waits for review: raise `build`, `UPLOAD=1` with `STEPS=check`, then `UPLOAD=0` with `STEPS=withdraw listing leaderboards attach check`, look at the page, then `STEPS=submit`. It goes to the end of the queue. `withdraw` does nothing when Apple is already looking at it, or when the new build isn't ready.
@@ -32,8 +32,8 @@ From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until t
 Release the games one at a time: the next one only after Apple's yes to the one before, and about a week later. Several alike from one account in one day look like spam to Apple (guideline 4.3).
 
 ## BaaLoop 2.0
-Everything is ready on the branch `v2/sheep`: `apps.json`, the texts and seven pictures in `store/loopsheep/`. Loop the Sheep 1.0 stays untouched while Apple looks at it, so 2.0 goes only to TestFlight until then (`UPLOAD=1`, `STEPS=check`: this puts a build next to the submission, not into it).
-1. After Apple's yes to 1.0: merge `v2/sheep` into the release branch, and look at the first real players for a few days. If Apple wants something changed instead, do it on `launch/loopsheep` first, then bring it over.
+Everything is ready on the branch `v2/sheep`: `apps.json`, the texts and seven pictures in `store/loopsheep/`. Loop the Sheep 1.0 is out since December 26, 2026, so 2.0 can go to Apple.
+1. Roni plays it on a real iPhone and says yes. Build 6 in TestFlight lacks one small thing that came after it (a head start says what is waiting there), so what goes to Apple is a new build.
 2. `UPLOAD=1` with a new build number and `STEPS=listing leaderboards attach`. Apple can only make a version 2.0, and only take the new name, when 1.0 is through. The name "BaaLoop" was free in 32 App Stores on December 25, 2026; names of apps that aren't out yet can't be seen from outside. If Apple refuses it: Loopherd and Flocko were free, too.
 3. Look at the page, then `STEPS=submit`.
 4. The new name also in AdMob (app and consent message), on the website, in `PRIVACY.md`, `README.md` and `SUPPORT.md`.
@@ -42,6 +42,8 @@ Everything is ready on the branch `v2/sheep`: `apps.json`, the texts and seven p
 On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:
 1. **A screen recording from a real iPhone with the newest iOS.** It begins on the Home Screen with a tap on the icon and shows how somebody uses it. Only Roni can make it, through TestFlight: `STEPS=testflight` makes the group; if Apple refuses the tester there (it did for Loop the Sheep), add the account holder by hand under TestFlight, Our own phones. Look through the video for anything private, and say in the text only what can be seen in it. It shows a private phone, so it never goes into this repo. Under 10 MB it still looks sharp: `ffmpeg`, 590 pixels wide, 30 pictures a second, x265 in two passes at 385 kbit/s, `-tag:v hvc1`. Attach it in App Store Connect under App Review Information.
 2. **The answers in writing:** purpose, audience, how to reach everything, outside services, regions, rights, purchases. They are the `reviewNotes` in `store/<game>/listing.json`, and `attach` sends them.
+
+With both, Apple said yes to build 5 on December 26, 2026, two days later and over the holidays.
 
 If Apple asks again: put the new build in with `UPLOAD=1`, `STEPS=attach`, answer in the message thread on the App Review page with the recording, then Update Review on the version's page, and only then Resubmit to App Review becomes active. `STEPS=submit` would take the submission back and start a new one without the thread.
 

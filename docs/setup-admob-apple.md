@@ -205,8 +205,8 @@ On the page of version 1.0, under **App Review Information**: your first and las
 ---
 
 ## H. When it's live 👤
-1. **AdMob → Apps → Loop the Sheep → App settings → add the App Store page.** It can take 24 to 48 hours until AdMob finds it.
-2. **Apps → View all apps → app-ads.txt / Verify app.** The check can take 24 hours or more.
+1. **AdMob → Apps → View all apps → Add store, next to the game.** Paste the whole App Store address into the search. On the first day only the address finds the game, not its number or its name (seen on December 26, 2026). It works before Google has approved the account, too. If nothing is found, try again after 24 to 48 hours.
+2. **Verify app** starts by itself after saving. "Your details don't match" on the first day only means that Google hasn't read `app-ads.txt` yet. It does that by itself within about 24 hours. If it still says so after two days, compare the file with the line AdMob shows, and the website in the App Store page.
 3. AdMob then reviews the app, usually within a few days, and emails you. **Until then it shows only a few ads.**
 4. **Every day for a week:** App Store Connect → Analytics → how many people return the next day. Above 30% is strong. Well below 20%: improve it before the next game.
 5. A few days later: the next game, from A2.
