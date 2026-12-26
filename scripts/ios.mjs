@@ -40,7 +40,7 @@ const demo = () => {
 if (process.env.PA_DEMO) html = html.replace('<body>', () => `<body><script>globalThis.PA_DEMO=${+process.env.PA_DEMO || 1};(${demo})()</script>`);
 writeFileSync(`${root}/www/index.html`, lock(html));
 cpSync('package.json', `${root}/package.json`);
-writeFileSync(`${root}/capacitor.config.json`, JSON.stringify({ appId: bundle, appName: app.name, webDir: 'www', backgroundColor: app.bg, ios: { contentInset: 'never', scrollEnabled: false } }, null, 1));
+writeFileSync(`${root}/capacitor.config.json`, JSON.stringify({ appId: bundle, appName: app.label || app.name, webDir: 'www', backgroundColor: app.bg, ios: { contentInset: 'never', scrollEnabled: false } }, null, 1));
 execFileSync(process.execPath, ['../../node_modules/.bin/cap', 'add', 'ios'], { cwd: root, stdio: 'inherit' });
 
 // Google and the ad buyers it works with. Without them advertisers can't measure, and pay less.

@@ -1,6 +1,6 @@
 // An autopilot plays the built games in real time with a real finger, on a real phone's size, and films itself:
 //   node scripts/watch.mjs <game> <stage> [seconds] [height] [what]   ->  shots/watch-<game>-<stage>.png
-// what: which kind of day BaaLoop should bring, one or two of them (ufo, or night+fire)
+// what: which kind of day Loop the Sheep should bring, one or two of them (ufo, or night+fire)
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';

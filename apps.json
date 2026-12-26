@@ -2,10 +2,11 @@
   "bundlePrefix": "com.ronikriger",
   "games": {
     "loopsheep": {
-      "name": "BaaLoop",
+      "name": "Loop the Sheep",
+      "label": "Loop Sheep",
       "bg": "#a5d64c",
       "version": "2.0",
-      "build": "6",
+      "build": "7",
       "appleId": "6851389749",
       "ads": {
         "app": "ca-app-pub-4889662896908102~3591363125",

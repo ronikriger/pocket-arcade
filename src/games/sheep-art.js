@@ -1,4 +1,4 @@
-// Everybody who walks over the meadow of BaaLoop, and what flies above it. Only pictures, no rules.
+// Everybody who walks over the meadow of Loop the Sheep, and what flies above it. Only pictures, no rules.
 import { TAU } from '../kit.js';
 
 const dot = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };

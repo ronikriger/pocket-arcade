@@ -1,4 +1,4 @@
-// BaaLoop: draw a loop around as many sheep as you dare. Never around a wolf. (Version 1.0 was called Loop the Sheep.)
+// Loop the Sheep: draw a loop around as many sheep as you dare. Never around a wolf.
 import font from '@fontsource/chewy/files/chewy-latin-400-normal.woff2';
 import { TAU, W, backdrop, clamp, lookScale, rng, turnRound } from '../kit.js';
 import { deck, mix } from '../deck.js';
@@ -79,7 +79,7 @@ export function crossing(a, b, c, d) { // where a-b meets c-d
 }
 
 export default {
-  id: 'loopsheep', name: 'BaaLoop', tag: 'Round up the flock with one finger. Mind the wolf.', hint: 'Draw a loop around the sheep',
+  id: 'loopsheep', name: 'Loop the Sheep', tag: 'Round up the flock with one finger. Mind the wolf.', hint: 'Draw a loop around the sheep',
   font: { name: 'Chewy', url: font },
   theme: { bg: '#a5d64c', ink: '#21340c', accent: '#ff6b1a', accentInk: '#ffffff', edge: '#b84100', soft: 'rgba(33,52,12,.16)', card: 'rgba(255,255,255,.62)', good: '#1b7a2f', r: '22px', veil: 'rgba(165,214,76,.88)', halo: 'rgba(255,255,255,.9)' },
   par: 300,

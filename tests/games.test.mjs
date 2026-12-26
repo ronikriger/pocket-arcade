@@ -309,7 +309,7 @@ for (const id of ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut']) 
   });
 }
 
-// ---- BaaLoop 2.0: a new kind of day almost every time
+// ---- Loop the Sheep 2.0: a new kind of day almost every time
 
 const everything = [...sheep.ORDER, ...sheep.BONUS];
 test('loop the sheep: somebody new meets every kind of day one by one, and every third day at the latest is new until all are known', () => {
