@@ -145,7 +145,7 @@ export default {
   create(k) {
     const allowed = (i) => margin(i) * (1 + k.has('hand') * 0.16 + k.up('hand') * 0.04) * twist.reduce((m, x) => Math.max(m, TWISTS[x].room || 1), 1), more = () => k.has('clock') * 2 + k.up('clock') * 0.25;
     const hurry = (i) => (k.mode === 'daily' ? 0 : has('quick') ? Math.min(seconds(i) || 99, Math.max(2, 4.2 - i * 0.02)) + more() * 0.5 : seconds(i) ? seconds(i) + more() : 0);
-    let slash = null, tries, r, n, shape, other, plus, rest = null, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null, kind = 0, ideal = null, plan = [];
+    let slash = null, tries, r, n, shape, other, plus, rest = null, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null, kind = 0, ideal = null, plan = [], coming = () => [];
     const calm = () => 1 - k.has('slow') * 0.35;
     // Today's five can be left and taken up again: what has been cut is kept.
     const kept = () => { const was = k.store.get('five', null); return was?.day === dayNumber() && Array.isArray(was.marks) ? was.marks.filter(Number.isFinite).slice(0, DAILY - 1) : []; };
@@ -153,9 +153,9 @@ export default {
     const has = (x) => twist.includes(x);
     function deal() { // which surprises this round brings. Today's five: four others every day (thirds and the clock need more than one shape)
       if (k.mode === 'daily') { const some = mix(k.dice('twists'), ORDER.filter((x) => x !== 'thirds' && x !== 'quick')); return [[], ...some.slice(0, DAILY - 1).map((x) => [x])]; }
-      const met = k.met(ORDER), next = deck(k.dice('twists'), ORDER, met, fits), all = met.length < 3 ? [[]] : []; // somebody new starts with plain halves
-      while (all.length < 120) all.push(next()); return all;
+      const met = k.met(ORDER); coming = deck(k.dice('twists'), ORDER, met, fits); return met.length < 3 ? [[]] : []; // somebody new starts with plain halves
     }
+    const stage = (s) => { while (plan.length <= s) plan.push(coming()); return plan[s]; }; // there is no last one: it's dealt when somebody gets there
     const spot = (offset = 0) => { const z = has('melt') ? Math.max(0.42, 1 - Math.max(0, clock - 0.25) * 0.11 * calm()) : 1, c = Math.cos(angle) * z, s = Math.sin(angle) * z; const j = has('jelly') ? Math.sin(clock * 3 * calm()) * 0.22 : 0, u = 1 + j, v = 1 - j * 0.8; return ([x, y]) => [(x * c - y * s) * u + W / 2 + dx + offset, (x * s + y * c) * v + cy()]; };
     const turned = (p = shape) => p.map(spot());
     const sheets = () => [{ p: turned(), plus: plus && turned(plus) }, ...(other ? [{ p: turned(other) }] : [])]; // what is to be cut: one piece of paper, or two
@@ -163,7 +163,7 @@ export default {
     function fresh(quiet) {
       const s = Math.floor(n / SPAN), whole = !rest;
       if (k.mode === 'daily') r = k.dice(`shape ${n}`);
-      twist = k.mode === 'daily' ? plan[n] || [] : plan[s]; if (k.home || (n === 0 && k.mode !== 'daily')) twist = [];
+      twist = k.mode === 'daily' ? plan[n] || [] : stage(s); if (k.home || (n === 0 && k.mode !== 'daily')) twist = [];
       if (!has('thirds')) rest = null;
       angle = dx = clock = 0; other = plus = null; card = has('cover') ? { x: (r() - 0.5) * 90, y: (r() - 0.5) * 110, a: r() * 3 } : null; line = halves = ideal = null; nails = [];
       share = has('ratio') ? [30, 40, 25, 35][Math.floor(r() * 4)] : has('thirds') && !rest ? 100 / 3 : 50;
@@ -237,7 +237,7 @@ export default {
         fresh();
       },
       halfway: () => (kept().length ? `${kept().length + 1} of ${DAILY}` : ''),
-      revive() { dead = false; rest = null; n = Math.max(0, n - 1); fresh(true); },
+      revive() { dead = false; rest = null; n = Math.max(0, n - 1); tries = Math.max(tries, 1); fresh(true); }, // a second chance has to be one: with a free miss
       boosted(id) { if (id === 'again') tries++; fresh(true); },
       update(dt) {
         t += dt; clock += dt; if (slash && (slash.t += dt) > 0.26) slash = null;
@@ -260,7 +260,7 @@ export default {
         const [a, b] = line; line = null;
         if (!cancelled && Math.hypot(b[0] - a[0], b[1] - a[1]) >= 40) cut(a, b);
       },
-      jump(s, how) { if (Array.isArray(how)) { plan = [...plan]; plan[s - 1] = how; } n = (s - 1) * SPAN; rest = null; fresh(); }, cutAt: cut, aim,
+      jump(s, how) { if (Array.isArray(how)) { stage(s - 1); plan[s - 1] = how; } n = (s - 1) * SPAN; rest = null; fresh(); }, cutAt: cut, aim,
       get polygon() { return turned(); }, get phase() { return st; }, get number() { return n; }, get share() { return share; }, get nails() { return nails.map(spot()); },
       draw(c) {
         const L = k.look; c.fillStyle = L.bg; c.fillRect(-20, -20, W + 40, k.H + 40);

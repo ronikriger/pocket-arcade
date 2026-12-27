@@ -579,11 +579,18 @@ test('dangle: ordinary people get past the moon about as often as past any other
   const plain = past([]); for (const place of ['moon', 'rise', 'bob', 'bats', 'mirror']) { const n = past([place]); assert.ok(n > plain * 0.6, `${place}: ${(100 * n).toFixed(0)}% get past it, on plain rooftops ${(100 * plain).toFixed(0)}%`); }
 });
 
-test('a second chance forgives one more mistake: a net in dangle, a life in gum panic', () => {
+test('a second chance forgives one more mistake: a net in dangle, a life in gum panic, a miss in clean cut', () => {
   for (let seed = 1; seed < 12; seed++) {
+    { const { k, g, step } = start('cleancut', seed, {}); const miss = () => { for (let i = 0; i < 400 && g.phase !== 'aim' && !k.ended; i++) step(); for (const part of [0.13, 0.2, 0.27]) if (g.phase === 'aim') { const ys = g.polygon.map((q) => q[1]), y = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * part; g.cutAt([5, y], [385, y]); } /* deeper if only a thin tip was there */ for (let i = 0; i < 300 && !k.ended && g.phase !== 'aim'; i++) step(); }; for (let i = 0; i < 12 && !k.ended; i++) miss(); assert.ok(k.ended, 'whoever always cuts badly is out'); k.ended = null; k.playing = true; g.revive(); miss(); assert.ok(!k.ended, 'the first miss after the ad is free'); }
     { const { k, g, step } = start('dangle', seed, {}); const fall = () => { g.down(0, 0); step(); g.up(0, 0); for (let i = 0; i < 60 * 6 && !k.ended; i++) step(); }; fall(); assert.ok(k.ended, 'whoever lets go at once falls'); k.ended = null; k.playing = true; g.revive(); g.down(0, 0); step(); g.up(0, 0); let up = false; for (let i = 0; i < 60 * 6 && !k.ended && !up; i++) { step(); up = g.spider.vy < -900; } assert.ok(up, 'the net throws the spider back up'); }
     { const { k, g } = start('gumpanic', seed, {}); g.jump(6, []); k.over({}); k.ended = null; k.playing = true; g.revive(); assert.ok(g.info.lives >= 2 && g.info.air >= 6, `${g.info.lives} lives and ${g.info.air} breaths`); }
   }
+});
+
+test('no game breaks off: far beyond everything that was dealt it still goes on', () => {
+  const far = { loopsheep: [120, 199, 205, 400], dangle: [88, 90, 91, 130, 400], gumpanic: [149, 151, 300], cuddlepile: [119, 121, 300], cleancut: [118, 120, 121, 400] };
+  for (const [id, stages] of Object.entries(far)) for (const n of stages) for (let seed = 1; seed < 4; seed++) { const run = start(id, seed, {}), { k, g } = run; g.jump(n); bots[id](run, 1, 40); k.ended = null; k.playing = true; g.revive(); bots[id](run, 1, 20); }
+  const road = dangle.journey(kit.rng(3)); for (let n = 100; n < 400; n++) assert.ok(road.to(n).has.length, `place ${n} of dangle is an ordinary one`);
 });
 
 test('loop the sheep: a head start puts everybody on the meadow, also in the tall window of an iPad', () => {

@@ -26,11 +26,11 @@ export const PLACES = {
 export const ORDER = Object.keys(PLACES).slice(1); // as somebody new meets them
 const NOT = [['bob', 'spin'], ['dark', 'blink'], ['moon', 'wind'], ['blue', 'bob'], ['blue', 'spin'], ['blue', 'blink']]; // together they'd be a matter of luck
 export const fits = (a, b) => a !== b && !NOT.some((x) => x.includes(a) && x.includes(b));
-// The way of one round, anew every time. Whoever is new gets to know the rooftops first.
+// The way of one round, anew every time. Whoever is new gets to know the rooftops first. It has no end: `to(n)` deals on when somebody gets there.
 export function journey(r, met = ORDER, fromHome = false) {
   const next = deck(r, ORDER, met, fits), road = fromHome ? [{ ...PLACES.home, has: [] }] : [];
-  while (road.length < 90) { const has = next(), [a, b] = has.map((x) => PLACES[x]); road.push(b ? { name: `Night ${road.length + 1}`, line: `${a.word[0].toUpperCase()}${a.word.slice(1)} and ${b.word}`, has, sky: a.sky } : { ...a, has }); }
-  return road;
+  road.to = (n) => { while (road.length <= n) { const has = next(), [a, b] = has.map((x) => PLACES[x]); road.push(b ? { name: `Night ${road.length + 1}`, line: `${a.word[0].toUpperCase()}${a.word.slice(1)} and ${b.word}`, has, sky: a.sky } : { ...a, has }); } return road[n]; };
+  road.to(89); return road;
 }
 export const usual = journey(() => 0.5, [], true);
 
@@ -78,7 +78,7 @@ export default {
     const on = (x) => here.includes(x), floor = () => Math.min(k.H, 850) * (1 - sea * 0.2) + 30; // the tide comes up; in the tall window of an iPad on the rooftops: from further down the net couldn't throw anybody back up
     function lamp(i) {
       const r = k.dice(`lantern ${i}`); // today's run hangs them in the same places for everyone
-      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), has = road[Math.floor(Math.max(0, i - 1) / SPAN)].has, gap = (128 + hard * 70 + r() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150)) * (has.includes('moon') ? 1.12 : 1);
+      const prev = lamps[lamps.length - 1], hard = Math.min(i / 80, 1), has = road.to(Math.floor(Math.max(0, i - 1) / SPAN)).has, gap = (128 + hard * 70 + r() * (i < 3 ? 50 : i < 14 ? 95 : i < 30 ? 125 : 150)) * (has.includes('moon') ? 1.12 : 1);
       const x = prev ? prev.x0 + gap : 235, /* from where it hangs, not from where it has swung to */ y = Math.max(k.top + 78, Math.min(k.H, 850) * (0.17 + r() * ((i < 3 ? 0.12 : i < 14 ? 0.2 : 0.3) + hard * 0.05)));
       if (prev && !k.home) {
         const mid = (x + prev.x0) / 2, low = Math.max(y, prev.y0);
@@ -88,7 +88,7 @@ export default {
       return { x, y, y0: y, x0: x, bob: has.includes('bob') ? 26 + hard * 22 : 0, spin: has.includes('spin') ? (i % 2 ? 1 : -1) * 30 : 0, blink: has.includes('blink') && i % 2 === 0, rise: has.includes('rise'), blue: has.includes('blue') && i % 2 === 1, i, lit: 0, burn: 0, life: burnTime(i) * (has.includes('moon') ? 1.35 : 1) * (has.includes('blue') && i % 2 === 1 ? 0.5 : 1) * (1 + k.has('burn') * 0.25 + k.up('burn') * 0.04) };
     }
     const fill = () => { while (lamps[lamps.length - 1].x < cam + W * 2.4) lamps.push(lamp(lamps.length ? lamps[lamps.length - 1].i + 1 : 0)); };
-    const where = () => k.sub(`${stage + 1}. ${road[stage].name}`);
+    const where = () => k.sub(`${stage + 1}. ${road.to(stage).name}`);
     function target() { // the lantern the next thread would reach
       let best = null, bd = 1e9;
       for (const l of lamps) {
@@ -137,7 +137,7 @@ export default {
       },
       down() { waiting = false; grab(); },
       up(x, y, cancelled) { early = 0; drop(!cancelled); },
-      jump(n, how) { if (Array.isArray(how)) { road = [...road]; road[n - 1] = { ...PLACES[how[0] || 'home'], has: how }; } stage = n - 1; passed = stage * SPAN; here = road[stage].has; flip = on('mirror') ? -1 : 1; sea = 0; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); if (here.length) { k.title(road[stage].name, `Stage ${n}. ${road[stage].line}`); k.meet(...here); } },
+      jump(n, how) { road.to(n); if (Array.isArray(how)) { road[n - 1] = { ...PLACES[how[0] || 'home'], has: how }; } stage = n - 1; passed = stage * SPAN; here = road.to(stage).has; flip = on('mirror') ? -1 : 1; sea = 0; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); if (here.length) { k.title(road.to(stage).name, `Stage ${n}. ${road.to(stage).line}`); k.meet(...here); } },
       get spider() { return p; }, get lamps() { return lamps; },
       get me() { return { ...p, rope: !!rope, angle: rope ? Math.atan2(p.x - rope.l.x, p.y - rope.l.y) : 0, waiting }; }, target,
       update(dt, state) {
@@ -188,7 +188,7 @@ export default {
           const bonus = skip ? 1 + Math.min(combo, 5) + k.has('skip') : 1; if (skip) { k.count('skips'); k.peak('combo', combo); }
           if (skip) owed += bonus; else k.add(bonus);
           if (skip) { spark(l.x, l.y, ['#ffc44d', '#fff'], 18); }
-          if (passed % SPAN === 0) { stage++; const { name, line, has } = road[stage]; here = has; gust = 0; k.meet(...has); k.add(5); k.stage(name, line, stage < 6 || stage % 2 === 0); offered = true; where(); k.peak('stage', stage + 1); }
+          if (passed % SPAN === 0) { stage++; const { name, line, has } = road.to(stage); here = has; gust = 0; k.meet(...has); k.add(5); k.stage(name, line, stage < 6 || stage % 2 === 0); offered = true; where(); k.peak('stage', stage + 1); }
         }
         flies = flies.filter((f) => {
           if (Math.hypot(f.x - p.x, f.y - p.y) < 30 + k.has('lure') * 24 + k.up('lure') * 5) { k.add(1 + k.has('gold')); k.count('flies'); k.sfx.note(Math.floor(f.x / 26) % 5 + 3, 0.07); spark(f.x, f.y, '#d8ff7a', 5, 110, 4); return false; }
@@ -202,10 +202,10 @@ export default {
         if (passed === 2) where();
         if (p.y > floor() && nets > 0) { nets--; rope = null; p.y = floor() - 4; p.vy = -980; p.vx = Math.max(p.vx, 200); word(p.x, floor() - 120, 'Saved!', '#ffc44d', 34); k.sfx.win(); k.buzz('heavy'); k.shake(8); }
         if (offered) { offered = false; if (k.playing === false) waiting = true; } // hang in the air until the next touch
-        if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); if (sea > 0.4) { spark(p.x, floor() - 20, ['#bfe6ff', '#fff'], 30, 300, 7); k.sfx.thud(); } k.over({ cause: why || 'You missed the lantern', note: `${stage + 1}. ${road[stage].name}` }); }
+        if (p.y > floor()) { drop(); k.sfx.fail(); k.shake(12); k.buzz('error'); if (sea > 0.4) { spark(p.x, floor() - 20, ['#bfe6ff', '#fff'], 30, 300, 7); k.sfx.thud(); } k.over({ cause: why || 'You missed the lantern', note: `${stage + 1}. ${road.to(stage).name}` }); }
       },
       draw(c) {
-        const phase = passed / SPAN, a = road[Math.floor(phase)].sky, b = road[Math.floor(phase) + 1].sky, f = clamp((phase % 1) * 3 - 2, 0, 1);
+        const phase = passed / SPAN, a = road.to(Math.floor(phase)).sky, b = road.to(Math.floor(phase) + 1).sky, f = clamp((phase % 1) * 3 - 2, 0, 1);
         const sky = c.createLinearGradient(0, 0, 0, k.H); sky.addColorStop(0, mix(a[0], b[0], f)); sky.addColorStop(1, mix(a[1], b[1], f));
         c.fillStyle = sky; c.fillRect(-20, -20, W + 40, k.H + 40);
         const turned = Math.abs(flip) < 0.06 ? 0.06 : flip; c.save(); if (turned !== 1) { c.translate(W / 2, 0); c.scale(turned, 1); c.translate(-W / 2, 0); } // on the mirror lake the whole world is the other way round

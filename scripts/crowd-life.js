@@ -261,7 +261,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       if (!button && from !== 'early') { note('stuck', `no button to play on ${where}`); return 'gone'; }
       const had = ph.saved('coins', 0), label = button?.textContent || ''; ph.wants = false; if (button) await ph.tap(button); if (!running() && !(await settle(running))) { note('stuck', `"${label.slice(0, 20)}" on ${where} does not start a round (state ${a.state}, ${ph.doc.querySelector('.pa').className}, ${button ? (ph.seen(button) ? 'button still there' : 'button gone') : 'no button'}, ${ph.doc.querySelector('[class^=fake-]')?.className || 'nothing over it'})`); return 'gone'; }
       checkAds(); where = 'round'; ph.since = ph.played; ph.played ||= 0; const mode = a.k.mode, day = Math.round((new RealDate(ph.wall + ph.now).setHours(12, 0, 0, 0) - new RealDate(2026, 11, 20, 12)) / 864e5) + 1, begin = ph.stage.length, start = +(ph.stage[0]?.match(/(?:Day|Stage|Level) (\d+)/)?.[1] || (ph.stage.length ? 0 : 1));
-      if (a.k.score !== 0 && from !== 'early' && !/Continue/.test(label)) note('score', `a round begins with ${a.k.score}`);
+      if (a.k.score !== 0 && from !== 'early' && !/Continue|\d of \d/.test(label)) note('score', `a round begins with ${a.k.score}`);
       say('round', rounds, mode, 'skill', P.skill(rounds).toFixed(2));
       const row = { m: mode[0], t: 0, s: 0, n: 0, rev: 0 }; let went = await round(false), leave = '';
       for (;;) {

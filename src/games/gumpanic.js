@@ -33,7 +33,7 @@ export const fits = (a, b) => a !== b && !NOT.some((x) => x.includes(a) && x.inc
 // Which level tastes of what, anew for every round. Jackpot and queen are special enough. Somebody new first meets wasps, tacks and hornets without any flavour.
 export function menu(r, met = ORDER, fresh = false) {
   const next = deck(r, ORDER, met, fits), out = [];
-  for (let n = 1; n < 150; n++) out[n] = n < 2 || jackpot(n) || queen(n) || (fresh && (n === 2 || n === 4 || n === 7)) ? [] : next();
+  for (let n = 1; n < 150; n++) /* after that only plain levels, the hardest: so even the best round ends */ out[n] = n < 2 || jackpot(n) || queen(n) || (fresh && (n === 2 || n === 4 || n === 7)) ? [] : next();
   return out;
 }
 
