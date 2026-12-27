@@ -29,18 +29,16 @@ A better build while the old one still waits for review: raise `build`, `UPLOAD=
 
 From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until then upload warning 90725 is harmless.
 
-Release the games one at a time: the next one only after Apple's yes to the one before, and about a week later. Several alike from one account in one day look like spam to Apple (guideline 4.3).
+The first plan was one game a week, so that whatever Apple finds in one is repaired in the next. On December 26, 2026 Roni decided that Apple should be the bottleneck: Dangle and Gum Panic went in together, the last two follow after Apple's first answer on them.
 
 ## Loop the Sheep 2.0
-Everything is ready on the branch `v2/sheep`, and at Apple as version 2.0 with build 7, its texts and seven pictures: a draft that nobody sees. Loop the Sheep 1.0 is out since December 26, 2026 and stays as it is until Apple says yes to 2.0.
-1. Roni plays 2.0 on a real iPhone (TestFlight) and says yes.
-2. If something in the game changes before that: raise `build` in `apps.json` and `store/loopsheep/listing.json`, then `UPLOAD=1`, `STEPS=listing leaderboards attach check`.
-3. Look at the page, then `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes. Then bring `launch/loopsheep` up to `v2/sheep`, and put the new pictures on the website (`site/public/`).
+Went to App Review on December 26, 2026 (build 7), and goes live by itself after Apple's yes. Loop the Sheep 1.0 stays in the store until then. If something is wrong with 2.0: `STEPS=withdraw` needs a newer build first, so raise `build`, `UPLOAD=1`, `STEPS=check`, then `UPLOAD=0`, `STEPS=withdraw listing leaderboards attach check submit`.
+Once it is out: bring `launch/loopsheep` up to `v2/sheep`, and put the new pictures on the website (`site/public/`).
 Going from 2.0 (TestFlight) to 1.0 (App Store) and back on the same phone loses nothing: best score, rank, coins and album stay (tried on December 26, 2026).
 
 ## What App Review asks about a new app
 On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:
-1. **A screen recording from a real iPhone with the newest iOS.** It begins on the Home Screen with a tap on the icon and shows how somebody uses it. Only Roni can make it, through TestFlight: `STEPS=testflight` makes the group; if Apple refuses the tester there (it did for Loop the Sheep), add the account holder by hand under TestFlight, Our own phones. Look through the video for anything private, and say in the text only what can be seen in it. It shows a private phone, so it never goes into this repo. Under 10 MB it still looks sharp: `ffmpeg`, 590 pixels wide, 30 pictures a second, x265 in two passes at 385 kbit/s, `-tag:v hvc1`. Attach it in App Store Connect under App Review Information.
+1. **A screen recording from a real iPhone with the newest iOS.** Apple's words: "must begin with launching the app and show the typical user flow". So it begins on the Home Screen with a tap on the icon. No music while recording: it is in the sound and shows at the top (`-an` takes the sound out). Only Roni can make it, through TestFlight: `STEPS=testflight` makes the group; if Apple refuses the tester there (it did for Loop the Sheep), add the account holder by hand under TestFlight, Our own phones. Look through the video for anything private, and say in the text only what can be seen in it. It shows a private phone, so it never goes into this repo. Under 10 MB it still looks sharp: `ffmpeg`, 590 pixels wide, 30 pictures a second, x265 in two passes at 385 kbit/s, `-tag:v hvc1`. Attach it in App Store Connect under App Review Information; Apple lets that be edited at any time, also while a game waits for review.
 2. **The answers in writing:** purpose, audience, how to reach everything, outside services, regions, rights, purchases. They are the `reviewNotes` in `store/<game>/listing.json`, and `attach` sends them.
 
 With both, Apple said yes to build 5 on December 26, 2026, two days later and over the holidays.
