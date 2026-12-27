@@ -9,20 +9,20 @@ import { createServer } from 'node:http';
 import { cpus } from 'node:os';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import world from './crowd-life.js';
-import { bots, games } from '../tests/harness.mjs';
+import { bots, games, hands } from '../tests/harness.mjs';
 const { chromium } = createRequire('/')('playwright');
 const [people = 200, only = 'dangle,gumpanic,loopsheep', first = 0] = process.argv.slice(2), TELL = !!process.env.TELL, CHUNK = 10, DIST = process.env.DIST || 'dist', OUT = process.env.OUT || 'dist/crowd';
 const LEVEL = { cuddlepile: 0.6, cleancut: 0.85, loopsheep: 0.5, gumpanic: 4.5, dangle: 2.4 }; // as in players.mjs: so that ordinary people get as far as the playtesters did (in Dangle these bots let go less exactly, but look further ahead)
 const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor((s.length - 1) * p)] ?? 0; }, mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1), pc = (x) => `${(100 * x).toFixed(x < 0.1 ? 1 : 0)}%`;
 const server = createServer((_, res) => { res.setHeader('content-type', 'text/html'); res.end('<!doctype html><body>'); }); await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/`, hands = TELL ? 1 : Math.max(1, +(process.env.HANDS || cpus().length - 5)), browser = await chromium.launch();
+const url = `http://127.0.0.1:${server.address().port}/`, pages = TELL ? 1 : Math.max(1, +(process.env.HANDS || cpus().length - 5)), browser = await chromium.launch();
 mkdirSync(OUT, { recursive: true });
 
 for (const id of only.split(',')) {
   const game = games.find((g) => g.id === id), raw = readFileSync(`${DIST}/${id}/index.html`, 'utf8');
-  const font = { name: game.font.name, data: raw.match(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/)[1] }, html = raw.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/g, 'data:,'), bot = (bots[`${id}ByHand`] || bots[id]).toString().replaceAll('step()', 'await step()');
+  const font = { name: game.font.name, data: raw.match(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/)[1] }, html = raw.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/g, 'data:,'), bot = (hands[id] || bots[id]).toString().replaceAll('step()', 'await step()');
   const jobs = Array.from({ length: Math.ceil(people / CHUNK) }, (_, i) => +first + i * CHUNK), all = [], from = Date.now(); let said = Date.now();
-  await Promise.all(Array.from({ length: hands }, async () => {
+  await Promise.all(Array.from({ length: pages }, async () => {
     let page = null, done = 0;
     const open = async () => { await page?.context().close().catch(() => {}); page = await (await browser.newContext({ viewport: { width: 900, height: 1250 } })).newPage(); page.setDefaultTimeout(0); if (TELL) { page.on('console', (m) => console.log(m.text())); let n = 0; await page.exposeFunction('shot', async () => { await new Promise((r) => setTimeout(r, 1500)); await page.screenshot({ path: `${OUT}/${id}-${first}-${++n}.png` }); }); } await page.goto(url); await page.evaluate(({ src, a }) => (0, eval)(`(${src})`)(...a), { src: world.toString(), a: [id, bot, html, LEVEL[id] || 0, font] }); };
     await open();

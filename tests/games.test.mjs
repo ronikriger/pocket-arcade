@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { art, byHand, bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
+import { hands, art, byHand, bots, cut, dangle, games, gum, kit, median, native, pile, progress, sheep, start } from './harness.mjs';
 
 test('ads: none in the first games, never two close together', () => {
   assert.equal(kit.adDue({ gamesEver: 3, gamesSinceAd: 3, secondsSinceAd: 1e9, playedSinceAd: 1e9 }), false);
@@ -575,7 +575,7 @@ test('loop the sheep: after an ad for a second chance the wolves are gone for a 
 });
 
 test('dangle: ordinary people get past the moon about as often as past any other place', () => { // it once stopped twice as many as the others
-  const past = (place) => { let n = 0; for (let i = 0; i < 70; i++) { const run = start('dangle', i * 31 + 7, { level: 3 }), { k, g } = run; g.jump(3, place); k.later = null; k.boosts = {}; let next = false; k.stage = () => { next = true; k.ended ||= {}; }; bots.dangleByHand(run, -1.9, 90); n += next; } return n / 70; };
+  const past = (place) => { let n = 0; for (let i = 0; i < 70; i++) { const run = start('dangle', i * 31 + 7, { level: 3 }), { k, g } = run; g.jump(3, place); k.later = null; k.boosts = {}; let next = false; k.stage = () => { next = true; k.ended ||= {}; }; hands.dangle(run, -1.9, 90); n += next; } return n / 70; };
   const plain = past([]); for (const place of ['moon', 'rise', 'bob', 'bats', 'mirror']) { const n = past([place]); assert.ok(n > plain * 0.6, `${place}: ${(100 * n).toFixed(0)}% get past it, on plain rooftops ${(100 * plain).toFixed(0)}%`); }
 });
 

@@ -168,11 +168,11 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
     const say = (...a) => { if (tell) console.log(`${Math.round((ph?.now || 0) / 100) / 10}s`, ...a); };
     let wall = new RealDate(2026, 11, 28 + (seed % 4), 7 + Math.floor(r() * 14), Math.floor(r() * 60)).getTime(), games = 0;
 
-    const checkAds = () => { // the promises: none in the first five rounds, one per three rounds and two minutes at most, never in the middle of a round
+    const checkAds = (more = 0) => { // the promises: none in the first five rounds, one per three rounds and two minutes at most, never in the middle of a round
       for (const a of ph.log.ads.splice(0)) {
         out.ads.push(a.kind[0]);
         if (a.during === 'play') note('ads', `${a.kind} in the middle of a round`);
-        if (a.kind === 'interstitial') { if (book.ever < 5) note('ads', `an ad after only ${book.ever} rounds`); if (book.sinceAd < 3) note('ads', `an ad after ${book.sinceAd} rounds since the last one`); if (a.at - book.at < 119000) note('ads', `an ad ${Math.round((a.at - book.at) / 1000)} s after the last one`); book.sinceAd = 0; } else if (!a.wanted) note('ads', 'a rewarded ad nobody asked for');
+        if (a.kind === 'interstitial') { if (book.ever + more < 5) note('ads', `an ad after only ${book.ever + more} rounds`); if (book.sinceAd + more < 3) note('ads', `an ad after ${book.sinceAd + more} rounds since the last one`); if (a.at - book.at < 119000) note('ads', `an ad ${Math.round((a.at - book.at) / 1000)} s after the last one`); book.sinceAd = 0; } else if (!a.wanted) note('ads', 'a rewarded ad nobody asked for');
         book.at = a.at;
       }
     };
@@ -260,7 +260,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       else if (from === 'home') { const today = ph.buttons('.home').find((b) => /^(Today|Daily)/.test(b.textContent)); button = r() < P.today && today && !/back tomorrow|Share it/.test(today.textContent) ? today : ph.find('Continue', '.home') || ph.buttons('.home').find((b) => /^(Play|New game)/.test(b.textContent)); const first = ph.buttons('.home .small').find((b) => b.textContent.startsWith('From ')); if (first && r() < 0.15) button = first; }
       if (!button && from !== 'early') { note('stuck', `no button to play on ${where}`); return 'gone'; }
       const had = ph.saved('coins', 0), label = button?.textContent || ''; ph.wants = false; if (button) await ph.tap(button); if (!running() && !(await settle(running))) { note('stuck', `"${label.slice(0, 20)}" on ${where} does not start a round (state ${a.state}, ${ph.doc.querySelector('.pa').className}, ${button ? (ph.seen(button) ? 'button still there' : 'button gone') : 'no button'}, ${ph.doc.querySelector('[class^=fake-]')?.className || 'nothing over it'})`); return 'gone'; }
-      checkAds(); where = 'round'; ph.since = ph.played; ph.played ||= 0; const mode = a.k.mode, day = Math.floor((ph.wall + ph.now) / 864e5), begin = ph.stage.length, start = +(ph.stage[0]?.match(/(?:Day|Stage|Level) (\d+)/)?.[1] || (ph.stage.length ? 0 : 1));
+      checkAds(); where = 'round'; ph.since = ph.played; ph.played ||= 0; const mode = a.k.mode, day = Math.round((new RealDate(ph.wall + ph.now).setHours(12, 0, 0, 0) - new RealDate(2026, 11, 20, 12)) / 864e5) + 1, begin = ph.stage.length, start = +(ph.stage[0]?.match(/(?:Day|Stage|Level) (\d+)/)?.[1] || (ph.stage.length ? 0 : 1));
       if (a.k.score !== 0 && from !== 'early' && !/Continue/.test(label)) note('score', `a round begins with ${a.k.score}`);
       say('round', rounds, mode, 'skill', P.skill(rounds).toFixed(2));
       const row = { m: mode[0], t: 0, s: 0, n: 0, rev: 0 }; let went = await round(false), leave = '';
@@ -269,7 +269,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
         if (went.gone) { if (ph.jam) { leave = 'gone'; break; } leave = 'killed'; break; }
         if (a.state === 'home') { leave = 'home'; break; } // went back before there was a point
         where = 'result'; if (a.state !== 'over') { note('stuck', `the round ended in ${a.state}`); leave = 'gone'; break; }
-        if (P.early && r() < P.early) { await ph.pass(r() * 1500); const b = ph.buttons('.over')[0]; if (b) { ph.wants = true; await ph.tap(b, false); if (ph.ad || ph.doc.querySelector('.pa.busy')) await settle(() => !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); checkAds(); } } // a finger that is too quick hits whatever is there
+        if (P.early && r() < P.early) { await ph.pass(r() * 1500); const b = ph.buttons('.over')[0]; if (b) { ph.wants = true; await ph.tap(b, false); if (ph.ad || ph.doc.querySelector('.pa.busy')) await settle(() => !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); checkAds(1); } } // a finger that is too quick hits whatever is there
         const there = () => ph.seen(ph.doc.querySelector('.over .big')) || running(); if (!(await ph.until(there, 4000))) { note('stuck', 'no result screen'); leave = 'gone'; break; }
         if (running()) { leave = 'early'; ph.stage.splice(0, ph.stage.length - +(a.state === 'choose')); break; }
         await ph.pass(1050 + r() * P.reads); if (tell && ph.doc.querySelector('.over.tight')) { console.log('TIGHT'); await globalThis.shot?.(); } ph.words(); row.why = ph.doc.querySelector('.over .cause')?.textContent || row.why; const big = +ph.doc.querySelector('.over .big')?.textContent; if (big !== a.k.score && ph.now) { await ph.pass(700); if (+ph.doc.querySelector('.over .big')?.textContent !== a.k.score) note('score', `the result shows ${ph.doc.querySelector('.over .big')?.textContent} instead of ${a.k.score}`); }
@@ -286,7 +286,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       rounds++; if (leave !== 'home' && (leave !== 'killed' || row.rev)) { book.ever++; book.sinceAd++; } const level = ph.saved('progress', {})?.level || 1, met = (ph.saved('met', []) || []).length, album = Object.keys(ph.saved('album', {}) || {}).length, best = ph.saved('best.main', 0);
       const goals = Object.values(ph.saved('progress', {})?.tiers || {}).reduce((a, x) => a + x, 0); row.news = +(level > (out.level || 1)) + (met > (out.met || 0)) + (album > (out.album || 0)) + (goals > (out.goals || 0)); out.goals = goals;
       if (ph.timers.length > 60 || ph.frames.length > 12) note('leak', `${ph.timers.length} timers and ${ph.frames.length} pictures are waiting`); const parts = ph.doc.querySelectorAll('*').length; if (parts > 700) note('leak', `${parts} things on the page`); const ears = Object.values(ph.listeners).reduce((a, l) => a + l.length, 0); if (ears > 14) note('leak', `${ears} ears for the phone`); row.record = +(best > best0); out.level = level; out.met = met; out.album = album; out.best = best; row.coins = ph.saved('coins', 0) - had; out.rounds.push(row); if (row.coins < 0) note('coins', `${-row.coins} fewer after a round`);
-      if (mode !== 'main' && ph.stage.length) (out.today[Math.round((new RealDate(ph.wall + ph.now).setHours(12, 0, 0, 0) - new RealDate(2026, 11, 20, 12)) / 864e5) + 1] ||= []).push(ph.stage.slice(0, 9).join(' > '));
+      if (mode !== 'main' && ph.stage.length && leave !== 'early') (out.today[day] ||= []).push(ph.stage.slice(0, 9).join(' > '));
       if (leave) return leave === 'early' ? 'early' : leave;
       if (P.shares && r() < P.shares && ph.find('Share', '.over')) { await ph.tap(ph.find('Share', '.over')); await ph.pass(300); }
       const up = ph.find('Upgrade', '.over'); if (up && r() < P.buys * 0.5) { await ph.tap(up); await ph.pass(400); where = 'upgrades'; await shop(); if (r() < 0.5) { await ph.tap(ph.find('Back', '.page')); if (!ph.seen(ph.doc.querySelector('.over .big'))) note('stuck', 'no way back from the upgrades to the result'); await ph.pass(300); } else return 'shop'; }

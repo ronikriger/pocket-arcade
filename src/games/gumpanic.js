@@ -227,6 +227,7 @@ export default {
             const dx = w.x - b.x, dy = w.y - b.y, d = Math.hypot(dx, dy) || 1, m = b.r + (w.r || 9);
             if (d < m) { const nx = dx / d, ny = dy / d, v = w.vx * nx + w.vy * ny; w.x = b.x + nx * m; w.y = b.y + ny * m; if (v < 0) { w.vx -= 2 * v * nx; w.vy -= 2 * v * ny; b.squash = 0.2; } if (has('sticky') && !w.r && !(w.free > 0)) { w.stuck = 2.8; w.on = b; w.at = Math.atan2(ny, nx); b.squash = 0.3; k.sfx.tick(); break; } }
           }
+          if (wall(w.x, w.y) < 4) bounce(w, w.r || 17); // a bubble under the lid must not push a wasp through it
         }
         if (st === 'clear') {
           if (bubbles.length && t > 0.55) { const b = bubbles.shift(); k.burst(b.x, b.y, [b.c, '#fff'], 12, 260); k.sfx.note(8 - Math.min(8, bubbles.length)); t = 0.47; }

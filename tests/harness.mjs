@@ -47,16 +47,6 @@ export const bots = {
       step();
     }
   },
-  // The same spider in hands like ours: nobody lets go at the same angle every time, and whoever has missed the moment lets go at the top.
-  dangleByHand({ k, g, step }, skill, limit) {
-    let wait = 0, held = false, aim = 0.62;
-    while (!k.ended && k.time < limit) {
-      const m = g.me; if (m.waiting) held = false;
-      const want = m.rope ? !((m.vx > 0 && m.angle > aim) || (m.angle > 0.4 && m.vx < 70)) : m.waiting || (m.vy > -40 && !!g.target());
-      if (want !== held) { wait += 1 / 60; if (wait > 0.02 + (1 - skill) * (0.05 + k.rand() * 0.28)) { held = want; wait = 0; if (held) { aim = 0.62 + (k.rand() + k.rand() - 1) * (0.06 + 0.34 * Math.max(0, 1 - skill)); g.down(0, 0); } else g.up(0, 0); } } else wait = 0;
-      step();
-    }
-  },
   cuddlepile({ k, g, step }, skill, limit) {
     while (!k.ended && k.time < limit) {
       if (g.ready) {
@@ -121,6 +111,19 @@ export const bots = {
       down.call(g, ...edge(x + Math.cos(a0) * r, y + Math.sin(a0) * r));
       for (let i = 1; i <= steps + 2; i++) { const a = a0 + (i / steps) * 6.28; move.call(g, ...edge(x + Math.cos(a) * r, y + Math.sin(a) * r)); step(); if (k.ended) return; }
       g.up(...edge(x + Math.cos(a0) * r, y + Math.sin(a0) * r));
+    }
+  },
+};
+
+// The same in hands like ours: nobody lets go at the same angle every time, and whoever has missed the moment lets go at the top.
+export const hands = {
+  dangle({ k, g, step }, skill, limit) {
+    let wait = 0, held = false, aim = 0.62;
+    while (!k.ended && k.time < limit) {
+      const m = g.me; if (m.waiting) held = false;
+      const want = m.rope ? !((m.vx > 0 && m.angle > aim) || (m.angle > 0.4 && m.vx < 70)) : m.waiting || (m.vy > -40 && !!g.target());
+      if (want !== held) { wait += 1 / 60; if (wait > 0.02 + (1 - skill) * (0.05 + k.rand() * 0.28)) { held = want; wait = 0; if (held) { aim = 0.62 + (k.rand() + k.rand() - 1) * (0.06 + 0.34 * Math.max(0, 1 - skill)); g.down(0, 0); } else g.up(0, 0); } } else wait = 0;
+      step();
     }
   },
 };
