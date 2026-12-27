@@ -47,7 +47,7 @@ await Promise.all(ids.map(async (id) => {
   // Leave the app and come back: nothing may break or be lost.
   const before = await p.evaluate(() => { const k = globalThis.app.k; Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; return k.score; });
   await wait(100);
-  if ((await p.evaluate(() => globalThis.app.state)) === 'paused') await p.click('.paused'); else problems.push(`${id}: does not pause`);
+  if ((await p.evaluate(() => globalThis.app.state)) === 'paused') await p.click('.paused .btn'); else problems.push(`${id}: does not pause`);
   await wait(150);
   if ((await p.evaluate(() => globalThis.app.k.score)) < before) problems.push(`${id}: lost the score in the pause`);
   if (id === 'cuddlepile' && !(await p.evaluate(() => globalThis.app.g.balls.every((b) => Number.isFinite(b.x))))) problems.push('cuddlepile: animals got lost');

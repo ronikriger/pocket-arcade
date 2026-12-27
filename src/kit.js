@@ -118,12 +118,13 @@ const CSS = `
 .pa .hud{position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--w)*.036);left:0;right:0;text-align:center;pointer-events:none}
 .pa .score{font-size:calc(var(--w)*.1436);line-height:1;font-variant-numeric:tabular-nums;transition:transform .12s}
 .pa .score.bump{transform:scale(1.18);transition:none}
-.pa.toned .hud,.pa.toned .back{color:var(--tone)}
+.pa.toned .hud,.pa.toned .back,.pa.toned .halt{color:var(--tone)}
 .pa .sub{font-size:max(12.5px,calc(var(--w)*.0385));margin-top:calc(var(--w)*.01);min-height:1.3em}
 .pa .corner{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 10px);min-width:44px;height:44px;font-size:15px;padding:0 14px}
 .pa .corner svg{width:24px;height:24px;display:block;margin:auto}
 .pa .l{left:4px}.pa .r{right:4px}
-.pa.pad .l{left:auto;right:4px}
+.pa.pad .l{left:auto;right:4px}.pa.pad .halt,.pa.pad .back:not([hidden])~.mute{right:58px}
+.pa .paused{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.pa .paused h1{font-size:min(60px,calc(var(--w)*.15))}.pa .paused .two .btn{padding:8px 6px}
 .pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;
  overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y}.pa .panel::-webkit-scrollbar{display:none}
 .pa .over.tight .goal:not(.done),.pa .over.tight .next:not(.up){display:none}
@@ -158,7 +159,7 @@ const CSS = `
 .pa .looks .pips{display:block;letter-spacing:3px;font:700 12px system-ui;margin-top:3px}.pa .looks em{display:block;font:600 15px/1.3 system-ui}
 .pa .coins{display:flex;align-items:center;gap:8px;padding:6px 0 2px}.pa .coins small{display:block;font:600 13px/1.35 ui-rounded,system-ui,sans-serif;opacity:.85}
 .pa .next{font-size:13px;opacity:.85;padding-top:5px}.pa .next.up{font-size:15px;opacity:1;color:var(--good);animation:pa-pop .5s .9s backwards}.pa .coins span{flex:1}.pa .coins button{background:var(--accent);color:var(--accentInk);border-radius:12px;min-height:42px;padding:0 14px;font:700 13px system-ui}
-.pa .two{display:flex;gap:9px;width:100%;max-width:300px}
+.pa .two{display:flex;gap:9px;width:100%;max-width:300px}.pa .two .btn{min-width:0}
 .pa .long{font:400 15px/1.5 system-ui;text-align:left;max-width:310px;margin-top:18px}
 .pa.busy .stage{pointer-events:none}.pa.busy .btn,.pa.busy .coins button{opacity:.6}
 .pa .big{font-size:min(96px,13vh,calc(var(--w)*1.1/var(--n)));line-height:1;font-variant-numeric:tabular-nums}
@@ -193,6 +194,7 @@ const ICON = {
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg>',
   muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 10l4 4m0-4l-4 4"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M8 6v12M16 6v12"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 };
 
@@ -212,15 +214,15 @@ export function mount(game, { onExit } = {}) {
   new FontFace(game.font.name, `url(${game.font.url})`).load().then((f) => { document.fonts.add(f); if (state === 'home' && !$('.home').hidden) home(); }).catch(() => {});
   root.innerHTML = `<div class="stage"><i class="notch"></i><canvas></canvas>
     <div class="hud"><div class="score"></div><div class="sub"></div></div>
-    <button class="corner l back" aria-label="Back">${ICON.back}</button>
+    <button class="corner l back" aria-label="Back">${ICON.back}</button><button class="corner r halt" aria-label="Pause" hidden>${ICON.pause}</button>
     <div class="panel home in"></div><div class="panel over dim in" hidden></div><div class="panel page solid in" hidden></div><div class="panel choose dim in" hidden></div>
-    <div class="panel paused dim" hidden><div class="gap"></div><h1>Paused</h1><p class="tag">Tap to go on</p><div class="gap"></div></div>
+    <div class="panel paused dim" hidden></div>
     <button class="corner r mute" aria-label="Sound"></button><canvas class="fx"></canvas></div>`;
   document.body.append(root);
   const $ = (q) => root.querySelector(q);
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
-  let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, gone = false;
+  let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
   let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
@@ -392,6 +394,8 @@ export function mount(game, { onExit } = {}) {
     const page = name && $(`.${name}`), fresh = page?.hidden;
     for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name;
     root.classList.toggle('toned', !!toned && !name);
+    $('.halt').hidden = state !== 'play' || !!name;
+    if (!name || name === 'paused') $('.mute').hidden = !name; // the sound can be switched off in the pause, too
     if (!page) return;
     page.querySelectorAll('.btn').forEach(snug);
     if (fresh) page.scrollTop = 0;
@@ -550,7 +554,7 @@ export function mount(game, { onExit } = {}) {
     $('.toast')?.remove();
     mode = m; picking = null;
     revived = false;
-    parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; freeze = 0; found = []; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
+    parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; freeze = 0; ready = false; found = []; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = k.dice('rest');
     state = 'play'; // before reset: games set up a demo scene when nobody is playing
@@ -586,7 +590,7 @@ export function mount(game, { onExit } = {}) {
   }
   let paid = 0; // the part of the score that has been paid out in coins, when a round goes on after a second chance
   function end({ note = '', cause = '', canRevive = true, share: shareText, quick = false } = {}) {
-    state = 'over';
+    state = 'over'; $('.halt').hidden = true;
     const { daily: isDaily, seeded } = now(), old = before, record = !isDaily && score > old;
     bank();
     if (isDaily) k.store.set('daily', { day: dayNumber(), score, share: shareText });
@@ -700,14 +704,45 @@ export function mount(game, { onExit } = {}) {
     if (state !== 'play') return;
     g.up?.(0, 0, true);
     if (state !== 'play') return; // letting go can end the round
-    state = 'paused'; show('paused');
+    state = 'paused'; ready = false;
+    const p = $('.paused'), two = text('two', '', 'div'), { seeded, daily } = now(), stays = !(score > 0) || keeps() || daily, ask = score > 0 ? sure : (label, run) => button(label, run, true);
+    if (!daily && (!seeded || triesLeft())) two.append(ask(seeded ? `Again (${triesLeft()} left)` : 'Start over', startOver));
+    two.append(stays ? button('Home', leave, true) : sure('End round', leave));
+    p.replaceChildren(gap(), text('', 'Paused', 'h1'), text('tag', score > 0 ? `${score} so far` : game.hint || game.tag), gap());
+    if (played()) p.append(goalCard(goalsNow(prog, game.goals, run)));
+    p.append(button('Continue', resume), two, gap());
+    show('paused');
+    p.style.pointerEvents = 'none'; setTimeout(() => { p.style.pointerEvents = ''; }, 300); // the finger may still be playing
   }
+  // Time stands still for a moment to find one's place again, or until the finger is back.
+  function resume() {
+    if (state !== 'paused') return;
+    state = 'play'; last = 0; freeze = 0.5; show(null);
+    if (g.resumed) return g.resumed(); // waits for the finger by itself
+    freeze = 1.2; ready = true;
+    pops = pops.filter((p) => !p.line); pops.push({ x: W / 2, y: k.H * 0.4, text: 'Ready?', color: toned || theme.ink, size: 40, life: 1.3, line: true, halo: theme.halo });
+  }
+  // A new round from the pause. The old one counts, as it does for whoever leaves.
+  function startOver() {
+    if (state !== 'paused') return;
+    const again = mode;
+    if (score > 0) end({ cause: 'You stopped here', canRevive: false, quick: true }); else if (now().seeded) useTry(-1);
+    play(again);
+  }
+  // What can't be taken back asks once more, on the button itself.
+  const sure = (label, run) => {
+    let asked = -1e9;
+    return button(label, (b) => {
+      const since = performance.now() - asked; if (since > 250 && since < 2600) return run(b);
+      if (since > 250) asked = performance.now(); b.textContent = 'Really?'; setTimeout(() => { if (performance.now() - asked > 2550) b.textContent = label; }, 2600);
+    }, true);
+  };
   const hide = () => {
     restAudio(document.hidden);
     if (document.hidden) { save(); pause(); } else if (state === 'home' && !$('.home').hidden && shownDay !== dayNumber()) home(); // the next morning there is a new run
   };
   // Leaving in the middle keeps the round where the game can save it, and counts it where it can't. Also from the pause and while choosing a boost.
-  $('.back').onclick = () => {
+  const leave = () => {
     if (state === 'home') return onExit?.();
     if (state !== 'over' && score > 0 && !keeps() && !now().daily) {
       if (state === 'play') g.up?.(0, 0, true);
@@ -717,14 +752,15 @@ export function mount(game, { onExit } = {}) {
     if (state !== 'over' && now().seeded && !score) useTry(-1); // opened by mistake: that costs nothing
     save(); home();
   };
-  $('.paused').onclick = () => { state = 'play'; last = 0; freeze = 0.5; show(null); g.resumed?.(); }; // a moment to find one's place again
+  $('.back').onclick = leave;
+  $('.halt').onclick = () => { wakeAudio(); sfx.tick(); native.haptic('light'); pause(); };
   const paintMute = () => { $('.mute').innerHTML = store.get('muted', false) ? ICON.muted : ICON.sound; };
   $('.mute').onclick = () => { store.set('muted', !store.get('muted', false)); paintMute(); wakeAudio(); sfx.tick(); };
   paintMute();
 
   // iOS drops the click of a tap when the next touch follows quickly, and somebody in a hurry stands before a dead button.
   // So a button answers as soon as the finger lifts, and the phone's own click, if it still comes, is ignored.
-  const tappable = (el) => el?.closest?.('button,.paused');
+  const tappable = (el) => el?.closest?.('button');
   let pressed = null, answered = -1e9;
   root.addEventListener('pointerdown', (e) => { pressed = e.pointerType === 'mouse' ? null : tappable(e.target); });
   root.addEventListener('pointercancel', () => { pressed = null; });
@@ -741,6 +777,7 @@ export function mount(game, { onExit } = {}) {
     wakeAudio();
     if (state !== 'play') return;
     if (finger !== null) { if (!e.isPrimary) return; g.up?.(...at(e), true); } // the phone swallowed the last lift: this touch counts
+    if (ready) { ready = false; freeze = 0; pops = pops.filter((p) => p.text !== 'Ready?'); } // back already: time runs again, or a pause would be a free move
     finger = e.pointerId;
     try { canvas.setPointerCapture(finger); } catch { /* synthetic pointer */ }
     g.down?.(...at(e));
@@ -753,7 +790,8 @@ export function mount(game, { onExit } = {}) {
   addEventListener('pointerup', lifted); // also when the finger ends up on a button that has just appeared
   addEventListener('pointercancel', lost);
   canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // no magnifier, no double-tap zoom
-  const keys = (e) => { // Space plays the one-touch games on a computer
+  const keys = (e) => { // Space plays the one-touch games on a computer, Esc pauses
+    if (e.code === 'Escape' && e.type === 'keydown' && !e.repeat) return state === 'paused' ? resume() : pause();
     if (e.code !== 'Space' || e.repeat || e.target.closest?.('button')) return;
     e.preventDefault();
     wakeAudio();
@@ -773,10 +811,12 @@ export function mount(game, { onExit } = {}) {
     last = now;
     if (state === 'play') lasted += dt;
     if ((state === 'play') !== held) native.playing(held = state === 'play');
-    if (freeze > 0) freeze -= dt;
+    if (freeze > 0) { freeze -= dt; if (freeze <= 0) ready = false; }
     else if (state !== 'paused' && state !== 'choose' && dt > 0) g.update(dt, state);
-    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= 0.985; p.life -= dt * 1.5; }
-    for (const p of pops) { if (!p.line) p.y -= 46 * dt; p.life -= dt * 1.1; }
+    if (state !== 'paused') { // whoever pauses at the start of a day can still read afterwards what is new
+      for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= 0.985; p.life -= dt * 1.5; }
+      for (const p of pops) { if (!p.line) p.y -= 46 * dt; p.life -= dt * 1.1; }
+    }
     parts = parts.filter((p) => p.life > 0);
     pops = pops.filter((p) => p.life > 0);
     shake = Math.max(0, shake - dt * 40);

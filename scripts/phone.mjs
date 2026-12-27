@@ -125,18 +125,19 @@ const tests = {
   },
   async 'a glance at the notifications pauses the round'(id) {
     const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await wait(100); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(7); (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({})); }); await wait(50); if ((await state(p)) !== 'paused') return `state ${await state(p)}`;
-    await p.click('.paused'); await wait(700); if ((await state(p)) !== 'play' || (await score(p)) < 7) return 'does not go on';
+    await p.click('.paused .btn'); await wait(700); if ((await state(p)) !== 'play' || (await score(p)) < 7) return 'does not go on';
   },
   async 'a swipe from the edge belongs to the game only while a round is running'(id) {
     const p = await open(id, {}, VETERAN), edges = () => phone(p, 'edges'); await wait(400); if (await edges()) return 'in the menu nobody could leave with one swipe';
     await p.click('.home .btn'); await wait(120); if (await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } return a.state !== 'play'; })) return 'no round to test with'; await wait(120); if (!(await edges())) return 'a loop or cut from the bottom of the screen would throw people out of the round';
-    await p.evaluate(() => (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({}))); await wait(120); if (await edges()) return 'still held while the game is paused'; await p.click('.paused'); await wait(900); if (!(await edges())) return 'not held after the pause';
+    await p.evaluate(() => (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({}))); await wait(120); if (await edges()) return 'still held while the game is paused'; await p.click('.paused .btn'); await wait(900); if (!(await edges())) return 'not held after the pause';
     await lose(p); if (await edges()) return 'still held on the result screen';
   },
   async 'on an iPad nothing lies under the window’s own buttons'(id) {
     const p = await open(id, { pad: true }, VETERAN); await p.setViewportSize({ width: 375, height: 667 }); await wait(600); // as iPadOS 27 draws them below the status bar, with some room around
     const under = () => p.evaluate(() => { const b = { l: 12, r: 64, t: 6, b: 42 }, out = []; for (const e of document.querySelectorAll('.pa button, .pa h1, .pa p, .pa .score, .pa .sub, .pa .card, .pa .big')) { const q = document.createRange(); q.selectNodeContents(e); const r = (e.tagName === 'BUTTON' ? e : q).getBoundingClientRect(); if (r.width && r.height && r.left < b.r && r.right > b.l && r.top + (e.tagName === 'BUTTON' ? 0 : r.height * 0.2) < b.b && r.bottom > b.t) out.push(e.className || e.textContent); if (e.tagName === 'BUTTON' && r.height && r.bottom > innerHeight - 20) out.push(`cut off at the bottom: ${e.textContent}`); } return out.join(', '); }); // 20 less than here is what the status bar takes
-    let u = await under(); if (u) return `first screen: ${u}`; await p.click('.home .btn'); await wait(300); u = await under(); if (u) return `in a round: ${u}`;
+    let u = await under(); if (u) return `first screen: ${u}`; await p.click('.home .btn'); await wait(300); u = await under(); if (u) return `in a round: ${u}`; const apart = (a, b) => p.evaluate((l) => { const [x, y] = l.map((q) => document.querySelector(q).getBoundingClientRect()); return x.width > 40 && y.width > 40 && (x.right <= y.left || y.right <= x.left); }, [a, b]);
+    if ((await state(p)) === 'choose') { await wait(800); await p.click('.picks button'); await wait(100); } if (!(await apart('.back', '.halt'))) return 'the way out and the pause lie on each other'; await p.click('.halt'); await wait(400); u = await under(); if (u) return `in the pause: ${u}`; if (!(await apart('.back', '.mute'))) return 'the way out and the speaker lie on each other'; await p.click('.paused .btn');
     await lose(p, 12345); u = await under(); if (u) return `result: ${u}`; await p.click('.back'); await wait(200); if ((await state(p)) !== 'home') return 'no way back to the menu';
   },
   async 'a sheet of Apple’s pauses the round under it'(id) {

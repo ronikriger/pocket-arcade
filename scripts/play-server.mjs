@@ -25,7 +25,7 @@ const run = async (s, ms) => { s.clock += ms; await s.page.clock.runFor(ms); };
 async function act(s, line) {
   const [what, ...rest] = line.trim().split(/\s+/), v = rest.map(Number), m = s.page.mouse;
   const path = async (points, ms) => { await m.move(...points[0]); await m.down(); for (const p of points.slice(1)) { await m.move(...p); await run(s, Math.max(8, ms / points.length)); } await m.up(); await run(s, 60); };
-  if (what === 'press') { const b = s.page.locator('button:visible, .paused:visible').filter({ hasText: rest.join(' ') }).first(); await run(s, 750); await b.click(); return run(s, 300); }
+  if (what === 'press') { const b = s.page.locator('button:visible').filter({ hasText: rest.join(' ') }).first(); await run(s, 750); await b.click(); return run(s, 300); }
   if (what === 'back') { await s.page.locator('.back').click(); return run(s, 300); }
   if (what === 'wait') return run(s, Math.min(v[0] || 300, 10000));
   if (what === 'tap') return path([[v[0], v[1]], [v[0] + 0.1, v[1]]], 60);

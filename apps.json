@@ -6,7 +6,7 @@
       "label": "Loop Sheep",
       "bg": "#a5d64c",
       "version": "2.0.1",
-      "build": "8",
+      "build": "9",
       "appleId": "6851389749",
       "ads": {
         "app": "ca-app-pub-4889662896908102~3591363125",
@@ -41,7 +41,7 @@
       "name": "Dangle",
       "bg": "#1b1440",
       "version": "1.0.1",
-      "build": "5",
+      "build": "6",
       "appleId": "6851418035",
       "ads": {
         "app": "ca-app-pub-4889662896908102~2191164896",

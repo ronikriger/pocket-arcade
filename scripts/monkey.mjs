@@ -40,7 +40,7 @@ await Promise.all(ids.map(async (id) => {
         else if (down) { vx += (R() - 0.5) * 22; vy += (R() - 0.5) * 22; x += vx; y += vy; if (R() < 0.3) { vx *= 0.5; vy *= 0.5; } fire('pointermove', x, y); if (R() < 0.05) { fire(R() < 0.1 ? 'pointercancel' : 'pointerup', x, y); down = false; } }
         if (R() < 0.001) document.querySelector('.back').click();
         if (R() < 0.002) { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }
-      } else if (R() < 0.12) { const b = [...document.querySelectorAll('button,.paused')].filter((e) => e.offsetParent && !e.disabled); if (b.length) b[Math.floor(R() * b.length)].click(); if (down) { fire('pointerup', x, y); down = false; } }
+      } else if (R() < 0.12) { const b = [...document.querySelectorAll('button')].filter((e) => e.offsetParent && !e.disabled); if (b.length) b[Math.floor(R() * b.length)].click(); if (down) { fire('pointerup', x, y); down = false; } }
       if (!Number.isFinite(a.k.score) || a.k.score < 0 || a.k.score % 1) bad.add(`score ${a.k.score}`);
       if (steps % 20 === 0) { const t = document.querySelector('.pa').innerText; if (/NaN|undefined|Infinity|null/.test(t)) bad.add(`text: ${t.match(/.{0,30}(NaN|undefined|Infinity|null).{0,20}/)[0]}`); }
       if (steps % 20 === 0) { const i = a.g.info || {}, list = [...(a.g.balls || []), ...(i.herd || []), ...(i.bubbles || []), ...(i.bugs || []), ...(a.g.me ? [a.g.me] : [])]; if (list.some((o) => !Number.isFinite(o.x) || !Number.isFinite(o.y))) bad.add('something has no place on the screen'); }

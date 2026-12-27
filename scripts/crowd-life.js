@@ -19,7 +19,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       skill: (n) => { const s = limit - (limit - first) * Math.exp(-n / learns); return t < 0.76 ? s - LEVEL : t < 0.92 ? s - LEVEL * 0.45 : ID === 'gumpanic' ? s - 1.2 : Math.min(1, s + 0.25); }, // nobody dodges wasps like a machine
       slow: Math.max(0.7, 1.25 + 0.3 * bell()), fan, days: fan ? 20 : 1 + Math.floor(-Math.log(1 - r() * 0.97) * 0.7), daily: fan ? 9 : 2 + Math.floor(-Math.log(1 - r() * 0.97) * 2.1),
       reads: 300 + r() * 4500, early: often(0.3), today: often(0.45), keep: often(0.5), double: often(0.5), buys: 0.3 + r() * 0.7, looks: often(0.5), nosy: often(0.4), again: 0.4 + r() * 0.55, mute: r() < 0.25, remind: r() < 0.15, shares: often(0.1),
-      quit: r() < 0.35 ? r() * 0.18 : 0, call: r() < 0.5 ? r() * 0.2 : 0.01, away: r() < 0.5 ? r() * 0.2 : 0.01, kill: r() < 0.25 ? r() * 0.2 : 0, two: r() < 0.3 ? r() * 0.3 : 0, wiped: r() < 0.03,
+      quit: r() < 0.35 ? r() * 0.18 : 0, call: r() < 0.5 ? r() * 0.2 : 0.01, away: r() < 0.5 ? r() * 0.2 : 0.01, kill: r() < 0.25 ? r() * 0.2 : 0, two: r() < 0.3 ? r() * 0.3 : 0, wiped: r() < 0.03, pause: r() < 0.6 ? r() * 0.5 : 0.02,
       offline: net < 0.05, nofill: net >= 0.05 && net < 0.13, europe: r() < 0.12, signedIn: r() < 0.7,
     };
   }
@@ -189,19 +189,38 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       if (ph.app.state === 'choose' && !(await ph.until(() => ph.app.state !== 'choose', 500))) { note('stuck', 'a boost that can\'t be picked'); return false; }
       ph.since = ph.played; return true;
     }
-    async function resume() { await ph.pass(300 + r() * 3000); await ph.tap(ph.doc.querySelector('.paused')); if (ph.app.state === 'paused') { await ph.pass(300); await ph.tap(ph.doc.querySelector('.paused')); } if (ph.app.state === 'paused') note('stuck', 'the pause does not end'); ph.since = ph.played; ph.why = 'pause'; }
+    // The pause: what people do there, and whether time really stands still. Says 'new' when the round has been started over.
+    async function resume() {
+      const app = ph.app, what = r(), s = app.k.score, sign = SIGN[ID](app.g); await ph.pass(340 + r() * P.reads); if (app.state !== 'paused') return '';
+      ph.words(); if (app.k.score !== s || SIGN[ID](app.g) !== sign) note('pause', `time goes on in the pause: ${sign} > ${SIGN[ID](app.g)}`); if (ph.seen(ph.doc.querySelector('.halt'))) note('pause', 'two pause buttons');
+      if (r() < 0.08) for (let i = 0; i < 2; i++) { await ph.tap(ph.doc.querySelector('.mute')); await ph.pass(200); }
+      const sure = async (b, ready) => { if (s > 0) { await ph.tap(b); if (app.state !== 'paused') { note('pause', `one tap on "${b.textContent}" is enough`); return; } await ph.pass(300 + r() * 1200); } ready?.(); await ph.tap(b); };
+      const over = ph.find('Start over', '.paused') || ph.find('Again', '.paused'), leave = ph.find('Home', '.paused'), end = ph.find('End round', '.paused');
+      if (what < 0.08 && over) {
+        const coins = ph.saved('coins', 0), mode = app.k.mode; out.restarts = (out.restarts || 0) + 1; await sure(over, () => { ph.stage = []; }); if (!running()) { note('stuck', `Start over leads to ${app.state}`); return ''; }
+        if (app.k.score !== 0) note('score', `started over with ${app.k.score}`); if (s > 0) { book.ever++; book.sinceAd++; if (mode === 'main' && ph.saved('best.main', 0) < s) note('saves', `${s} points lost by starting over`); if (ph.saved('coins', 0) < coins + 3) note('coins', 'starting over pays nothing for the old round'); }
+        ph.since = ph.played; return 'new';
+      }
+      if (what < 0.14 && (leave || end)) { await (leave ? ph.tap(leave) : sure(end)); if (!['home', 'over'].includes(app.state)) note('stuck', `out of the pause leads to ${app.state}`); return ''; }
+      await ph.tap(ph.find('Continue', '.paused')); if (app.state === 'paused') note('stuck', 'the pause does not end'); out.pauses = (out.pauses || 0) + 1; ph.since = ph.played; ph.why = 'pause'; return '';
+    }
 
     // Plays until the round is over, with whatever comes up in between.
     async function round(go) {
       const app = ph.app, plan = [], from = ph.played, score0 = go ? app.k.score : 0; let last = app.k.score, down = false, steps = 0, sign = '', still = 0, gone = false, x0 = 195, y0 = 400;
       const add = (p, what) => { if (r() < p) plan.push({ at: ph.played + 1.5 + r() * 45, what }); };
-      add(P.quit, 'back'); add(P.call, 'call'); add(P.away, 'away'); add(P.kill, 'kill'); add(P.two, 'second finger'); add(P.two / 2, 'cancelled'); if (P.pad) add(0.3, 'window'); plan.sort((a, b) => a.at - b.at);
+      add(P.quit, 'back'); add(P.call, 'call'); add(P.away, 'away'); add(P.kill, 'kill'); add(P.two, 'second finger'); add(P.two / 2, 'cancelled'); add(P.pause, 'pause'); if (P.pad) add(0.3, 'window'); plan.sort((a, b) => a.at - b.at);
       const ended = () => gone || !['play', 'choose', 'paused'].includes(app.state);
       const happen = async ({ what }) => {
         say('happens:', what); const was = app.k.score, before = app.state;
         if (what === 'call') { ph.tell('away'); await 0; if (before === 'play' && app.state === 'play') note('pause', 'a call does not pause the game'); }
         if (what === 'away' || what === 'kill') { await ph.hide(what === 'kill' ? 4000 : 3 + r() * 2000); if (before === 'play' && app.state === 'play') note('pause', 'leaving the app does not pause the game'); if (what === 'kill') { gone = true; ph.killed = { score: was, mode: app.k.mode }; return; } await ph.back(); }
         if (what === 'back') { await ph.tap(ph.doc.querySelector('.back'), false); return; }
+        if (what === 'pause') {
+          const h = ph.doc.querySelector('.halt'); if (app.state !== 'play') return; if (!ph.seen(h)) { note('pause', 'no pause button in the middle of a round'); return; }
+          if (down && r() < 0.6) { ph.touch('pointerup', x0, y0); down = false; await ph.pass(40 + r() * 250); if (app.state !== 'play') return; } // most let go first
+          await ph.tap(h, false); if (app.state === 'play') note('pause', 'the pause button does nothing'); if (down) { ph.touch('pointerup', x0, y0); down = false; }
+        }
         if (what === 'second finger') { ph.touch('pointerdown', r() * 390, 200 + r() * 400, 2); await ph.pass(60); ph.touch('pointerup', r() * 390, 200 + r() * 400, 2); return; }
         if (what === 'cancelled') { if (down) { ph.touch('pointercancel', x0, y0); down = false; } return; }
         if (what === 'window') { ph.f.style.width = `${320 + Math.floor(r() * 500)}px`; ph.f.style.height = `${560 + Math.floor(r() * 620)}px`; ph.win.dispatchEvent(new ph.win.Event('resize')); await ph.pass(50); ph.measure(); ph.calmUntil = ph.played + 8; }
@@ -209,8 +228,8 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       };
       const step = async () => {
         if (app.state === 'play') { await ph.pass(1000 / 60); ph.played += 1 / 60; }
-        if (plan.length && ph.played >= plan[0].at && !ended()) { down = down && plan[0].what === 'second finger'; await happen(plan.shift()); }
-        for (let i = 0; i < 4 && !gone && (app.state === 'choose' || app.state === 'paused'); i++) { down = false; if (app.state === 'choose') { if (!(await boost())) { gone = true; ph.jam = true; } } else await resume(); }
+        if (plan.length && ph.played >= plan[0].at && !ended()) { down = down && ['second finger', 'pause'].includes(plan[0].what); await happen(plan.shift()); }
+        for (let i = 0; i < 4 && !gone && (app.state === 'choose' || app.state === 'paused'); i++) { down = false; if (app.state === 'choose') { if (!(await boost())) { gone = true; ph.jam = true; } } else if ((await resume()) === 'new') { last = 0; sign = ''; still = 0; } }
         if (++steps % 30 || ended() || app.state !== 'play') return;
         const s = app.k.score; if (!Number.isInteger(s) || s < last) note('score', `from ${last} to ${s}`); last = s;
         const wrong = RULES[ID](ph); if (wrong && !(ph.played < ph.calmUntil && !wrong.startsWith('stuck'))) note(wrong.startsWith('stuck') ? 'stuck' : 'field', `${wrong} [${ph.stage.at(-1) || 'first stage'}]${P.pad ? ' (iPad)' : ''}`);
