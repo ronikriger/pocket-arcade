@@ -35,7 +35,8 @@ Release the games one at a time: the next one only after Apple's yes to the one 
 Everything is ready on the branch `v2/sheep`, and at Apple as version 2.0 with build 7, its texts and seven pictures: a draft that nobody sees. Loop the Sheep 1.0 is out since December 26, 2026 and stays as it is until Apple says yes to 2.0.
 1. Roni plays 2.0 on a real iPhone (TestFlight) and says yes.
 2. If something in the game changes before that: raise `build` in `apps.json` and `store/loopsheep/listing.json`, then `UPLOAD=1`, `STEPS=listing leaderboards attach check`.
-3. Look at the page, then `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes. Then bring `launch/loopsheep` up to `v2/sheep`.
+3. Look at the page, then `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes. Then bring `launch/loopsheep` up to `v2/sheep`, and put the new pictures on the website (`site/public/`).
+Going from 2.0 (TestFlight) to 1.0 (App Store) and back on the same phone loses nothing: best score, rank, coins and album stay (tried on December 26, 2026).
 
 ## What App Review asks about a new app
 On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:
