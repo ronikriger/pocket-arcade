@@ -1,7 +1,7 @@
 {
  "bundleId": "com.ronikriger.gumpanic",
- "version": "1.0",
- "build": "5",
+ "version": "1.0.1",
+ "build": "6",
  "copyright": "2026 Roni Kriger",
  "privacy": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md",
  "support": "https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md",
@@ -41,6 +41,7 @@
    "subtitle": "Hold, grow, don't pop",
    "keywords": "balloon,inflate,wasp,bee,fill,arcade,risk,one touch,offline,casual,quick,reflex,satisfying,candy",
    "promotionalText": "Just a little bigger. What could go wrong?",
+   "whatsNew": "A second chance now forgives one more mistake.\nMore room on small screens and in iPad windows, and no bubble sticks out of the box any more.",
    "description": "Hold your finger down and a gum bubble grows. Let go in time and it stays. Hold on too long and a wasp gets it.\n\nFill the box before you run out of breath. Big bubbles count for far more than small ones, so you always want just one more second. That is the whole problem.\n\nNINE FLAVORS, ANOTHER MENU EVERY ROUND\n• Twin gum: you blow two at once\n• Balloon gum floats up to the lid\n• Popping candy throws the wasps back\n• Chili gum grows twice as fast, sour gum shrinks again\n• Wasps stick to sticky gum, and tacks come rolling to magnet gum\n• Ghost wasps come and go, and a round jar has no corners to hide in\n\nWHO ELSE IS IN THE BOX\nWasps, tacks, hornets that head straight for your bubble, and on every tenth level a queen who keeps bringing more.\n\nWHAT HELPS\n• Swallow a star and you get an extra breath\n• Jackpot levels: three breaths, triple points\n• Bubbles that fit snugly, or just miss a wasp, pay extra\n• Every other level you pick one of three boosts for the rest of the round\n\nOnce a day there is a run with the same boxes for everyone and its own ranking. New colors from Bubblegum to Lava are waiting, and your coins buy bigger lungs.\n\nOne finger, no connection needed. The game is free with ads. You see none in your first five rounds and none while you play. No account, and your scores stay on your phone."
   }
  }

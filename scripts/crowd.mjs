@@ -20,11 +20,11 @@ mkdirSync(OUT, { recursive: true });
 
 for (const id of only.split(',')) {
   const game = games.find((g) => g.id === id), raw = readFileSync(`${DIST}/${id}/index.html`, 'utf8');
-  const font = { name: game.font.name, data: raw.match(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/)[1] }, html = raw.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/g, 'data:,'), bot = bots[id].toString().replaceAll('step()', 'await step()');
+  const font = { name: game.font.name, data: raw.match(/data:font\/woff2;base64,([A-Za-z0-9+/=]+)/)[1] }, html = raw.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/g, 'data:,'), bot = (bots[`${id}ByHand`] || bots[id]).toString().replaceAll('step()', 'await step()');
   const jobs = Array.from({ length: Math.ceil(people / CHUNK) }, (_, i) => +first + i * CHUNK), all = [], from = Date.now(); let said = Date.now();
   await Promise.all(Array.from({ length: hands }, async () => {
     let page = null, done = 0;
-    const open = async () => { await page?.context().close().catch(() => {}); page = await (await browser.newContext({ viewport: { width: 900, height: 1250 } })).newPage(); page.setDefaultTimeout(0); if (TELL) { page.on('console', (m) => console.log(m.text())); let n = 0; await page.exposeFunction('shot', () => page.screenshot({ path: `${OUT}/${id}-${first}-${++n}.png` })); } await page.goto(url); await page.evaluate(({ src, a }) => (0, eval)(`(${src})`)(...a), { src: world.toString(), a: [id, bot, html, LEVEL[id] || 0, font] }); };
+    const open = async () => { await page?.context().close().catch(() => {}); page = await (await browser.newContext({ viewport: { width: 900, height: 1250 } })).newPage(); page.setDefaultTimeout(0); if (TELL) { page.on('console', (m) => console.log(m.text())); let n = 0; await page.exposeFunction('shot', async () => { await new Promise((r) => setTimeout(r, 1500)); await page.screenshot({ path: `${OUT}/${id}-${first}-${++n}.png` }); }); } await page.goto(url); await page.evaluate(({ src, a }) => (0, eval)(`(${src})`)(...a), { src: world.toString(), a: [id, bot, html, LEVEL[id] || 0, font] }); };
     await open();
     for (let s; (s = jobs.shift()) !== undefined;) {
       try { all.push(...(await page.evaluate(([a, b, t]) => globalThis.live(a, b, t), [s, Math.min(s + CHUNK, +first + +people), TELL]))); } catch (e) { all.push({ seed: s, rounds: [], ads: [], bad: [{ kind: 'crash', text: e.message.split('\n')[0], where: '?' }] }); await open(); }

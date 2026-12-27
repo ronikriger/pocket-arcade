@@ -147,7 +147,7 @@ export default {
           l.x = l.x0 + Math.cos(time * 1.5 * Math.sign(l.spin) + l.i) * Math.abs(l.spin);
           if (l.rise && rope?.l === l) l.y0 = Math.max(k.top + 34, l.y0 - 105 * dt);
           if (l.fly) { l.fly += dt; l.y0 -= 640 * dt; if (l.fly && l.y0 < k.top + 10) { l.fly = 0; spark(l.x, l.y, ['#ffd23f', '#ff5fa2', '#4cc9f0', '#fff'], 26, 260, 5); k.sfx.note(9, 0.08); } }
-          l.off = l.blink && rope?.l !== l && (time * 0.8 + l.i * 0.37) % 1 > 0.62;
+          l.off = l.blink && rope?.l !== l && (time * 0.8 + l.i * 0.37) % 1 > 0.72;
         }
         for (const b of bats) b.y = b.y0 + Math.sin(time * 2.6 + b.s) * 55;
         if (state === 'over') { p.y = Math.min(p.y + 500 * dt, k.H + 200); return; }
@@ -161,7 +161,7 @@ export default {
           const h = dt / steps; p.vx += wind * h;
           p.vy += G * (on('moon') ? 0.52 : 1) * (1 - k.has('light') * 0.1) * h;
           if (rope) {
-            const v = Math.hypot(p.vx, p.vy) || 1, push = v < 620 ? 330 : 0;
+            const v = Math.hypot(p.vx, p.vy) || 1, push = v < 620 ? 330 * (on('moon') ? 0.7 : 1) : 0; // with the full push a swing on the moon went over the top, and most people let go too late
             p.vx += (p.vx / v) * push * h; p.vy += (p.vy / v) * push * h;
             rope.len = Math.max(60, rope.len - 34 * h);
           }

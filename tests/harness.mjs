@@ -47,6 +47,16 @@ export const bots = {
       step();
     }
   },
+  // The same spider in hands like ours: nobody lets go at the same angle every time, and whoever has missed the moment lets go at the top.
+  dangleByHand({ k, g, step }, skill, limit) {
+    let wait = 0, held = false, aim = 0.62;
+    while (!k.ended && k.time < limit) {
+      const m = g.me; if (m.waiting) held = false;
+      const want = m.rope ? !((m.vx > 0 && m.angle > aim) || (m.angle > 0.4 && m.vx < 70)) : m.waiting || (m.vy > -40 && !!g.target());
+      if (want !== held) { wait += 1 / 60; if (wait > 0.02 + (1 - skill) * (0.05 + k.rand() * 0.28)) { held = want; wait = 0; if (held) { aim = 0.62 + (k.rand() + k.rand() - 1) * (0.06 + 0.34 * Math.max(0, 1 - skill)); g.down(0, 0); } else g.up(0, 0); } } else wait = 0;
+      step();
+    }
+  },
   cuddlepile({ k, g, step }, skill, limit) {
     while (!k.ended && k.time < limit) {
       if (g.ready) {

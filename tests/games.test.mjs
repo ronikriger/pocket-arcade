@@ -574,6 +574,11 @@ test('loop the sheep: after an ad for a second chance the wolves are gone for a 
   const { g } = start('loopsheep', 5, {}); g.jump(10); const before = g.info.herd.filter((o) => o.kind === 'wolf').length; g.revive(); assert.equal(g.info.herd.filter((o) => o.kind === 'wolf').length, before, 'on payback day the wolves are what counts');
 });
 
+test('dangle: ordinary people get past the moon about as often as past any other place', () => { // it once stopped twice as many as the others
+  const past = (place) => { let n = 0; for (let i = 0; i < 70; i++) { const run = start('dangle', i * 31 + 7, { level: 3 }), { k, g } = run; g.jump(3, place); k.later = null; k.boosts = {}; let next = false; k.stage = () => { next = true; k.ended ||= {}; }; bots.dangleByHand(run, -1.9, 90); n += next; } return n / 70; };
+  const plain = past([]); for (const place of ['moon', 'rise', 'bob', 'bats', 'mirror']) { const n = past([place]); assert.ok(n > plain * 0.6, `${place}: ${(100 * n).toFixed(0)}% get past it, on plain rooftops ${(100 * plain).toFixed(0)}%`); }
+});
+
 test('a second chance forgives one more mistake: a net in dangle, a life in gum panic', () => {
   for (let seed = 1; seed < 12; seed++) {
     { const { k, g, step } = start('dangle', seed, {}); const fall = () => { g.down(0, 0); step(); g.up(0, 0); for (let i = 0; i < 60 * 6 && !k.ended; i++) step(); }; fall(); assert.ok(k.ended, 'whoever lets go at once falls'); k.ended = null; k.playing = true; g.revive(); g.down(0, 0); step(); g.up(0, 0); let up = false; for (let i = 0; i < 60 * 6 && !k.ended && !up; i++) { step(); up = g.spider.vy < -900; } assert.ok(up, 'the net throws the spider back up'); }

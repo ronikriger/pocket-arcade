@@ -127,7 +127,7 @@ const CSS = `
 .pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;
  overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y}.pa .panel::-webkit-scrollbar{display:none}
 .pa .over.tight .goal:not(.done),.pa .over.tight .next:not(.up){display:none}
-.pa .over.tight .big{font-size:min(50px,calc(var(--w)*1.1/var(--n)))}.pa .over.tight .btn{min-height:42px;font-size:19px;margin-top:6px;padding:4px 14px}.pa .over.tight .btn.alt{min-height:36px;font-size:15px}
+.pa .over.tight .big{font-size:min(50px,calc(var(--w)*1.1/var(--n)))}.pa .over.tight .btn{min-height:42px;font-size:19px;margin-top:6px;padding:4px 14px}.pa .over.tight .btn.alt{min-height:36px;font-size:15px;margin-top:10px}
 .pa .panel.dim{background:var(--veil)}.pa .panel.solid{background:var(--bg)}
 .pa h1{font-size:min(76px,calc(var(--w)*.19));line-height:.92;font-weight:inherit;letter-spacing:-.01em}
 .pa .page h1,.pa .choose h1{font-size:min(50px,calc(var(--w)*.125))}
