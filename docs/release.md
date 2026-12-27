@@ -1,6 +1,6 @@
 # Putting a game in the App Store
 
-`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. The store script comes from Orbit; every step but `unlock` and the ones for events and purchases has run for these games.
+`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. From a Mac, `scripts/ship/go.sh <game> <0|1|dry> "<steps>" "<note>"` does that, waits, and shows what Apple said. The store script comes from Orbit; every step but `unlock` and the ones for events and purchases has run for these games.
 
 Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-apple.md`.
 
@@ -20,7 +20,7 @@ Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-appl
 ## Every release
 1. Raise `version` and `build` in `apps.json` and in `store/<game>/listing.json`. After the first version, add `whatsNew`.
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
-3. `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
+3. The bots: `people.mjs`, `phone.mjs`, `crowd.mjs` (see `CLAUDE.md`). Then `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
 4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup` and `testflight`). Look at the page in App Store Connect, and play the build on a real iPhone.
 5. A new game: put it on the website too (`site/public/`, with its App Store link and `app-id` for the banner in Safari), every store page links there.
 6. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
@@ -31,9 +31,8 @@ From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until t
 
 The first plan was one game a week, so that whatever Apple finds in one is repaired in the next. On December 26, 2026 Roni decided that Apple should be the bottleneck: Dangle and Gum Panic went in together, the last two follow after Apple's first answer on them.
 
-## Loop the Sheep 2.0
-Went to App Review on December 26, 2026 (build 7), and goes live by itself after Apple's yes. Loop the Sheep 1.0 stays in the store until then. If something is wrong with 2.0: `STEPS=withdraw` needs a newer build first, so raise `build`, `UPLOAD=1`, `STEPS=check`, then `UPLOAD=0`, `STEPS=withdraw listing leaderboards attach check submit`.
-Once it is out: bring `launch/loopsheep` up to `v2/sheep`, and put the new pictures on the website (`site/public/`).
+## What is where
+The table at the top of `CLAUDE.md`. On December 27, 2026 Apple said yes to Loop the Sheep 2.0 after 14 hours, over the holidays.
 Going from 2.0 (TestFlight) to 1.0 (App Store) and back on the same phone loses nothing: best score, rank, coins and album stay (tried on December 26, 2026).
 
 ## What App Review asks about a new app
