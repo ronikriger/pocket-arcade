@@ -29,8 +29,16 @@
   .note { margin-top: 10px; font-size: 16px; }
   .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 44px 0; }
   .shots img { width: 100%; height: auto; display: block; border-radius: 18px; }
+  h2 { font-size: 26px; letter-spacing: -.01em; }
+  .next { margin: 0 0 44px; }
+  .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 14px; }
+  .card { display: flex; gap: 18px; align-items: center; padding: 18px; border-radius: 24px; background: var(--back); color: var(--front); }
+  .card img { width: 84px; height: 84px; border-radius: 20px; flex: none; }
+  .card b { font-size: 21px; }
+  .card p { font-size: 17px; line-height: 1.4; }
   footer { border-top: 2px solid var(--ink); padding-top: 18px; display: flex; gap: 8px 24px; flex-wrap: wrap; font-size: 16px; }
   a { color: inherit; }
+  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
   @media (max-width: 520px) { .shots { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 36px 0; } .shots img { border-radius: 14px; } }
 </style>
 </head>
@@ -51,6 +59,19 @@
     <img src="shot3.jpg" width="540" height="1173" alt="A day on which only black sheep count">
     <img src="shot4.jpg" width="540" height="1173" alt="Night: only what is near your finger can be seen">
   </div>
+  <section class="next">
+    <h2>Coming next</h2>
+    <div class="cards">
+      <div class="card" style="--back:#2b1a52;--front:#fff3d6">
+        <img src="dangle.png" alt="Dangle app icon" width="84" height="84">
+        <div><b>Dangle</b><p>A small spider and a long way down. Hold to hang on, let go to fly.</p></div>
+      </div>
+      <div class="card" style="--back:#4a1535;--front:#ffe9f2">
+        <img src="gumpanic.png" alt="Gum Panic app icon" width="84" height="84">
+        <div><b>Gum Panic</b><p>Hold your finger down and the bubble grows. Let go before a wasp gets it.</p></div>
+      </div>
+    </div>
+  </section>
   <footer>
     <span>Pocket Arcade by Roni Kriger</span>
     <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md">Privacy</a>
