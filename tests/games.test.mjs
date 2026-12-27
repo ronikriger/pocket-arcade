@@ -605,6 +605,16 @@ test('an iPad window or a folding iPhone changes its shape: nobody is left outsi
   }
 });
 
+test('gum panic: no wasp and no tack ever gets out of the box, whatever pushes it and wherever it sticks', () => {
+  const once = [[11, 17, 'helium+sticky'], [9, 17, 'helium+sticky'], [11, 32, 'helium+sticky'], [14, 3, 'helium+magnet'], [14, 38, 'helium+magnet'], [17, 14, 'helium+magnet'], [17, 18, 'helium'], [14, 28, 'helium']], out = []; // here it once happened
+  for (const [level, seed, how] of once) {
+    const run = start('gumpanic', seed, {}), step = run.step; let least = 99, who = ''; run.g.jump(level, how.split('+'));
+    run.step = () => { step(); const i = run.g.info; for (const [kind, list] of [['wasp', i.bugs], ['tack', i.spikes]]) for (const w of list) if (i.wall(w.x, w.y) < least) { least = i.wall(w.x, w.y); who = kind; } }; bots.gumpanic(run, 1, 40);
+    if (least < 0) out.push(`level ${level}, ${how}: a ${who} ${(-least).toFixed(1)} outside`);
+  }
+  assert.deepEqual(out, []);
+});
+
 test('gum panic: balloon gum never pushes a bubble out of the box, however crowded it is under the lid', () => {
   for (const how of [['helium'], ['helium', 'jar'], ['helium', 'twin']]) for (let seed = 1; seed < 20; seed++) {
     const { k, g, step } = start('gumpanic', seed * 7, {}); g.jump(8, how); const { box, bubbles, wall } = g.info; let most = 0; // level 8: a narrow box

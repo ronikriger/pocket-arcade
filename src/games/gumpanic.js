@@ -210,12 +210,12 @@ export default {
         if (state === 'over') return;
         if (st === 'play' && !k.home) { if (has('helium') && bubbles.length) float(dt); if (has('sour')) { for (const b of bubbles) { b.age += dt; b.r = b.full * Math.max(0.78, 1 - b.age * 0.017); } full(); } }
         if (has('magnet')) for (const s of spikes) { const e = grow ? Math.hypot(grow.x - s.x, grow.y - s.y) || 1 : 1, v = Math.min(24 + lv * 2.5, 74), to = grow ? [((grow.x - s.x) / e) * v, ((grow.y - s.y) / e) * v] : [0, 0], q = Math.min(1, dt * 3); s.vx += (to[0] - s.vx) * q; s.vy += (to[1] - s.vy) * q; }
-        for (const s of spikes) if (s.vx || s.vy) { s.x += s.vx * dt; s.y += s.vy * dt; bounce(s, 16); for (const b of bubbles) { const e = Math.hypot(s.x - b.x, s.y - b.y) || 1, m = b.r + 13; if (e < m) { const nx = (s.x - b.x) / e, ny = (s.y - b.y) / e, v = s.vx * nx + s.vy * ny; s.x = b.x + nx * m; s.y = b.y + ny * m; if (v < 0) { s.vx -= 2 * v * nx; s.vy -= 2 * v * ny; } } } }
+        for (const s of spikes) if (s.vx || s.vy) { s.x += s.vx * dt; s.y += s.vy * dt; bounce(s, 16); for (const b of bubbles) { const e = Math.hypot(s.x - b.x, s.y - b.y) || 1, m = b.r + 13; if (e < m) { const nx = (s.x - b.x) / e, ny = (s.y - b.y) / e, v = s.vx * nx + s.vy * ny; s.x = b.x + nx * m; s.y = b.y + ny * m; if (v < 0) { s.vx -= 2 * v * nx; s.vy -= 2 * v * ny; } } } if (wall(s.x, s.y) < 4) bounce(s, 16); }
         const boss = bugs.find((w) => w.lay); if (boss && state === 'play' && st === 'play' && (boss.lay -= dt) <= 0) { boss.lay = 6; if (bugs.length < 6) { const a = k.rand() * TAU; bugs.push({ x: boss.x, y: boss.y, vx: Math.cos(a) * pace(), vy: Math.sin(a) * pace() }); k.burst(boss.x, boss.y, '#ffb400', 10); k.sfx.tick(); } }
         for (const w of bugs) {
           if (w.dizzy > 0) { w.dizzy -= dt; for (const g of [grow, twin]) if (g) { const dx = w.x - g.x, dy = w.y - g.y, e = Math.hypot(dx, dy) || 1, m = g.r + 9; if (e < m) { w.x = g.x + (dx / e) * m; w.y = g.y + (dy / e) * m; } } } // it can't sting now, but it's in the way: the bubble pushes it along
           if (w.stuck > 0) { // glued to the gum, buzzing
-            w.stuck -= dt; const b = w.on; if (!bubbles.includes(b)) w.stuck = 0; w.x = b.x + Math.cos(w.at) * (b.r + 7); w.y = b.y + Math.sin(w.at) * (b.r + 7);
+            w.stuck -= dt; const b = w.on; if (!bubbles.includes(b)) w.stuck = 0; w.x = b.x + Math.cos(w.at) * (b.r + 7); w.y = b.y + Math.sin(w.at) * (b.r + 7); if (wall(w.x, w.y) < 4) bounce(w, 12);
             if (w.stuck > 0) continue; w.vx = Math.cos(w.at) * pace(); w.vy = Math.sin(w.at) * pace(); w.free = 1.2;
           }
           if (w.free > 0) w.free -= dt;
