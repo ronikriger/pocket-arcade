@@ -115,13 +115,17 @@ export default {
       if (o.x < box.x + e0) { o.x = box.x + e0; o.vx = Math.abs(o.vx); } if (o.x > box.x + box.w - e0) { o.x = box.x + box.w - e0; o.vx = -Math.abs(o.vx); }
       if (o.y < box.y + e0) { o.y = box.y + e0; o.vy = Math.abs(o.vy); } if (o.y > box.y + box.h - e0) { o.y = box.y + box.h - e0; o.vy = -Math.abs(o.vy); }
     }
+    function hold(b) { // nobody sticks out of the box
+      if (round()) { const [cx, cy, R] = middle(), dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy) || 1; if (d > R - b.r) { b.x = cx + (dx / d) * (R - b.r); b.y = cy + (dy / d) * (R - b.r); } } else { b.x = clamp(b.x, box.x + b.r, box.x + box.w - b.r); b.y = clamp(b.y, box.y + b.r, box.y + box.h - b.r); }
+    }
     function float(dt) { // balloon gum rises until it touches the lid or another bubble
       const was = bubbles.map((b) => [b.x, b.y]);
       for (const b of bubbles) b.y -= 95 * dt;
       for (let go = 0; go < 4; go++) for (const b of bubbles) {
         for (const o of bubbles) { if (o === b) continue; const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1, m = b.r + o.r; if (d < m) { const q = (m - d) / 2; b.x += (dx / d) * q; b.y += (dy / d) * q; o.x -= (dx / d) * q; o.y -= (dy / d) * q; } }
-        if (round()) { const [cx, cy, R] = middle(), dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy) || 1; if (d > R - b.r) { b.x = cx + (dx / d) * (R - b.r); b.y = cy + (dy / d) * (R - b.r); } } else { b.x = clamp(b.x, box.x + b.r, box.x + box.w - b.r); b.y = clamp(b.y, box.y + b.r, box.y + box.h - b.r); }
+        hold(b);
       }
+      bubbles.forEach(hold);
       bubbles.forEach((b, i) => { if (Math.hypot(b.x - was[i][0], b.y - was[i][1]) < 0.45) [b.x, b.y] = was[i]; }); // at rest: no trembling
     }
     function level(n) {
@@ -180,9 +184,10 @@ export default {
       reset() { lives = 3; time = 0; big = 0; const met = k.met(ORDER), daily = k.mode === 'daily'; tastes = k.home ? [] : menu(k.dice('flavors'), daily ? ORDER : met, !daily && met.length < 3); level(1); if (!k.playing) { [[-105, -70, 54, 0], [62, -30, 82, 3], [-70, 78, 62, 2], [118, 98, 42, 4]].forEach(([x, y, r, i]) => bubbles.push({ x: W / 2 + x, y: k.slot.y + y * (box.h / 330), r: r * (box.h / 330), c: k.look.gum[i % k.look.gum.length], squash: 0 })); } },
       resize() { // the browser's bars come and go: everything moves along with the box
         const was = { ...box }; measure(); if (!bubbles || !was.h || (was.h === box.h && was.y === box.y)) return;
-        const fx = box.w / was.w, fy = box.h / was.h; for (const o of [...bubbles, ...bugs, ...spikes, ...stars, ...(grow ? [grow] : []), ...(twin ? [twin] : [])]) { o.x = box.x + (o.x - was.x) * fx; o.y = box.y + (o.y - was.y) * fy; }
+        const fx = box.w / was.w, fy = box.h / was.h; for (const o of [...bubbles, ...bugs, ...spikes, ...stars, ...(grow ? [grow] : []), ...(twin ? [twin] : [])]) { o.x = box.x + (o.x - was.x) * fx; o.y = box.y + (o.y - was.y) * fy; } bubbles.forEach(hold);
       },
-      revive() { lives = 1; air = Math.max(air, 5); st = 'play'; grow = twin = null; label(); },
+      revive() { lives = Math.max(lives, 2); air = Math.max(air, 6); st = 'play'; // a second chance has to be one: one more mistake is allowed
+        grow = twin = null; label(); },
       boosted(id) {
         label(); if (id === 'life') lives++; if (id === 'air') { air += 2; label(); } if (id === 'tough') tough = 1;
         if (id === 'slow') for (const w of bugs) { w.vx *= 0.88; w.vy *= 0.88; }

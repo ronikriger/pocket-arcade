@@ -160,7 +160,7 @@ export default {
     });
     let n, d, herd, path, left, hearts, got, st, t, time, chain, chainT, gone, warned, full, forgiven, hedges = [], wayX = 1, cutOff = false, started = false, moved = -9, fed = false;
     const SCRATCHES = (() => { const r = rng(5); return Array.from({ length: 18 }, () => [r() * W, r(), r() * TAU, 24 + r() * 70]); })(), RAIN = (() => { const r = rng(8); return Array.from({ length: 48 }, () => [r(), r(), 820 + r() * 260]); })(), HUES = ['#ff5fa2', '#ffd23f', '#ff6b1a', '#7a5cff', '#1fb58f'];
-    let days = usual, away = [], guest = null, saucer = null, bolt = {}, drip = 0, beat = 0, dog = null, dusk = 0;
+    let days = usual, area = null, late = 0, away = [], guest = null, saucer = null, bolt = {}, drip = 0, beat = 0, dog = null, dusk = 0;
     const met = () => k.met(Object.keys(TWISTS)); // what this player has seen already
     const mood = Object.fromEntries(Object.keys(TWISTS).map((x) => [x, 0])); // how much of a kind of day can be seen, 0 to 1
     const on = (x) => d.rules.includes(x), dark = () => Math.max(mood.night, mood.storm), hurry = () => Math.min(d.gift ? 4 : 6, full * 0.4); // when the clock gets loud
@@ -210,7 +210,7 @@ export default {
       full = d.gift ? d.secs + k.has('over') * 4 : d.secs * (1 + k.has('clock') * 0.25 + k.up('clock') * 0.06);
     }
     function start(m) {
-      n = m; tune(); left = full; t = 0; forgiven = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; die = k.dice(`day ${m}`); wave = k.dice(`newcomers ${m}`); wayX = luck() < 0.5 ? -1 : 1; hedges = []; bolt = { at: 1.2, light: 0, boom: 0 }; drip = 0;
+      n = m; area = field(); late = 0; tune(); left = full; t = 0; forgiven = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; die = k.dice(`day ${m}`); wave = k.dice(`newcomers ${m}`); wayX = luck() < 0.5 ? -1 : 1; hedges = []; bolt = { at: 1.2, light: 0, boom: 0 }; drip = 0;
       const f0 = field(); for (let go = 0; go < 200 && hedges.length < d.hedges; go++) { const h = { x: f0.x0 + 45 + luck() * (f0.x1 - f0.x0 - 90), y: f0.y0 + 60 + luck() * (f0.y1 - f0.y0 - 120) }; if (hedges.every((q) => Math.hypot(q.x - h.x, q.y - h.y) > 135)) hedges.push(h); }
       const kinds = Array.from({ length: d.sheep }, () => wool(die)), old = herd.map((o) => Object.assign(o, { lift: 0, air: 0 })), take = (...who) => { const i = old.findIndex((o) => who.includes(o.kind)); return i < 0 ? null : old.splice(i, 1)[0]; };
       if (on('black')) for (let i = 0; i < kinds.length && kinds.filter((x) => x === 'black').length < 5; i++) kinds[i] = 'black';
@@ -322,7 +322,16 @@ export default {
         days = k.mode === 'daily' ? deal(k.dice('days')) : deal(k.dice('days'), met()); start(1);
         if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i }));
       },
-      revive() { hearts = Math.max(hearts, 1); left = full; warned = 9; path = []; label(); },
+      // A second chance has to be one: the wolves run off, also the one in disguise, and only come back after a while.
+      revive() {
+        hearts = Math.max(hearts, 1); left = full; warned = 9; path = []; label(); if (on('pay')) return;
+        herd.filter((o) => o.kind === 'wolf' || o.kind === 'fake').forEach(leave); herd = herd.filter((o) => o.kind !== 'wolf' && o.kind !== 'fake'); late = 5;
+      },
+      resize() { // the window of an iPad changes its shape: everybody moves along
+        const f = field(), was = area; area = f; if (!was || k.home || (was.y0 === f.y0 && was.y1 === f.y1)) return;
+        const y = (v) => f.y0 + ((v - was.y0) * (f.y1 - f.y0)) / (was.y1 - was.y0); path = [];
+        for (const o of herd) { o.y = y(o.y); o.to = null; } for (const o of [...hedges, ...away]) o.y = y(o.y); for (const q of flocks) q.to = null;
+      },
       boosted(id) { const was = full; tune(); left += full - was; if (id === 'heart') hearts++; },
       down(x, y) { if (st === 'play') { path = [[x, y, time]]; cutOff = fed = false; started = true; } },
       move(x, y) { if (st === 'play' && path.length) { const e = path[path.length - 1]; if (Math.hypot(e[0] - x, e[1] - y) >= 5) moved = time; add([x, y, time]); } },
@@ -336,7 +345,7 @@ export default {
       // how: true for a head start (what comes from there on is dealt anew), or a list of what the day should bring, for pictures and tests.
       jump(m, how) {
         if (how === true) days = deal(k.dice('days'), met(), m); else if (how) { days = [...days]; days[m] = how; }
-        herd = []; start(m); for (const o of herd) if (o.kind !== 'bull') { o.x = 60 + k.rand() * 270; o.y = k.top + 110 + k.rand() * (k.H - k.top - 230); }
+        herd = []; start(m); const f = field(); for (const o of herd) if (o.kind !== 'bull') { o.x = 60 + k.rand() * 270; o.y = f.y0 + 54 + k.rand() * (f.y1 - f.y0 - 140); } // on the meadow, which doesn't fill the tall window of an iPad
       },
       get info() { return { hedges, herd, d, n, left, full, hearts, got, st, field: field(), wanted, light: on('storm') ? bolt.light : 1, saucer }; },
       invite(id) { guest = { in: 0, id }; }, // for pictures and tests
@@ -361,6 +370,7 @@ export default {
         if (st === 'clear' && t > 1.1) start(n + 1);
         if (d.burn && !k.has('iron')) while (path.length > 1 && time - path[0][2] > d.burn) path.shift();
         if (!k.home) { graze(dt); abduct(dt, f); thunder(dt); }
+        if (late > 0 && st === 'play' && (late -= dt) <= 0) { const wolves = herd.filter((o) => o.kind === 'wolf').length; if (wolves < d.wolves) { herd.push(animal('wolf', true)); late = wolves + 1 < d.wolves ? 2 : 0; } } // one after the other they dare to come back
         if (guest && st === 'play' && (guest.in -= dt) <= 0) { herd.push({ ...animal('rare', true), id: guest.id }); guest = null; k.sfx.zap(); }
         if (on('rain') && st === 'play' && (drip -= dt) <= 0 && herd.length < 24) { // not one on top of the other
           const near = (p) => Math.min(...herd.filter((o) => o.air).map((o) => Math.hypot(o.x - p.x, o.y - p.y)), 999), p = [spot(), spot(), spot()].sort((a, b) => near(b) - near(a))[0];

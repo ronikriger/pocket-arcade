@@ -97,7 +97,7 @@ test('cuddle pile: sending everyone from the same spot loses to aiming', () => {
 
 test('loop the sheep: the flock stays where a finger can loop it', () => {
   for (const H of [640, 800]) for (const [day, ...what] of [[1], [4, 'bull'], [6, 'fake'], [7, 'hedge'], [11, 'black', 'hedge'], [13, 'night', 'run'], [17, 'black', 'run'], [12, 'ice'], [16, 'hedge', 'ice'], [9, 'exact'], [14, 'gold']]) for (let seed = 1; seed < 5; seed++) {
-    const { k, g, step } = start('loopsheep', seed * 31, { H }); g.jump(day, what); g.revive();
+    const { k, g, step } = start('loopsheep', seed * 31, { H }); g.jump(day, what);
     let edge = 0, stacked = 0, flips = 0, all = 0; const face = new Map();
     for (let i = 0; i < 60 * 25 && !k.ended; i++) {
       step(); if (i < 300 || i % 6) continue;
@@ -561,4 +561,43 @@ test('cuddle pile: every kind of night can be passed by a good player, alone and
 test('ads: one that was loaded long ago is fetched again', () => {
   assert.equal(native.stale(0, 10 * 60000), false);
   assert.equal(native.stale(0, 55 * 60000), true); // Google's expire after an hour
+});
+
+// ---- What a crowd of 9,000 pretend people found (scripts/crowd.mjs)
+test('loop the sheep: after an ad for a second chance the wolves are gone for a while, then come back one by one', () => {
+  for (const [day, ...what] of [[2], [6, 'fake'], [8, 'night'], [13, 'bull', 'hedge']]) for (let seed = 1; seed < 6; seed++) {
+    const { k, g, step } = start('loopsheep', seed * 17, {}), wolves = () => g.info.herd.filter((o) => o.kind === 'wolf' || o.kind === 'fake').length; g.jump(day, what); g.down(200, 700); g.up(200, 700); const usual = g.info.d.wolves;
+    g.revive(); assert.equal(wolves(), 0, `day ${day}: a wolf stayed`); assert.ok(g.info.hearts >= 1);
+    for (let i = 0; i < 60 * 4.8; i++) { step(); assert.equal(wolves(), 0, `day ${day}: a wolf is back after ${(i / 60).toFixed(1)} s`); }
+    for (let i = 0; i < 60 * 8 && !k.ended && g.info.n === day; i++) step(); if (!k.ended && g.info.n === day) assert.equal(wolves(), usual, `day ${day}: ${wolves()} of ${usual} wolves came back`);
+  }
+  const { g } = start('loopsheep', 5, {}); g.jump(10); const before = g.info.herd.filter((o) => o.kind === 'wolf').length; g.revive(); assert.equal(g.info.herd.filter((o) => o.kind === 'wolf').length, before, 'on payback day the wolves are what counts');
+});
+
+test('a second chance forgives one more mistake: a net in dangle, a life in gum panic', () => {
+  for (let seed = 1; seed < 12; seed++) {
+    { const { k, g, step } = start('dangle', seed, {}); const fall = () => { g.down(0, 0); step(); g.up(0, 0); for (let i = 0; i < 60 * 6 && !k.ended; i++) step(); }; fall(); assert.ok(k.ended, 'whoever lets go at once falls'); k.ended = null; k.playing = true; g.revive(); g.down(0, 0); step(); g.up(0, 0); let up = false; for (let i = 0; i < 60 * 6 && !k.ended && !up; i++) { step(); up = g.spider.vy < -900; } assert.ok(up, 'the net throws the spider back up'); }
+    { const { k, g } = start('gumpanic', seed, {}); g.jump(6, []); k.over({}); k.ended = null; k.playing = true; g.revive(); assert.ok(g.info.lives >= 2 && g.info.air >= 6, `${g.info.lives} lives and ${g.info.air} breaths`); }
+  }
+});
+
+test('loop the sheep: a head start puts everybody on the meadow, also in the tall window of an iPad', () => {
+  for (const H of [640, 800, 1150]) for (let seed = 1; seed < 8; seed++) { const { g } = start('loopsheep', seed, { H }); g.jump(7, true); const { herd, field: f } = g.info; for (const o of herd.filter((x) => x.kind !== 'bull')) assert.ok(o.y > f.y0 && o.y < f.y1, `${o.kind} at ${o.y.toFixed(0)} of ${f.y0} to ${f.y1}, height ${H}`); }
+});
+
+test('an iPad window or a folding iPhone changes its shape: nobody is left outside, and the round goes on', () => {
+  for (const [from, to] of [[1100, 560], [800, 620], [620, 1000]]) for (let seed = 1; seed < 5; seed++) {
+    { const { k, g, step } = start('loopsheep', seed, { H: from }); g.jump(7, ['hedge']); for (let i = 0; i < 240; i++) step(); k.H = to; g.resize(); const { herd, hedges, field: f } = g.info; for (const o of [...herd.filter((x) => x.x > f.x0 && x.x < f.x1), ...hedges]) assert.ok(o.y > f.y0 - 45 && o.y < f.y1 + 45, `sheep: ${o.kind || 'hedge'} at ${o.y.toFixed(0)} of ${f.y0.toFixed(0)} to ${f.y1.toFixed(0)}`); step(); }
+    { const { k, g, step } = start('dangle', seed, { H: from }); g.down(0, 0); for (let i = 0; i < 40 && !k.ended; i++) step(); k.H = to; g.resize(); const y = g.spider.y; for (let i = 0; i < 120; i++) step(); assert.ok(!k.ended && g.me.waiting && g.spider.y === y, 'dangle: the spider waits for a finger'); assert.ok(y < Math.min(to, 850) + 30, `dangle: the spider is at ${y.toFixed(0)} of ${to}`); assert.ok(g.lamps.every((l) => l.y0 > k.top && l.y0 < to * 0.75), 'dangle: a lantern hangs outside'); }
+    { const { k, g, step } = start('gumpanic', seed, { H: from }); g.jump(4, []); for (const [x, y] of [[90, 260], [280, 300], [180, from - 160]]) { g.down(x, y); for (let i = 0; i < 22; i++) step(); g.up(); } k.H = to; g.resize(); const { bubbles, wall } = g.info; for (const b of bubbles) assert.ok(wall(b.x, b.y) > b.r - 1, `gum panic: a bubble sticks ${(b.r - wall(b.x, b.y)).toFixed(0)} out of the box`); }
+  }
+});
+
+test('gum panic: balloon gum never pushes a bubble out of the box, however crowded it is under the lid', () => {
+  for (const how of [['helium'], ['helium', 'jar'], ['helium', 'twin']]) for (let seed = 1; seed < 20; seed++) {
+    const { k, g, step } = start('gumpanic', seed * 7, {}); g.jump(8, how); const { box, bubbles, wall } = g.info; let most = 0; // level 8: a narrow box
+    for (let i = 0; i < 16; i++) { const r = 26 + k.rand() * 30; bubbles.push({ x: box.x + r + k.rand() * (box.w - 2 * r), y: box.y + box.h * (0.3 + k.rand() * 0.3), r, full: r, counts: 1, squash: 0, age: 0, c: '#fff' }); }
+    for (let i = 0; i < 60 * 9 && !k.ended; i++) { step(); if (i > 90) for (const b of g.info.bubbles) most = Math.max(most, b.r - wall(b.x, b.y)); }
+    assert.ok(most < 2, `${how.join('+')}: ${most.toFixed(1)} out of the box`);
+  }
 });

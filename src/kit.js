@@ -124,7 +124,10 @@ const CSS = `
 .pa .corner svg{width:24px;height:24px;display:block;margin:auto}
 .pa .l{left:4px}.pa .r{right:4px}
 .pa.pad .l{left:auto;right:4px}
-.pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center}
+.pa .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 9vh) 24px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;
+ overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y}.pa .panel::-webkit-scrollbar{display:none}
+.pa .over.tight .goal:not(.done),.pa .over.tight .next:not(.up){display:none}
+.pa .over.tight .big{font-size:min(50px,calc(var(--w)*1.1/var(--n)))}.pa .over.tight .btn{min-height:42px;font-size:19px;margin-top:6px;padding:4px 14px}.pa .over.tight .btn.alt{min-height:36px;font-size:15px}
 .pa .panel.dim{background:var(--veil)}.pa .panel.solid{background:var(--bg)}
 .pa h1{font-size:min(76px,calc(var(--w)*.19));line-height:.92;font-weight:inherit;letter-spacing:-.01em}
 .pa .page h1,.pa .choose h1{font-size:min(50px,calc(var(--w)*.125))}
@@ -385,7 +388,15 @@ export function mount(game, { onExit } = {}) {
     for (let full = parseFloat(getComputedStyle(b).fontSize), s = full; wide() && s > full * 0.7;) st.fontSize = `${--s}px`;
     if (wide()) st.fontSize = st.whiteSpace = '';
   };
-  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name; root.classList.toggle('toned', !!toned && !name); if (name) $(`.${name}`).querySelectorAll('.btn').forEach(snug); };
+  function show(name) {
+    const page = name && $(`.${name}`), fresh = page?.hidden;
+    for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name;
+    root.classList.toggle('toned', !!toned && !name);
+    if (!page) return;
+    page.querySelectorAll('.btn').forEach(snug);
+    if (fresh) page.scrollTop = 0;
+    page.classList.remove('tight'); if (name === 'over' && page.scrollHeight > page.clientHeight + 1) page.classList.add('tight'); // too little room for everything: only the goals that are done
+  }
 
   let shownDay = 0, ranking = null;
   function home() {
@@ -428,8 +439,8 @@ export function mount(game, { onExit } = {}) {
       tile('🛠️', coins ? ['Upgrades ', purse] : 'Upgrades', () => upgradesPage(), canBuy());
       tile('🎨', 'Looks', looksPage, newLooks().length > 0);
       if (game.album) tile('🐑', `Flock ${known()}/${game.album.length}`, flockPage, known() > k.store.get('seenFlock', -1)); // a dot also before the first visit
-      ranking = () => { tile('🏆', 'Ranking', () => native.showBoards()); ranking = null; }; // Apple says only after a moment who is signed in
-      if (native.hasBoards()) ranking();
+      ranking = () => { tile('🏆', 'Ranking', () => (native.hasBoards() ? native.showBoards() : toast('Game Center isn’t ready yet'))); ranking = null; }; // Apple says only after a moment who is signed in
+      if (native.hasBoards() || store.get('boards', false)) ranking(); // whoever was signed in last time: at once, or the tiles would move under the finger
       p.append(tiles);
     }
     if (headStart() > 1) link(`From ${game.unit} 1`, () => play('main', null, true));
@@ -814,7 +825,7 @@ export function mount(game, { onExit } = {}) {
   raf = requestAnimationFrame(frame);
   native.onPad().then((pad) => { if (!pad || gone) return; root.classList.add('pad'); $('.back').innerHTML = ICON.close; resize(); }); // the way out moves to the right, where nothing covers it
   native.init({
-    signedIn: () => { if (state === 'home') ranking?.(); native.submitScore('best', best(modes[0].id)); },
+    signedIn: () => { store.set('boards', true); if (state === 'home') ranking?.(); native.submitScore('best', best(modes[0].id)); },
     cover: () => { save(); pause(); }, // something of Apple's or Google's lies over the game
     quiet: () => state === 'home' || (state === 'over' && !$('.over').hidden),
   });

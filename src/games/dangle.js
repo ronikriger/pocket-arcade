@@ -73,7 +73,7 @@ export default {
     { name: 'Neon', at: 15, dot: '#ff3df0', body: '#ff3df0', legs: '#3dfff0', thread: '#3dfff0', stripes: '#3dfff0' },
   ],
   create(k) {
-    let road = usual, sea = 0, flip = 1, lunar = 0, early = 0, stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
+    let area = null, road = usual, sea = 0, flip = 1, lunar = 0, early = 0, stage, here, flies, bats, wind, gust, combo, dark, stun, offered, nets, owed, sharp, why;
     let p, lamps, cam, rope, waiting, passed, flight, time, trail, hills;
     const on = (x) => here.includes(x), floor = () => Math.min(k.H, 850) * (1 - sea * 0.2) + 30; // the tide comes up; in the tall window of an iPad on the rooftops: from further down the net couldn't throw anybody back up
     function lamp(i) {
@@ -119,17 +119,22 @@ export default {
     const at = (x) => (flip < 0 ? W - (x - cam) : x - cam), spark = (x, y, ...how) => k.burst(at(x), y, ...how), word = (x, y, ...how) => k.pop(at(x), y, ...how);
     const api = {
       reset() {
-        const met = k.met(ORDER), daily = k.mode === 'daily'; road = k.home ? usual : journey(k.dice('places'), daily ? ORDER : met, !daily && met.length < 3); sea = 0; flip = 1;
+        const met = k.met(ORDER), daily = k.mode === 'daily'; road = k.home ? usual : journey(k.dice('places'), daily ? ORDER : met, !daily && met.length < 3); sea = 0; flip = 1; area = [k.top, Math.min(k.H, 850)];
         cam = 0; flies = []; bats = []; stage = 0; here = road[0].has; wind = gust = combo = dark = stun = owed = sharp = 0; why = ''; nets = k.newbie ? 2 : 1; offered = false; lamps = []; lamps.push(lamp(0)); if (k.home) { lamps[0].y = lamps[0].y0 = k.slot.y - k.slot.h * 0.36; lamps[0].x = lamps[0].x0 = W / 2; } fill(); rope = null; early = 0; waiting = true; passed = 0; flight = 0; time = 0; trail = []; if (k.playing && !k.newbie) where(); if (k.playing && here.length) { k.title(road[0].name, road[0].line); k.meet(...here); } if (on('mirror')) flip = -1;
         p = { x: 110, y: k.home ? k.slot.y + k.slot.h * 0.2 : lamps[0].y + 150, vx: 120, vy: 0 };
         hills = [0.25, 0.5].map((s, j) => ({ s, seed: 3 + j * 5 }));
       },
       revive() {
         const l = lamps.find((q) => q.x > p.x - 60 && q.x > cam + 120) || lamps[lamps.length - 2];
-        l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; early = 0; waiting = true; trail = []; flight = 0; stun = combo = owed = 0; bats = bats.filter((b) => Math.abs(b.x - p.x) > 260);
+        l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; early = 0; waiting = true; trail = []; flight = 0; stun = combo = owed = 0; nets = Math.max(nets, 1); bats = bats.filter((b) => Math.abs(b.x - p.x) > 260); // a second chance has to be one: with a net
       },
       boosted(id) { if (id === 'net') nets++; if (id === 'burn') for (const l of lamps) l.life *= 1.2; waiting = true; },
       resumed() { waiting = true; }, // or whoever comes back from a call falls at once
+      resize() { // an iPad's window or a folding iPhone changes its shape: everything moves along, and the spider waits
+        const was = area; area = [k.top, Math.min(k.H, 850)]; if (!was || !lamps || k.home || (was[0] === area[0] && was[1] === area[1])) return;
+        const y = (v) => area[0] + ((v - was[0]) * (area[1] - area[0])) / (was[1] - was[0]); drop(); waiting = true; trail = []; p.y = y(p.y);
+        for (const l of lamps) { l.y = y(l.y); l.y0 = y(l.y0); } for (const f of flies) f.y = y(f.y); for (const b of bats) b.y0 = y(b.y0);
+      },
       down() { waiting = false; grab(); },
       up(x, y, cancelled) { early = 0; drop(!cancelled); },
       jump(n, how) { if (Array.isArray(how)) { road = [...road]; road[n - 1] = { ...PLACES[how[0] || 'home'], has: how }; } stage = n - 1; passed = stage * SPAN; here = road[stage].has; flip = on('mirror') ? -1 : 1; sea = 0; const s = lamps[0].i; for (const l of lamps) l.i += passed + 1 - s; const from = lamps[0]; from.i = passed + 1; lamps = [from]; flies = []; bats = []; fill(); where(); if (here.length) { k.title(road[stage].name, `Stage ${n}. ${road[stage].line}`); k.meet(...here); } },
