@@ -379,7 +379,13 @@ export function mount(game, { onExit } = {}) {
   const streakNow = () => { const s = k.store.get('streak', null); return s?.last >= dayNumber() - 1 ? number(s.count) : 0; };
   // A round that was left in the middle, in a game that can keep one.
   const waiting = () => { const s = g.load && k.store.get('saved', null); return s?.game && Number.isFinite(s.score) ? s : null; };
-  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name; root.classList.toggle('toned', !!toned && !name); };
+  // A label too long for one line of its button gets smaller letters, down to 70%. Only then may it break. Gum Panic's wide letters need this.
+  const snug = (b) => {
+    const st = b.style, wide = () => b.scrollWidth > b.clientWidth; st.fontSize = ''; st.whiteSpace = 'nowrap';
+    for (let full = parseFloat(getComputedStyle(b).fontSize), s = full; wide() && s > full * 0.7;) st.fontSize = `${--s}px`;
+    if (wide()) st.fontSize = st.whiteSpace = '';
+  };
+  const show = (name) => { for (const p of ['home', 'over', 'paused', 'page', 'choose']) $(`.${p}`).hidden = p !== name; root.classList.toggle('toned', !!toned && !name); if (name) $(`.${name}`).querySelectorAll('.btn').forEach(snug); };
 
   let shownDay = 0, ranking = null;
   function home() {
