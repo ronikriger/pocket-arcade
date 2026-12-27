@@ -1,4 +1,4 @@
-// Store pictures, 1320 x 2868, from the running games: node scripts/store-shots.mjs [game]
+// Store pictures, 1320 x 2868, from the running games: node scripts/store-shots.mjs [game] [language]
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -29,10 +29,12 @@ const SCENES = {
   dangle: [['Hold on, let go', swing(1, 560)], ['Fly to the moon', swing(4, 760, 'moon')], ['Hold on, it takes off', swing(3, 430, 'rise')], ['The water is rising', swing(5, 1900, 'tide')], ['Mind the bats', swing(3, 620, 'bats')]],
   cleancut: [['One swipe, two halves', cut(1, aim)], ['How good is your eye?', [cut(1, half)[0], 640]], ['One cut for both', [cut(3, best, 'pair')[0], 640]], ['There’s a hole in it', cut(3, aim, 'hole')], ['Sharpen your eye', boost('Two at once', 'One cut for both')]],
 };
-const browser = await chromium.launch();
+// The words above the pictures for other countries. The game itself speaks English, and the pictures show that.
+const WORDS = { ja: { loopsheep: ['ぐるっと囲もう', 'UFOより先に!', 'ボーナスタイム!', 'レアひつじは16匹', 'ロープが燃える!', '稲妻だけが頼り', 'オオカミに仕返し!'] } };
+const language = process.argv[3], browser = await chromium.launch();
 const ids = process.argv[2] ? [process.argv[2]] : Object.keys(SCENES);
 await Promise.all(ids.map(async (id) => {
-  const dir = `store/${id}/screenshots/en-US`;
+  const dir = `store/${id}/screenshots/${language || 'en-US'}`;
   await mkdir(dir, { recursive: true });
   const page = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 3 }), out = await browser.newPage({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3 });
   await page.addInitScript(() => { let s = 77; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }); // the same picture every time
@@ -49,8 +51,8 @@ await Promise.all(ids.map(async (id) => {
     const look = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.pa')); return { bg: c.getPropertyValue('--bg'), ink: c.getPropertyValue('--ink'), accent: c.getPropertyValue('--accent'), accentInk: c.getPropertyValue('--accentInk') }; });
     const font = await page.evaluate(() => [...document.fonts][0]?.family);
     const css = await page.evaluate(async () => { const m = document.scripts[0].textContent.match(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/); return m[0]; });
-    await out.setContent(`<style>@font-face{font-family:G;src:url(${css})}*{margin:0;box-sizing:border-box}body{height:956px;overflow:hidden;background:${look.accent};color:${look.accentInk};font-family:G;text-align:center}
-      h1{height:172px;display:grid;place-items:center;font-size:50px;line-height:1;font-weight:400;padding:14px 24px 0;text-wrap:balance}img{display:block;width:392px;margin:0 auto;border-radius:44px;border:7px solid ${look.ink}}</style><h1>${words}</h1><img src="data:image/png;base64,${shot}">`);
+    await out.setContent(`<style>@font-face{font-family:G;src:url(${css})}*{margin:0;box-sizing:border-box}body{height:956px;overflow:hidden;background:${look.accent};color:${look.accentInk};font-family:G,"Hiragino Maru Gothic ProN",sans-serif;text-align:center${language ? ';-webkit-text-stroke:1.6px' : ''}}
+      h1{height:172px;display:grid;place-items:center;font-size:50px;line-height:1;font-weight:400;padding:14px 24px 0;text-wrap:balance}img{display:block;width:392px;margin:0 auto;border-radius:44px;border:7px solid ${look.ink}}</style><h1>${language ? WORDS[language][id][i] : words}</h1><img src="data:image/png;base64,${shot}">`);
     await out.waitForTimeout(150);
     await out.screenshot({ path: `${dir}/${i + 1}.jpg`, type: 'jpeg', quality: 88 });
   }
