@@ -45,7 +45,7 @@ With both, Apple said yes to build 5 on December 26, 2026, two days later and ov
 If Apple asks again: put the new build in with `UPLOAD=1`, `STEPS=attach`, answer in the message thread on the App Review page with the recording, then Update Review on the version's page, and only then Resubmit to App Review becomes active. `STEPS=submit` would take the submission back and start a new one without the thread.
 
 ## Privacy answers
-We collect nothing ourselves; Unity's ad software does. The list below puts together Unity's page for Apple's questions (https://docs.unity.com/en-us/grow/ads/privacy/apple-privacy-survey) and the privacy files inside the kits (`PrivacyInfo.xcprivacy`), read on December 28, 2026. Used for tracking: **No** everywhere, because the games never ask for the advertising identifier. After an update of the kits, or with a new network, compare again.
+We collect nothing ourselves; Unity's ad software does. The list below puts together Unity's two pages for Apple's questions, [LevelPlay](https://docs.unity.com/en-us/grow/levelplay/sdk/ios/apple-privacy-questionnaire) and [Unity Ads](https://docs.unity.com/en-us/grow/ads/privacy/apple-privacy-survey), and the privacy files inside the kits (`PrivacyInfo.xcprivacy`), read on December 28, 2026. Used for tracking: **No** everywhere. Unity's pages say yes for Device ID, but only for apps that ask for the permission to track, and the games never do. After an update of the kits, or with a new network, compare again.
 
 | Apple's name | What for | Linked to the person |
 |---|---|---|
@@ -55,7 +55,7 @@ We collect nothing ourselves; Unity's ad software does. The list below puts toge
 | Product Interaction | third-party advertising, analytics | yes |
 | Advertising Data | third-party advertising, analytics | yes |
 | Other Usage Data | third-party advertising, analytics | yes |
-| Performance Data | analytics, app functionality | yes |
+| Performance Data | third-party advertising, analytics, app functionality | yes |
 | Other Diagnostic Data | analytics, app functionality | no |
 | Other Data Types (language, model, screen size, kind of connection) | third-party advertising, analytics, app functionality | yes |
 
