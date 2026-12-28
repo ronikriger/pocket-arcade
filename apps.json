@@ -18,7 +18,12 @@
       "name": "Cuddle Pile",
       "bg": "#bfe3f2",
       "build": "5",
-      "appleId": "6851417794"
+      "appleId": "6851417794",
+      "ads": {
+        "key": "2b1ac3705",
+        "interstitial": "ylajocj113xzqu7r",
+        "rewarded": "9u5wcdagjj5fdr7t"
+      }
     },
     "gumpanic": {
       "name": "Gum Panic",
