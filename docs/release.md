@@ -1,6 +1,6 @@
 # Putting a game in the App Store
 
-`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. From a Mac, `scripts/ship/go.sh <game> <0|1|dry> "<steps>" "<note>"` does that, waits, and shows what Apple said. The store script comes from Orbit; every step but `unlock` and the ones for events and purchases has run for these games.
+`.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. From a Mac, `scripts/ship/go.sh <game> <0|1|dry> "<steps>" "<note>"` does that, waits, and shows what Apple said. `scripts/ship/look.sh` shows the state of all five games and changes nothing: it repeats the newest run with `STEPS=overview`, so leave `ship.env` like that at the end of a release. GitHub repeats a run for 30 days only. The store script comes from Orbit; every step but `unlock` and the ones for events and purchases has run for these games.
 
 The ads: `docs/ads.md`. Every click in App Store Connect, step by step: `docs/setup-admob-apple.md` (its parts about AdMob are history, see the note at its top).
 
