@@ -47,6 +47,8 @@ If Apple asks again: put the new build in with `UPLOAD=1`, `STEPS=attach`, answe
 ## Privacy answers
 We collect nothing ourselves; Unity's ad software does. The list below puts together Unity's two pages for Apple's questions, [LevelPlay](https://docs.unity.com/en-us/grow/levelplay/sdk/ios/apple-privacy-questionnaire) and [Unity Ads](https://docs.unity.com/en-us/grow/ads/privacy/apple-privacy-survey), and the privacy files inside the kits (`PrivacyInfo.xcprivacy`), read on December 28, 2026. Used for tracking: **No** everywhere. Unity's pages say yes for Device ID, but only for apps that ask for the permission to track, and the games never do. After an update of the kits, or with a new network, compare again.
 
+Published like this for all five games on December 28, 2026. Apple's API can't do it: it takes App Store Connect, the game, App Privacy, with Roni signed in and Roni's yes. Afterwards read "See Details" on that page: each type may only be in one of the two lists. Device ID was in both at first, because Apple counts a purpose added to a linked type as not linked until the answer is chosen anew (first No, then Yes).
+
 | Apple's name | What for | Linked to the person |
 |---|---|---|
 | Coarse Location | third-party advertising, analytics | yes |
@@ -59,7 +61,9 @@ We collect nothing ourselves; Unity's ad software does. The list below puts toge
 | Other Diagnostic Data | analytics, app functionality | no |
 | Other Data Types (language, model, screen size, kind of connection) | third-party advertising, analytics, app functionality | yes |
 
-Unity also names Purchase History; the games sell nothing, so there is none. Crash Data was for AdMob and can go once nobody has a version with AdMob any more (Loop the Sheep up to 2.0.1, Dangle and Gum Panic 1.0).
+Unity also names Purchase History; the games sell nothing, so there is none.
+
+Still there from AdMob, and to be taken out once nobody has a version with AdMob any more (Loop the Sheep up to 2.0.1, Dangle and Gum Panic 1.0): Crash Data (analytics, not linked), the purpose "Developer's Advertising or Marketing" at six types, and third-party advertising at Other Diagnostic Data.
 
 ## Ideas for an update
 - Vietnam asks for a licence for games (App Store Connect, App Compliance). Without one Apple may take a game off the store there.
