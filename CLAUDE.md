@@ -5,7 +5,7 @@ Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger g
 ## Where everything stands
 Evening of December 28, 2026. Update this with every release.
 
-| Game (Apple's number) | People have | Waits for Apple's review | Ready |
+| Game (Apple's number) | People have | Waits for Apple's review | Ready: uploaded, not submitted |
 |---|---|---|---|
 | Loop the Sheep (6851389749) | [2.0.1, build 9](https://apps.apple.com/app/id6851389749), since December 28 | | 2.0.2, build 10: the first with ads that work |
 | Dangle (6851418035) | nothing yet | 1.0, build 4, since December 26 | 1.0.1, build 7 |
@@ -15,12 +15,12 @@ Evening of December 28, 2026. Update this with every release.
 
 - What is submitted goes live by itself after Apple's yes. All five: free, 147 countries (not the EU, not mainland China), no Mac version, privacy answers published.
 - **Ads come from Unity LevelPlay since December 28, 2026 (`docs/ads.md`).** Google's AdMob declined the account on December 27. All older builds ask AdMob, get nothing and earn nothing: Loop the Sheep up to 2.0.1, Dangle and Gum Panic 1.0 and build 6, build 4 of the other two. **Never submit one of those again:** the notes for Apple and the privacy text already speak of LevelPlay. The versions under "Ready" have it.
-- The ready versions also have the pause button, second chances that last, a gentler moon in Dangle, and room on small screens and in iPad windows. Loop the Sheep has a Japanese store page, because 2027 is the Year of the Sheep there from January 1. Nobody who speaks Japanese has read it yet.
+- The ready versions were uploaded on December 28 and are in Roni's TestFlight, where every new build arrives by itself. Loop the Sheep 2.0.2 also has its page, the notes for Apple and its build: only `submit` is missing. The ready versions also have the pause button, second chances that last, a gentler moon in Dangle, and room on small screens and in iPad windows. Loop the Sheep has a Japanese store page, because 2027 is the Year of the Sheep there from January 1. Nobody who speaks Japanese has read it yet.
 - One branch: `v2/sheep`. `launch/loopsheep` is 1.0, which nobody gets any more: leave it alone. The privacy text that the games and the store link to is `PRIVACY.md` on the default branch `claude/magical-keller-vn2wlq`: after a change put it there, too.
 - The US search finds "loop the sheep" in first place, "lasso game" in fifth (December 27). New games take a day or two to appear in every country's search.
 
 ## What comes next
-1. Loop the Sheep 2.0.2 to Apple, once the privacy answers in App Store Connect name what Unity's ad software collects (the list is in `docs/release.md`). They are public and in Roni's name: publish them with Roni's yes.
+1. Loop the Sheep 2.0.2 to Apple, once the privacy answers in App Store Connect name what Unity's ad software collects (the list is in `docs/release.md`; missing are User ID, Other Usage Data and Other Data Types, in all five games). They are public and in Roni's name: Roni signs in and says yes, then publish them, and right after that `scripts/ship/go.sh loopsheep 0 "submit check" "…"`.
 2. Apple says yes to Dangle or Gum Panic: submit its 1.0.1 (build 7) at once (`scripts/ship/go.sh dangle 0 "listing leaderboards attach submit check" "…"`), put its App Store link on the website (`site/`) and into LevelPlay. Then submit Cuddle Pile and Clean Cut (build 5). Each needs a recording from Roni's iPhone first that begins with the tap on the icon.
 3. Apple says no: read the message together with Roni, repair it in all five games, and send the ready version instead of the old one. The recordings of Dangle and Gum Panic begin inside the game, and the notes say so. If Apple asks for the launch, Roni records again.
 4. The first ads: look at LevelPlay's reports a day after 2.0.2 is out. Before the first payout Roni enters the bank account and tax details at Unity. Once a game has players, add more networks that bid (`docs/ads.md`).
