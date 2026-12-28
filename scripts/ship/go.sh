@@ -1,7 +1,7 @@
 #!/bin/bash
 # One step at Apple from a Mac, and what Apple said: scripts/ship/go.sh <game> <0|1|dry> "<steps>" "<note>"
 # Changes .github/ship.env, pushes it and waits for the run (an upload takes 10 to 20 minutes). The steps: docs/release.md
-# Only looks: scripts/ship/go.sh loopsheep 0 check "at rest, only looks at the sheep game"
+# Only looks: scripts/ship/go.sh loopsheep 0 overview "at rest, only looks at all five games" (leave it like this at the end; look.sh repeats that run)
 cd "$(dirname "$0")/../.." || exit 1
 [ $# = 4 ] || { sed -n 2,4p "$0"; exit 1; }
 [ -z "$(git status --short)" ] || { echo "Save these changes first:"; git status --short; exit 1; }

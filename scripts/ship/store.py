@@ -2,6 +2,7 @@
 """Keeps the App Store page, prices and submission in step with this repo.
 
     store.py check          read only: what App Store Connect has right now
+    store.py overview       read only: all games at once, which version waits and what Apple said
     store.py register       the bundle ID with Game Center switched on; prints the team
     store.py leaderboards   the two Game Center rankings: best score, and today's run
     store.py products       names, prices, free trial and review pictures of everything you sell
@@ -268,6 +269,17 @@ def check():
         items = every(f"/v1/reviewSubmissions/{s['id']}/items", include="appStoreVersion,subscriptionVersion,subscriptionGroupVersion,inAppPurchaseVersion,appEvent,appAssetLibraryImage")
         print("submission", s["id"], s["attributes"]["state"], s["attributes"].get("submittedDate"), [
             (i["attributes"]["state"], [k for k, r in i["relationships"].items() if r.get("data")]) for i in items])
+
+
+def overview():
+    """All games at once: the newest two versions, and what became of the last thing sent to App Review."""
+    for path in sorted((ROOT / "store").glob("*/listing.json")):
+        game, bundle = path.parent.name, json.loads(path.read_text(encoding="utf-8"))["bundleId"]
+        app = call("GET", "/v1/apps", **{"filter[bundleId]": bundle})["data"][0]
+        for v in every(f"/v1/apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS"})[:2]:
+            print("version", v["attributes"]["versionString"], v["attributes"]["appStoreState"], "of", game)
+        for s in every("/v1/reviewSubmissions", **{"filter[app]": app["id"]})[:1]:
+            print("submission", s["attributes"]["state"], s["attributes"].get("submittedDate"), "of", game)
 
 
 def price_points(path, usd, regional, **plan):
@@ -772,7 +784,7 @@ def event_submit():
 
 
 if __name__ == "__main__":
-    steps = {f.__name__: f for f in (check, register, leaderboards, products, listing, contact, countries, setup, attach, testflight, submit, unlock, withdraw, event, event_submit, creative, place)}
+    steps = {f.__name__: f for f in (check, overview, register, leaderboards, products, listing, contact, countries, setup, attach, testflight, submit, unlock, withdraw, event, event_submit, creative, place)}
     chosen = sys.argv[1:] or ["check"]
     if any(s not in steps for s in chosen):
         raise SystemExit(__doc__)
