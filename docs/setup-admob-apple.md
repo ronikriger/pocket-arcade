@@ -1,5 +1,7 @@
 # AdMob and Apple, click by click
 
+**Since December 28, 2026 the ads come from Unity LevelPlay: `docs/ads.md`.** AdMob declined the account on December 27, 2026. So A, H1 to H3 and "Getting paid" only matter if Google changes its mind. In B the website stays, but the lines for `app-ads.txt` now come from Unity too. In E4 the list in `docs/release.md` counts. Everything about Apple is still right.
+
 For Loop the Sheep first. For the other games repeat A2 to A6 and D to H with the table at the end. The key (C) and the website (B) are needed only once.
 Checked against Google's and Apple's help on December 23, 2026, partly through search summaries, so a button may have a slightly different name.
 

@@ -1,0 +1,39 @@
+# Ads: Unity LevelPlay
+
+Since December 28, 2026. LevelPlay asks every ad network that is switched on and shows the ad that pays most. Google's AdMob declined the account on December 27, 2026, without a reason. If Google ever says yes, AdMob can join in here as one more network, without another ad software in the games.
+
+**Never:** tap our own real ads, or ask friends to. **Only Roni:** signs in, creates and pastes keys, enters payment and tax details, accepts terms.
+
+## The five games
+| Game | LevelPlay app key | Between rounds (interstitial) | By choice (rewarded) | Game ID at Unity Ads |
+|---|---|---|---|---|
+| Loop the Sheep | `2b105e9e5` | `z16gwftmhciv3ae3` | `crz0vqkx47yu6rdb` | 800562646 |
+| Dangle | `2b1aaddd5` | `mlmxozz7qbn7a0gy` | `0vgb7cka6rqsn6nu` | 800562651 |
+| Gum Panic | `2b1abc3f5` | `lbolt8x5tw1vk4sv` | `apv9t7mtzqybbetq` | 800563992 |
+| Cuddle Pile | `2b1ac3705` | `ylajocj113xzqu7r` | `9u5wcdagjj5fdr7t` | 800563998 |
+| Clean Cut | `2b1acaa15` | `wfen1fwgolrovttf` | `po3c94h4iqpiw1xk` | 800564007 |
+
+The first three columns are in `apps.json`. At Unity Ads every game has the placements `BP_Interstitial_iOS` and `BP_Rewarded_iOS`; they belong to the network "UnityAds" inside LevelPlay (Setup, Instances). It bids in all five games since December 28, 2026. All of these ids are in the finished apps anyway, so they aren't secret. Keys for reports are: they only ever go from Unity's page into LevelPlay's form, by Roni's hand.
+
+## Where everything is
+- LevelPlay: https://platform.ironsrc.com/partners/next/mediation/apps (apps, ad units, networks, reports). In the first months of 2027 it moves into Unity's dashboard by itself.
+- Unity Ads: https://cloud.unity.com/home/monetization (placements, payments; Settings has the website for `app-ads.txt` and the API key).
+- `site/public/app-ads.txt`: Google's line, then Unity's list. Unity shows the current list under Settings, Organization, App-ads.txt, and says there whether ours is complete. After a new network add its lines too, and deploy: `cd site && npx firebase-tools deploy --only hosting`.
+
+## A new game
+1. LevelPlay, Add app: "Not live yet", iOS, COPPA "Not directed". Two ad units: `Between rounds` (Interstitial) and `By choice` (Rewarded, reward `Second chance or coins`, 1). The app key and both ids go into `apps.json` as `"ads": { "key": …, "interstitial": …, "rewarded": … }`.
+2. Unity Ads: the same game with both placements. Then in LevelPlay, Setup, Instances, UnityAds: the Game ID, and two instances for "All Countries", `Between rounds` (Interstitial) and `By choice` (Rewarded), each with its placement.
+3. When it is in the App Store: open the game in LevelPlay and add its store link.
+
+## In the games
+- `native/ads` is our own plugin around the LevelPlay kit (`region`, `start`, `choose`, `load`, `show`), `src/native.js` decides when. Without an answer or without internet the games just go on without ads and ask again every minute.
+- No question about tracking (ATT): the games never ask for the advertising identifier. In the EU, the EEA, the UK and Switzerland they ask once whether ads may be picked for the player (`mustAsk` in `src/native.js`, the page is `askAboutAds` in `src/kit.js`); the answer can be changed under Privacy, Ad choices.
+- Without `ads` in `apps.json`, or with `PA_TESTADS=1`, a game uses Unity's public demo app. Its test ads only come to the demo's own name, so `PA_TESTADS=1` also gives the app that name (`com.unity3d.levelPlayDemo`). They may stop when ironSource Exchange stops at the end of December 2026; then look for a new demo at Unity.
+- Do ads load with the real keys? Build without `PA_TESTADS`, start the game in the simulator and read the console: `ads: full ad from unityads`, `ads: rewarded ad from unityads`. Only let them load. On December 28, 2026 both came within seconds for Loop the Sheep. The line about "new privacy APIs" there is Unity's hint that nobody was asked about ads, which is right outside Europe.
+- GitHub sometimes refuses to hand out the ad kits (error 429). `scripts/kits.sh` fetches them signed in.
+- Another network needs: an account there (Roni), its adapter in `native/ads/Package.swift`, its SKAdNetwork ids in `scripts/ios.mjs`, its lines in `app-ads.txt`, its name in `PRIVACY.md`, and a look at Apple's privacy answers.
+
+## Money
+- What LevelPlay itself and Unity Ads earn, Unity pays about 60 days after the end of the month, from 100 US dollars on. Every other network pays by itself. Roni enters the bank account and tax details at Unity under Payments.
+- ironSource Exchange, the network that came with LevelPlay, stops on December 31, 2026. So Unity Ads has to be on.
+- More networks that bid mean more money per ad (Liftoff, InMobi, Mintegral, AppLovin). Most want to see players first: add them when a game has some.

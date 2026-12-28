@@ -2,18 +2,18 @@
 
 `.github/ship.env` says which game and what to do. Pushing a change to it starts `.github/workflows/ship.yml`. From a Mac, `scripts/ship/go.sh <game> <0|1|dry> "<steps>" "<note>"` does that, waits, and shows what Apple said. The store script comes from Orbit; every step but `unlock` and the ones for events and purchases has run for these games.
 
-Every click in AdMob and App Store Connect, step by step: `docs/setup-admob-apple.md`.
+The ads: `docs/ads.md`. Every click in App Store Connect, step by step: `docs/setup-admob-apple.md` (its parts about AdMob are history, see the note at its top).
 
 ## Once for all games (Roni)
 1. The secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` in this repo (Settings, Secrets and variables, Actions). The same three as for Orbit.
-2. An AdMob account.
-3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. AdMob limits ads without it. The site is in `site/`; from there: `npx firebase-tools deploy --only hosting`.
+2. An account at Unity for the ads.
+3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. Ad networks pay less or nothing without it. The site is in `site/`; from there: `npx firebase-tools deploy --only hosting`.
 
 ## Once per game
 1. `GAME=<game>`, `UPLOAD=0`, `STEPS=register`: the bundle ID `com.ronikriger.<game>` with Game Center.
 2. Roni, in App Store Connect: New App with that bundle ID and the name from `store/<game>/listing.json`; privacy answers (below), published; under Pricing and Availability no Mac version. The rest comes from `STEPS=contact` (review contact, copied from Orbit) and `STEPS=setup` (category, content rights, free, the same countries as Loop the Sheep).
-3. Roni, in AdMob: an iOS app with one interstitial and one rewarded ad unit, and the European consent message under Privacy & messaging. The three ids go into `apps.json`:
-   `"ads": { "app": "ca-app-pub-…~…", "interstitial": "ca-app-pub-…/…", "rewarded": "ca-app-pub-…/…" }`
+3. The game at LevelPlay and at Unity Ads, with two ad units: "A new game" in `docs/ads.md`. Claude can do that once Roni is signed in. The three ids go into `apps.json`:
+   `"ads": { "key": "…", "interstitial": "…", "rewarded": "…" }`
 
 4. Apple wants every age rating question answered. Copy the 13 `"NONE"` lines from `store/loopsheep/listing.json` only after checking what that game shows.
 
@@ -44,11 +44,22 @@ With both, Apple said yes to build 5 on December 26, 2026, two days later and ov
 
 If Apple asks again: put the new build in with `UPLOAD=1`, `STEPS=attach`, answer in the message thread on the App Review page with the recording, then Update Review on the version's page, and only then Resubmit to App Review becomes active. `STEPS=submit` would take the submission back and start a new one without the thread.
 
-## After Google has verified the AdMob account
-Google's server doesn't hand out our European consent form yet, although it is published for all five games (seen on December 24, 2026; most likely because the account isn't verified). Ask again: `PA_EEA=own PA_TESTADS=1 node scripts/ios.mjs loopsheep`, build, start in the simulator. "Pocket Arcade" has to ask for consent. If it doesn't, people in the UK, Switzerland, Norway and Iceland see few or no ads. `PA_EEA=1` shows Google's demo form instead, to look at how the game behaves with one.
-
 ## Privacy answers
-We collect nothing ourselves; AdMob does. Compare with Google's current list for the Mobile Ads SDK before answering. For Third-Party Advertising and Analytics, not used for tracking: coarse location, device ID, product interaction, advertising data, crash data, performance data, other diagnostic data. Which are linked to the person: `docs/setup-admob-apple.md`, E4.
+We collect nothing ourselves; Unity's ad software does. The list below puts together Unity's page for Apple's questions (https://docs.unity.com/en-us/grow/ads/privacy/apple-privacy-survey) and the privacy files inside the kits (`PrivacyInfo.xcprivacy`), read on December 28, 2026. Used for tracking: **No** everywhere, because the games never ask for the advertising identifier. After an update of the kits, or with a new network, compare again.
+
+| Apple's name | What for | Linked to the person |
+|---|---|---|
+| Coarse Location | third-party advertising, analytics | yes |
+| User ID (Unity's own number) | app functionality | yes |
+| Device ID | third-party advertising, analytics, app functionality | yes |
+| Product Interaction | third-party advertising, analytics | yes |
+| Advertising Data | third-party advertising, analytics | yes |
+| Other Usage Data | third-party advertising, analytics | yes |
+| Performance Data | analytics, app functionality | yes |
+| Other Diagnostic Data | analytics, app functionality | no |
+| Other Data Types (language, model, screen size, kind of connection) | third-party advertising, analytics, app functionality | yes |
+
+Unity also names Purchase History; the games sell nothing, so there is none. Crash Data was for AdMob and can go once nobody has a version with AdMob any more (Loop the Sheep up to 2.0.1, Dangle and Gum Panic 1.0).
 
 ## Ideas for an update
 - Vietnam asks for a licence for games (App Store Connect, App Compliance). Without one Apple may take a game off the store there.

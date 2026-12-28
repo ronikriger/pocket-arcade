@@ -5,8 +5,8 @@
       "name": "Loop the Sheep",
       "label": "Loop Sheep",
       "bg": "#a5d64c",
-      "version": "2.0.1",
-      "build": "9",
+      "version": "2.0.2",
+      "build": "10",
       "appleId": "6851389749",
       "ads": {
         "key": "2b105e9e5",
@@ -29,7 +29,7 @@
       "name": "Gum Panic",
       "bg": "#fff0c9",
       "version": "1.0.1",
-      "build": "6",
+      "build": "7",
       "appleId": "6851417726",
       "ads": {
         "key": "2b1abc3f5",
@@ -41,7 +41,7 @@
       "name": "Dangle",
       "bg": "#1b1440",
       "version": "1.0.1",
-      "build": "6",
+      "build": "7",
       "appleId": "6851418035",
       "ads": {
         "key": "2b1aaddd5",
