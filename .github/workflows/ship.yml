@@ -152,8 +152,9 @@ jobs:
               assert info[key] == page[name], f"{key} is {info[key]} in the app and {page[name]} in the listing"
           ads, web = json.load(open("apps.json", encoding="utf-8"))["games"][os.environ["GAME"]].get("ads"), open(app + "/public/index.html", encoding="utf-8").read()
           if ads:
-              assert '"test":false' in web and all(ads[x] in web for x in ("key", "interstitial", "rewarded")), "the app would show test ads"
-          left = [x for x in ("globalThis.PA_DEBUG=1", "globalThis.PA_EEA=1", "globalThis.PA_DEMO", "sessionStorage.seeded", "'pointercancel','click'", "8545d445") if x in web]
+              real = json.dumps({**{x: ads[x] for x in ("key", "interstitial", "rewarded")}, "test": False}, separators=(",", ":"))
+              assert f"globalThis.PA_ADS={real}</script>" in web, "the app would show test ads"
+          left = [x for x in ("globalThis.PA_DEBUG=1", "globalThis.PA_EEA=1", "globalThis.PA_DEMO", "sessionStorage.seeded", "'pointercancel','click'") if x in web]
           assert not left, f"a switch for the simulator is still on: {left}"
           subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
           print("ok", info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"], *inside)
