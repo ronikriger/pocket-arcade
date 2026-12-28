@@ -25,7 +25,12 @@
       "bg": "#fff0c9",
       "version": "1.0.1",
       "build": "6",
-      "appleId": "6851417726"
+      "appleId": "6851417726",
+      "ads": {
+        "key": "2b1abc3f5",
+        "interstitial": "lbolt8x5tw1vk4sv",
+        "rewarded": "apv9t7mtzqybbetq"
+      }
     },
     "dangle": {
       "name": "Dangle",
