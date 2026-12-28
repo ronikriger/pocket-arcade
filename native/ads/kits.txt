@@ -1,0 +1,5 @@
+The kits that the packages in Package.swift download, for scripts/kits.sh. A new version of LevelPlay or of an adapter has new addresses:
+they are in the Package.swift of each package, and Xcode names them when it can't get them.
+kit: https://raw.githubusercontent.com/ironsource-mobile/iOS-sdk/master/9.8.0/IronSource9.8.0.zip
+kit: https://raw.githubusercontent.com/ironsource-mobile/iOS-adapters/master/unityads-adapter/5.14.0/ISUnityAdsAdapter5.14.0.zip
+kit: https://raw.githubusercontent.com/ironsource-mobile/ios-adqualitysdk/main/9.13.0/IronSourceAdQualitySDK-ios-v9.13.0.zip

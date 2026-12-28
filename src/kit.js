@@ -541,12 +541,27 @@ export function mount(game, { onExit } = {}) {
   }
 
   function privacyPage() {
-    const parts = [text('', 'Privacy', 'h1'), text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Google AdMob, which uses device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')];
+    const parts = [text('', 'Privacy', 'h1'), text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')];
     parts.push(gap(), button('Read the full policy', () => native.openLink('https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md'), true));
-    if (native.privacyChoices()) parts.push(button('Ad choices', () => native.openPrivacyChoices(), true));
+    if (native.privacyChoices()) parts.push(button('Ad choices', () => askAboutAds((yes) => { native.changeChoice(yes); privacyPage(); }), true));
     $('.page').replaceChildren(...parts, button('Done', home));
     $('.back').hidden = true; $('.mute').hidden = true;
     show('page');
+  }
+
+  // In Europe people say before the first ad whether it may be picked for them. Both answers are equally easy, and the game stays the same.
+  function askAboutAds(then) {
+    const from = state, answer = (yes) => (then ? then(yes) : from === 'over' ? ($('.back').hidden = false, show('over')) : home());
+    return new Promise((done) => {
+      const choice = (label, yes) => button(label, () => { answer(yes); done(yes); }, true);
+      $('.page').replaceChildren(text('', 'Ads keep this game free', 'h1'), text('long', 'May our ad partners use data from this phone to pick ads that fit you?'), text('long', 'If not, you see the same ads as everybody else. The game doesn’t change, and you can switch any time under Privacy.'),
+        gap(), choice('Yes, pick ads for me', true), choice('No, the same as everybody', false));
+      $('.back').hidden = true; $('.mute').hidden = true;
+      show('page');
+      if (then) return;
+      $('.page').style.pointerEvents = 'none'; // it comes by itself: a finger on its way to another button must not answer
+      setTimeout(() => { $('.page').style.pointerEvents = ''; }, 800);
+    });
   }
 
   function play(m, saved, first = false) {
@@ -866,8 +881,9 @@ export function mount(game, { onExit } = {}) {
   native.onPad().then((pad) => { if (!pad || gone) return; root.classList.add('pad'); $('.back').innerHTML = ICON.close; resize(); }); // the way out moves to the right, where nothing covers it
   native.init({
     signedIn: () => { store.set('boards', true); if (state === 'home') ranking?.(); native.submitScore('best', best(modes[0].id)); },
-    cover: () => { save(); pause(); }, // something of Apple's or Google's lies over the game
-    quiet: () => state === 'home' || (state === 'over' && !$('.over').hidden),
+    cover: () => { save(); pause(); }, // something of Apple's or an ad lies over the game
+    quiet: () => (state === 'home' && !$('.home').hidden) || (state === 'over' && !$('.over').hidden),
+    ask: () => askAboutAds(),
   });
   return {
     k, g, get state() { return state; }, play, home,

@@ -35,8 +35,8 @@ jobs:
           # Not sourced: STEPS may hold several words.
           GAME=$(sed -n 's/^GAME=//p' .github/ship.env); UPLOAD=$(sed -n 's/^UPLOAD=//p' .github/ship.env)
           test -f "store/$GAME/listing.json" || { echo "::error::There is no game called $GAME"; exit 1; }
-          # Real players must never get Google's test ads.
-          if [ "$UPLOAD" = 1 ] && [ "$(jq -r ".games.$GAME.ads.app // empty" apps.json)" = "" ]; then echo "::error::$GAME has no AdMob ids in apps.json yet"; exit 1; fi
+          # Real players must never get test ads.
+          if [ "$UPLOAD" = 1 ] && [ "$(jq -r ".games.$GAME.ads.key // empty" apps.json)" = "" ]; then echo "::error::$GAME has no LevelPlay keys in apps.json yet"; exit 1; fi
       - id: key
         env:
           A: ${{ secrets.ASC_KEY_ID }}
@@ -62,7 +62,8 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci && npm test && npm run build && node scripts/ios.mjs "$GAME"
+      - run: npm ci && npm test && npm run build && scripts/kits.sh && node scripts/ios.mjs "$GAME"
+        env: { GH_TOKEN: "${{ github.token }}" }
 
       - name: Make sure Apple knows the bundle ID
         env:
@@ -151,9 +152,8 @@ jobs:
               assert info[key] == page[name], f"{key} is {info[key]} in the app and {page[name]} in the listing"
           ads, web = json.load(open("apps.json", encoding="utf-8"))["games"][os.environ["GAME"]].get("ads"), open(app + "/public/index.html", encoding="utf-8").read()
           if ads:
-              assert info["GADApplicationIdentifier"] == ads["app"], "the AdMob id in the app is not the one in apps.json"
-              assert '"test":false' in web and ads["interstitial"] in web and ads["rewarded"] in web, "the app would show test ads"
-          left = [x for x in ("globalThis.PA_DEBUG=1", "globalThis.PA_EEA=1", "globalThis.PA_DEMO", "sessionStorage.seeded", "'pointercancel','click'") if x in web]
+              assert '"test":false' in web and all(ads[x] in web for x in ("key", "interstitial", "rewarded")), "the app would show test ads"
+          left = [x for x in ("globalThis.PA_DEBUG=1", "globalThis.PA_EEA=1", "globalThis.PA_DEMO", "sessionStorage.seeded", "'pointercancel','click'", "8545d445") if x in web]
           assert not left, f"a switch for the simulator is still on: {left}"
           subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
           print("ok", info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"], *inside)

@@ -11,5 +11,4 @@ The games themselves, their pictures and their sounds are our own. The pictures 
 
 **Software**
 - [Capacitor](https://github.com/ionic-team/capacitor) and its plugins for haptics, sharing, notifications and settings, MIT License
-- [Capacitor Community AdMob](https://github.com/capacitor-community/admob), MIT License
-- Google Mobile Ads SDK and User Messaging Platform, under Google's terms
+- [Unity LevelPlay](https://unity.com/products/mediation), ironSource Ad Quality and Unity Ads SDKs, under Unity's terms

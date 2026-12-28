@@ -33,7 +33,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci && npm run build && PA_DEBUG=1 node scripts/ios.mjs ${{ matrix.game }}
+      - run: npm ci && npm run build && scripts/kits.sh && PA_DEBUG=1 PA_TESTADS=1 node scripts/ios.mjs ${{ matrix.game }} # never with our own keys: machines must not ask for real ads
+        env: { GH_TOKEN: "${{ github.token }}" }
       - name: Build
         run: |
           cd build/${{ matrix.game }}/ios/App
@@ -42,7 +43,7 @@ jobs:
           tail -3 build.log
       - name: Start it on an iPhone
         env:
-          APP: com.ronikriger.${{ matrix.game }}
+          APP: com.unity3d.levelPlayDemo
         run: |
           cd build/${{ matrix.game }}/ios/App
           say() { echo "::$1 title=${{ matrix.game }}::$2"; }
@@ -61,7 +62,7 @@ jobs:
           sleep 90
           cat app-*.log > app.log
           xcrun simctl io "$PHONE" screenshot screen.png
-          say notice "log: $(grep -E 'ad ready|ad failed|ads:|consent|Game Center:|rror|AdMob|Google|UMP' app.log | cut -c1-200 | awk '!seen[$0]++' | head -25 | tr '\n' ';')"
+          say notice "log: $(grep -E 'ad ready|ad failed|ads:|Game Center:|rror|LevelPlay|IronSource' app.log | cut -c1-200 | awk '!seen[$0]++' | head -25 | tr '\n' ';')"
           # The picture, small, in pieces: annotations can be read where artifacts can't.
           sips -Z 520 -s format jpeg -s formatOptions 35 screen.png --out small.jpg > /dev/null
           { base64 -i small.jpg | tr -d '\n'; echo; } | fold -w 3900 | head -8 | nl -n rz -w 2 -s : | while read -r PART; do say notice "picture $PART"; done
@@ -92,7 +93,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci && npm run build && PA_DEMO=4 PA_TESTADS=1 node scripts/ios.mjs ${{ matrix.game }}
+      - run: npm ci && npm run build && scripts/kits.sh && PA_DEMO=4 PA_TESTADS=1 node scripts/ios.mjs ${{ matrix.game }}
+        env: { GH_TOKEN: "${{ github.token }}" }
       - name: Build
         run: |
           cd build/${{ matrix.game }}/ios/App
@@ -101,7 +103,7 @@ jobs:
           tail -3 build.log
       - name: Let it play by itself
         env:
-          APP: com.ronikriger.${{ matrix.game }}
+          APP: com.unity3d.levelPlayDemo
           DEVICE: ${{ matrix.device }}
         run: |
           mkdir -p shots; xcrun simctl list devices available | grep -E '^--|iPhone|iPad' | cut -c1-90

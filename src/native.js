@@ -3,11 +3,11 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export const isNative = Capacitor.isNativePlatform();
-const plugins = isNative ? Object.fromEntries(['AdMob', 'Haptics', 'Share', 'LocalNotifications', 'GameCenter', 'Preferences'].map((name) => [name, registerPlugin(name)])) : {};
+const plugins = isNative ? Object.fromEntries(['Ads', 'Haptics', 'Share', 'LocalNotifications', 'GameCenter', 'Preferences'].map((name) => [name, registerPlugin(name)])) : {};
 const plugin = (name) => plugins[name];
 
-// Google's public test ads. The real ids replace them per game, when Roni has an AdMob account.
-const ADS = globalThis.PA_ADS || { interstitial: 'ca-app-pub-3940256099942544/4411468910', rewarded: 'ca-app-pub-3940256099942544/1712485313', test: true };
+// Unity's public demo app, which only gets test ads. The real keys replace it per game (`ads` in apps.json).
+const ADS = globalThis.PA_ADS || { key: '8545d445', interstitial: 'wmgt0712uuux8ju4', rewarded: 'qwouvdrkuwivay5q', test: true };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const said = [];
 function say(line) {
@@ -20,7 +20,7 @@ function say(line) {
 }
 let started = false, canAsk = false, signedIn = false, choices = false;
 const ready = { interstitial: false, rewarded: false }, loadedAt = {};
-export const stale = (at, now = Date.now()) => now - at > 50 * 60000; // Google's ads expire after an hour
+export const stale = (at, now = Date.now()) => now - at > 50 * 60000; // most networks' ads expire after an hour
 
 // iOS may empty a web view's storage when the phone is full. So everything is also kept in the app's own settings.
 export function keep(key, value) {
@@ -35,8 +35,8 @@ export async function restore() {
   try { await within(3000, bring(), 'storage'); } catch { /* first start, nothing to bring back, or no answer: the game starts anyway */ }
 }
 
-// What the game wants to know: somebody is signed in, something lies over the game, and whether this is a quiet moment.
-let game = { signedIn() {}, cover() {}, quiet: () => true };
+// What the game wants to know: somebody is signed in, something lies over the game. What it is asked: is this a quiet moment, and may ads be picked for this player?
+let game = { signedIn() {}, cover() {}, quiet: () => true, ask: async () => false };
 export async function init(hooks) {
   game = { ...game, ...hooks };
   if (!isNative || started) return;
@@ -46,11 +46,11 @@ export async function init(hooks) {
   center.then((r) => { signedIn = r.signedIn; say(`Game Center: ${signedIn}`); if (signedIn) game.signedIn(); }).catch(() => {});
   plugin('GameCenter').addListener('away', () => game.cover()).catch(() => {}); // notification centre, control centre, a call
   // An ad that turns up late lies over a round that has begun: the round waits.
-  for (const event of ['interstitialAdShowed', 'onRewardedVideoAdShowed']) plugin('AdMob').addListener(event, () => game.cover()).catch(() => {});
+  plugin('Ads').addListener('shown', () => game.cover()).catch(() => {});
   startAds();
 }
 
-// Apple's and Google's sheets come when they like. As long as one is being asked for, look whether it lies over the game.
+// Apple's sheets come when they like. As long as one is being asked for, look whether it lies over the game.
 async function under(sheet) {
   let open = true;
   sheet.catch(() => {}).finally(() => { open = false; });
@@ -60,35 +60,35 @@ async function under(sheet) {
   }
 }
 
-// Google's services sometimes don't answer at all. Then waiting has to end too.
+// Services on the internet sometimes don't answer at all. Then waiting has to end too.
 export const within = (ms, promise, what) => {
   let clock;
   return Promise.race([promise, new Promise((_, no) => { clock = setTimeout(() => no(new Error(`${what}: no answer`)), ms); })]).finally(() => clearTimeout(clock));
 };
 
+// Where the law wants people to be asked before an ad may be picked for them: the EU, its neighbours in the EEA, the United Kingdom and Switzerland.
+const ASK = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO GB CH'.split(' '));
+const NOT_THERE = /^Europe\/(Moscow|Kaliningrad|Samara|Saratov|Volgograd|Astrakhan|Ulyanovsk|Kirov|Minsk|Istanbul|Kiev|Kyiv|Uzhgorod|Zaporozhye|Simferopol|Chisinau|Tiraspol|Belgrade|Sarajevo|Skopje|Podgorica|Tirane)$/;
+// By the phone's own country or by its clock: whoever travels there is asked, too.
+export const mustAsk = ({ country = '', zone = '' } = {}) => ASK.has(country) || (/^Europe\//.test(zone) && !NOT_THERE.test(zone)) || /^(Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe)|Arctic\/Longyearbyen|Asia\/(Nicosia|Famagusta)|Africa\/Ceuta)$/.test(zone);
+
+const answer = () => { try { return JSON.parse(localStorage.getItem('adchoice')); } catch { return null; } };
+const decide = (yes) => { try { localStorage.setItem('adchoice', JSON.stringify(yes)); } catch { /* this visit only */ } keep('adchoice', yes); };
+
 async function startAds() {
-  const ad = plugin('AdMob');
+  const ad = plugin('Ads');
   try {
-    // Consent first (Google's form where the law wants one), ads after.
-    let c;
-    say('ads: asking for consent');
-    try {
-      c = await within(15000, ad.requestConsentInfo(globalThis.PA_EEA ? { debugGeography: 1 } : {}), 'consent');
-      if (!c.canRequestAds && c.isConsentFormAvailable) {
-        while (!game.quiet()) await wait(400); // never in the middle of a round
-        const form = ad.showConsentForm();
-        under(form);
-        c = await form;
-      }
-    } catch (e) {
-      say(`consent check failed: ${e?.message}`);
-      if (!ADS.test) throw e; // real ads never without an answer
-      c = { canRequestAds: true };
+    const here = await within(3000, ad.region(), 'region').catch(() => ({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+    choices = !!globalThis.PA_EEA || mustAsk(here);
+    let personal = answer();
+    if (choices && typeof personal !== 'boolean') {
+      while (!game.quiet()) await wait(400); // never in the middle of a round
+      say('ads: asking first');
+      personal = await game.ask();
+      decide(personal);
     }
-    say(`ads: consent ${c.status}, allowed ${c.canRequestAds}`);
-    choices = c.privacyOptionsRequirementStatus === 'REQUIRED';
-    if (!c.canRequestAds) { say('no ads: no consent'); return; }
-    await within(30000, ad.initialize({ initializeForTesting: ADS.test, maxAdContentRating: 'General' }), 'start');
+    say(`ads: ${choices ? (personal ? 'picked for this player' : 'the same for everybody') : 'nobody has to be asked here'}`);
+    await within(30000, ad.start({ key: ADS.key, ...(choices ? { personal } : {}) }), 'start');
     say('ads: started');
     canAsk = true;
     load('interstitial');
@@ -100,8 +100,7 @@ async function load(kind) {
   if (!canAsk) return;
   ready[kind] = false;
   try {
-    const options = { adId: ADS[kind], isTesting: ADS.test };
-    await within(60000, kind === 'rewarded' ? plugin('AdMob').prepareRewardVideoAd(options) : plugin('AdMob').prepareInterstitial(options), 'load');
+    await within(60000, plugin('Ads').load({ kind, unit: ADS[kind] }), 'load');
     ready[kind] = true; loadedAt[kind] = Date.now();
     say(`${kind} ad ready`);
   } catch (e) { say(`${kind} ad failed: ${e?.message}`); setTimeout(() => load(kind), 60000); }
@@ -110,25 +109,28 @@ async function load(kind) {
 // Coming back after a while: fetch fresh ads before anybody asks for one.
 globalThis.document?.addEventListener?.('visibilitychange', () => { if (!document.hidden && canAsk) for (const kind of Object.keys(ready)) if (ready[kind] && stale(loadedAt[kind])) load(kind); });
 
-// If Google's "closed" never arrives, the first touch that reaches the game says the same: there is no ad in the way any more.
+// If "closed" never arrives, the first touch that reaches the game says the same: there is no ad in the way any more.
 // `seen.at` is when it came up. An impatient tap before that doesn't count for a while: the ad may only be slow.
 const touched = (seen) => new Promise((done) => {
   const from = Date.now(), on = () => { if (Date.now() > (seen.at ? seen.at + 1000 : from + 4000)) { removeEventListener('pointerdown', on, true); done(); } };
   addEventListener('pointerdown', on, true);
 });
 
+// Shows the ad that is waiting. Says whether one was seen, and whether it was watched to the end.
+async function present(kind) {
+  if (!ready[kind]) return { seen: false, earned: false };
+  const seen = { at: 0 };
+  let sub;
+  try {
+    sub = await plugin('Ads').addListener('shown', (e) => { if (e.kind === kind) seen.at = Date.now(); });
+    const how = await Promise.race([plugin('Ads').show({ kind }), touched(seen)]);
+    return { seen: !!seen.at || !!how, earned: !!how?.earned };
+  } catch { return { seen: false, earned: false }; } finally { sub?.remove(); load(kind); }
+}
+
 export async function interstitial(toast) {
   if (!isNative) { toast('An ad would play here'); await wait(900); return true; }
-  if (!ready.interstitial) return false;
-  const ad = plugin('AdMob'), seen = { at: 0 };
-  let subs = [];
-  try {
-    let closed;
-    const done = new Promise((r) => { closed = r; });
-    subs = [await ad.addListener('interstitialAdShowed', () => { seen.at = Date.now(); }), await ad.addListener('interstitialAdDismissed', closed), await ad.addListener('interstitialAdFailedToShow', closed)];
-    await Promise.race([ad.showInterstitial().then(() => done), touched(seen)]);
-    return true;
-  } catch { return false; } finally { subs.forEach((s) => s.remove()); load('interstitial'); }
+  return (await present('interstitial')).seen;
 }
 
 export const rewardedReady = () => !isNative || ready.rewarded;
@@ -136,22 +138,8 @@ export const rewardedReady = () => !isNative || ready.rewarded;
 // 'earned', 'closed' before the end, or 'failed' when there was none to see.
 export async function rewarded(toast) {
   if (!isNative) { toast('An ad would play here'); await wait(900); return 'earned'; }
-  if (!ready.rewarded) return 'failed';
-  const ad = plugin('AdMob'), seen = { at: 0 };
-  let earned = false, subs = [];
-  try {
-    let closed;
-    const done = new Promise((r) => { closed = r; });
-    subs = [
-      await ad.addListener('onRewardedVideoAdShowed', () => { seen.at = Date.now(); }),
-      await ad.addListener('onRewardedVideoAdReward', () => { earned = true; }),
-      await ad.addListener('onRewardedVideoAdDismissed', closed),
-      await ad.addListener('onRewardedVideoAdFailedToShow', closed),
-    ];
-    ad.showRewardVideoAd().catch(closed);
-    await Promise.race([done, touched(seen)]);
-    return earned ? 'earned' : seen.at ? 'closed' : 'failed';
-  } catch { return 'failed'; } finally { subs.forEach((s) => s.remove()); load('rewarded'); }
+  const { seen, earned } = await present('rewarded');
+  return earned ? 'earned' : seen ? 'closed' : 'failed';
 }
 
 export function haptic(kind = 'light') {
@@ -192,7 +180,10 @@ export function askForReview() {
 
 // In some countries people may change their answer about ads at any time.
 export const privacyChoices = () => choices;
-export const openPrivacyChoices = () => plugin('AdMob').showPrivacyOptionsForm().catch(() => {});
+export function changeChoice(yes) {
+  decide(yes);
+  if (isNative) plugin('Ads').choose({ personal: yes }).catch(() => {});
+}
 
 // One reminder a day for the next week, from tomorrow. Whoever stays away longer isn't bothered any more.
 export async function remind(on, name, news) {

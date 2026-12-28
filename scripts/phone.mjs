@@ -1,4 +1,4 @@
-// Pretends to be the iPhone around a built game: ads, the consent form, Game Center, saving, reminders. node scripts/phone.mjs [game]
+// Pretends to be the iPhone around a built game: ads, the country it is in, Game Center, saving, reminders. node scripts/phone.mjs [game]
 // A browser has none of these, and in the simulator nobody can make an ad late, broken or badly timed. Here we can.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -8,25 +8,20 @@ const problems = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Runs in the page before the game does. The names and the order of events are those of the real plugins.
 function iphone(set) {
-  const P = globalThis.PHONE = { ...{ consent: 'NOT_REQUIRED', consentAfter: 60, signIn: true, signInAfter: 60, adAfter: 40, ad: 'watched', adLasts: 500, storage: 'fine', notifications: 'granted' }, ...set, log: [], listeners: {}, form: 0, ads: 0 };
+  const P = globalThis.PHONE = { ...{ country: 'US', zone: 'America/New_York', regionAfter: 60, signIn: true, signInAfter: 60, adAfter: 40, ad: 'watched', adLasts: 500, storage: 'fine', notifications: 'granted' }, ...set, log: [], listeners: {}, ads: 0 };
   const later = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms)), never = () => new Promise(() => {}), tell = (name, data = {}) => (P.listeners[name] || []).forEach((l) => l.cb(data));
   const cover = (name) => { const d = document.createElement('div'); d.className = `fake-${name}`; d.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000c;color:#fff;font:20px system-ui;padding:40vh 20px'; d.textContent = name; document.body.append(d); return d; };
-  let consent = P.consent === 'NOT_REQUIRED';
-  const show = async (kind, before) => {
-    if (P.ad === 'broken') { tell(`${before}FailedToShow`); throw new Error('failed'); }
+  const show = async ({ kind }) => {
+    if (P.ad === 'broken') throw new Error('failed');
     const d = cover('ad'); P.ads++; P.during = []; const watch = setInterval(() => P.during.push(globalThis.app.state), 50);
-    tell(`${before}Showed`); await later(P.adLasts); clearInterval(watch); d.remove();
-    if (P.ad === 'silent') return never();
-    if (kind === 'rewarded' && P.ad === 'watched') tell('onRewardedVideoAdReward', { type: 'coin', amount: 1 });
-    tell(`${before}Dismissed`);
+    tell('shown', { kind }); await later(P.adLasts); clearInterval(watch); d.remove();
+    return P.ad === 'silent' ? never() : { earned: kind === 'rewarded' && P.ad === 'watched' };
   };
   const calls = {
-    AdMob: {
-      requestConsentInfo: () => (P.consent === 'silent' ? never() : later(P.consentAfter, { status: consent ? 'OBTAINED' : P.consent, isConsentFormAvailable: !consent, canRequestAds: consent, privacyOptionsRequirementStatus: P.consent === 'NOT_REQUIRED' ? 'NOT_REQUIRED' : 'REQUIRED' })),
-      showConsentForm: async () => { const d = cover('consent'); P.form++; P.formDuring = globalThis.app.state; const from = globalThis.app.k.score; await later(700); P.formAfter = globalThis.app.state; P.formScore = globalThis.app.k.score - from; d.remove(); consent = true; return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'REQUIRED' }; },
-      initialize: () => later(20), prepareInterstitial: () => (P.ad === 'none' ? Promise.reject(new Error('no fill')) : later(P.adAfter, {})), prepareRewardVideoAd: () => (P.ad === 'none' ? Promise.reject(new Error('no fill')) : later(P.adAfter, {})),
-      showInterstitial: async () => { const p = show('interstitial', 'interstitialAd'); if (P.ad === 'broken') return p; return {}; },
-      showRewardVideoAd: () => show('rewarded', 'onRewardedVideoAd'), showPrivacyOptionsForm: async () => { P.log.push('privacy options'); },
+    Ads: {
+      region: () => (P.regionAfter > 90000 ? never() : later(P.regionAfter, { country: P.country, zone: P.zone })),
+      start: ({ key, personal }) => { P.log.push(`start ${key} ${personal}`); return later(20); }, choose: async ({ personal }) => { P.log.push(`choose ${personal}`); },
+      load: () => (P.ad === 'none' ? Promise.reject(new Error('no fill')) : later(P.adAfter, {})), show,
     },
     GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), playing: async ({ on }) => { P.edges = on; }, device: async () => ({ pad: !!P.pad }), submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); } },
     Preferences: {
@@ -47,7 +42,7 @@ function iphone(set) {
       if (method === 'removeListener') for (const e of Object.keys(P.listeners)) P.listeners[e] = P.listeners[e].filter((l) => l.id !== options.callbackId);
     },
   };
-  globalThis.PA_ADS = { interstitial: 'i', rewarded: 'r', test: false }; globalThis.PA_STORE = '1';
+  globalThis.PA_ADS = { key: 'k', interstitial: 'i', rewarded: 'r', test: false }; globalThis.PA_STORE = '1';
 }
 
 const browser = await chromium.launch();
@@ -62,17 +57,37 @@ async function open(id, set = {}, saved = {}) {
 }
 const VETERAN = { '.games': 20, '.best.main': 900, '.coins': 5, '.progress': { xp: 5, level: 2, tiers: {}, active: [0, 1, 2], next: 3, have: [0, 0, 0] } };
 const phone = (p, name) => p.evaluate((n) => globalThis.PHONE[n], name), state = (p) => p.evaluate(() => globalThis.app?.state), score = (p) => p.evaluate(() => globalThis.app.k.score);
+const asks = (p) => p.locator('.page h1:has-text("Ads keep this game free")').isVisible();
 const lose = async (p, points = 50) => { await p.evaluate((n) => { const a = globalThis.app; if (a.state === 'choose' || a.state === 'home') { a.home(); a.play('main', null, true); } a.k.add(n); a.k.over({ cause: 'Test' }); }, points); await wait(2700); };
 
 const tests = {
-  async 'the consent form never covers a running round'(id) {
-    const p = await open(id, { consent: 'REQUIRED', consentAfter: 900 }); await wait(300); await p.click('.home .btn'); await wait(1700);
-    if ((await phone(p, 'form')) && (await phone(p, 'formDuring')) === 'play') return 'the form came up while somebody was playing';
+  async 'in Europe people are asked about ads, but never during a round'(id) {
+    const p = await open(id, { country: 'GB', regionAfter: 900 }); await wait(300); await p.click('.home .btn'); await wait(1700);
+    if (await asks(p)) return 'asked while somebody was playing';
+    if ((await phone(p, 'log')).some((x) => x.startsWith('start'))) return 'the ads started before anybody had answered';
     await p.evaluate(() => { globalThis.app.k.add(5); globalThis.app.k.over({ cause: 'Test' }); }); await wait(3300);
-    if (!(await phone(p, 'form'))) return 'the form never came, so there would never be ads';
+    if (!(await asks(p))) return 'never asked, so there would never be ads';
+    await p.click('.page .btn:has-text("No, the same")'); await wait(400);
+    if (!(await p.locator('.over .big').isVisible())) return 'the result of the round is gone after the answer';
+    if (!(await phone(p, 'log')).includes('start k false')) return `a no is not passed on: ${await phone(p, 'log')}`;
   },
-  async 'the consent form comes at once on the first screen'(id) {
-    const p = await open(id, { consent: 'REQUIRED', consentAfter: 100 }); await wait(700); if (!(await phone(p, 'form'))) return 'it did not';
+  async 'the answer about ads is kept, passed on, and can be changed'(id) {
+    const p = await open(id, { country: 'NO', zone: 'Europe/Oslo', regionAfter: 100 }); await wait(700); if (!(await asks(p))) return 'not asked on the first screen';
+    if (!(await p.locator('.page .btn').evaluateAll((l) => l.length === 2 && l[0].className === l[1].className && l[0].offsetHeight === l[1].offsetHeight))) return 'the two answers don’t look the same';
+    await p.click('.page .btn:has-text("Yes, pick")'); await wait(400); if ((await state(p)) !== 'home' || !(await p.locator('.home .btn').first().isVisible())) return 'not back on the first screen';
+    if (!(await phone(p, 'log')).includes('start k true')) return `a yes is not passed on: ${await phone(p, 'log')}`;
+    await p.reload(); await wait(900); if (await asks(p)) return 'asked again after the next start'; if (!(await phone(p, 'log')).includes('start k true')) return 'the answer is forgotten';
+    await p.click('.small button:has-text("Privacy")'); await p.click('.page .btn:has-text("Ad choices")'); await p.click('.page .btn:has-text("No, the same")'); await wait(150);
+    if (!(await phone(p, 'log')).includes('choose false')) return 'changing it does nothing'; if (!(await p.locator('.page .btn:has-text("Ad choices")').isVisible())) return 'not back on the privacy page';
+    await p.reload(); await wait(900); if (!(await phone(p, 'log')).includes('start k false')) return 'the change is forgotten';
+  },
+  async 'elsewhere nobody is asked about ads'(id) {
+    const p = await open(id, {}); await wait(700); if (await asks(p)) return 'asked in New York';
+    if (!(await phone(p, 'log')).includes('start k undefined')) return `an answer nobody gave is passed on: ${await phone(p, 'log')}`;
+    await p.click('.small button:has-text("Privacy")'); if (await p.locator('.page .btn:has-text("Ad choices")').count()) return 'offers a choice that has no meaning there';
+  },
+  async 'somebody who travels to Europe is asked there'(id) {
+    const p = await open(id, { country: 'US', zone: 'Europe/London', regionAfter: 50 }, VETERAN); await wait(600); if (!(await asks(p))) return 'the clock of the phone is not looked at';
   },
   async 'the ranking button is there for somebody who comes back'(id) {
     const p = await open(id, { signInAfter: 700 }, VETERAN); await wait(1300); if (!(await p.locator('.tiles button:has-text("Ranking")').count())) return 'signed in, but there is no button';
@@ -145,7 +160,7 @@ const tests = {
     await p.waitForSelector('.fake-sheet', { state: 'attached' }); await wait(700); if ((await state(p)) !== 'paused') return `Game Center asked for the password, and the round went on: ${await state(p)}`;
   },
   async 'without the internet everything but the ads is there'(id) {
-    const p = await open(id, { ad: 'none', signIn: false, consentAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
+    const p = await open(id, { ad: 'none', signIn: false, regionAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
   },
   async 'reminders and rankings answer'(id) {
     const p = await open(id, {}, VETERAN); await wait(400); await p.click('.small button:has-text("Remind")'); await wait(150); if (!(await p.locator('.small button:has-text("Reminder on")').count())) return 'the reminder does not switch on';
@@ -153,7 +168,7 @@ const tests = {
     await p.click('.tiles button:has-text("Ranking")'); await wait(80); if (!(await phone(p, 'log')).includes('rankings')) return 'the ranking does not open';
   },
   async 'the privacy page has a link that opens'(id) {
-    const p = await open(id, { consent: 'REQUIRED', consentAfter: 50 }); await wait(1300); await p.evaluate(() => { globalThis.open = (u) => { globalThis.PHONE.log.push(`open ${u}`); return null; }; }); await p.click('.small button:has-text("Privacy")'); await wait(100);
+    const p = await open(id, { country: 'GB', regionAfter: 50 }); await wait(700); await p.click('.page .btn:has-text("No, the same")'); await wait(100); await p.evaluate(() => { globalThis.open = (u) => { globalThis.PHONE.log.push(`open ${u}`); return null; }; }); await p.click('.small button:has-text("Privacy")'); await wait(100);
     if (!(await p.locator('.page button:has-text("Ad choices")').count())) return 'no way to change the answer about ads';
     const b = p.locator('.page button:has-text("policy")'); if (!(await b.count())) return 'only text, nothing to tap'; await b.click(); if (!(await phone(p, 'log')).some((x) => x.startsWith('open https://'))) return 'the link opens nothing';
   },

@@ -1,4 +1,4 @@
-// Lets a page run only the scripts it was built with, and talk to nobody. The ads run outside the page, in Google's own part of the app.
+// Lets a page run only the scripts it was built with, and talk to nobody. The ads run outside the page, in LevelPlay's own part of the app.
 import { createHash } from 'node:crypto';
 export function lock(html) {
   const clean = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');

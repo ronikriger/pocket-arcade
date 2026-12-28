@@ -17,13 +17,13 @@
     "esbuild": "^0.28.2"
   },
   "dependencies": {
-    "@capacitor-community/admob": "^9.1.2",
     "@capacitor/core": "^9.2.1",
     "@capacitor/haptics": "^9.0.0",
     "@capacitor/ios": "^9.2.1",
     "@capacitor/local-notifications": "^9.0.1",
     "@capacitor/preferences": "^9.0.3",
     "@capacitor/share": "^9.0.3",
+    "pa-ads": "file:native/ads",
     "pa-game-center": "file:native/game-center"
   }
 }

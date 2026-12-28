@@ -68,7 +68,7 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         screen.dismiss(animated: true)
     }
 
-    /// Whether something of Apple's or Google's lies over the game right now: a sign-in sheet, the consent form, an ad.
+    /// Whether something lies over the game right now: a sign-in sheet of Apple's, an ad.
     @objc public func covered(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             call.resolve(["covered": self.bridge?.viewController?.presentedViewController != nil])

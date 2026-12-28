@@ -56,28 +56,26 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
     // The phone around the game, after scripts/phone.mjs: ads that are watched, closed early, broken or never say that they are over; Game Center; reminders.
     const later = (ms, v) => new Promise((done) => win.setTimeout(() => done(v), ms)), never = () => new Promise(() => {}), tell = (name, data = {}) => (ph.listeners[name] || []).slice().forEach((l) => l.cb(data));
     const cover = (name) => { const d = doc.createElement('div'); d.className = `fake-${name}`; d.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000'; doc.body.append(d); return d; };
-    let agreed = !P.europe; ph.tell = tell; ph.log = { ads: [], reviews: 0, scores: [], shares: 0, forms: 0 };
-    async function advert(kind, name) {
-      const how = r(); if (how < 0.03) { tell(`${name}FailedToShow`); throw new Error('failed'); }
+    ph.tell = tell; ph.log = { ads: [], reviews: 0, scores: [], shares: 0, forms: 0 };
+    async function advert({ kind }) {
+      const how = r(); if (how < 0.03) throw new Error('failed');
       await later(100 + r() * 900); const d = cover('ad'); ph.ad = kind; ph.log.ads.push({ kind, during: ph.app.state, at: ph.wall + ph.now, wanted: ph.wants });
-      tell(`${name}Showed`); await later(5000 + r() * 25000);
-      const full = how > 0.1; if (kind === 'rewarded' && full) tell('onRewardedVideoAdReward', { type: 'coin', amount: 1 });
-      ph.earned = kind === 'rewarded' && full; d.remove(); ph.ad = null; if (how > 0.98) { ph.silent = true; return never(); } tell(`${name}Dismissed`);
+      tell('shown', { kind }); await later(5000 + r() * 25000);
+      const full = how > 0.1; ph.earned = kind === 'rewarded' && full; d.remove(); ph.ad = null; if (how > 0.98) { ph.silent = true; ph.earned = false; return never(); } return { earned: ph.earned };
     }
     const get = (ms) => (P.offline ? later(9000).then(() => { throw new Error('offline'); }) : P.nofill && r() < 0.85 ? later(ms).then(() => { throw new Error('no fill'); }) : later(ms, {}));
     const calls = {
-      AdMob: {
-        requestConsentInfo: () => (P.offline ? never() : later(80 + r() * 1500, { status: agreed ? 'OBTAINED' : 'REQUIRED', isConsentFormAvailable: !agreed, canRequestAds: agreed, privacyOptionsRequirementStatus: P.europe ? 'REQUIRED' : 'NOT_REQUIRED' })),
-        showConsentForm: async () => { const d = cover('consent'); ph.log.forms++; await later(800); if (ph.app.state === 'play') note('consent', 'the form lies over a round that goes on'); await later(700 + r() * 6000); d.remove(); agreed = true; return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'REQUIRED' }; },
-        initialize: () => later(30 + r() * 400), prepareInterstitial: () => get(300 + r() * 4000), prepareRewardVideoAd: () => get(300 + r() * 5000),
-        showInterstitial: async () => { const p = advert('interstitial', 'interstitialAd'); p.catch(() => {}); return {}; }, showRewardVideoAd: () => advert('rewarded', 'onRewardedVideoAd'), showPrivacyOptionsForm: async () => {},
+      Ads: {
+        region: () => later(20 + r() * 300, { country: P.europe ? 'GB' : 'US', zone: P.europe ? 'Europe/London' : 'America/New_York' }), choose: async () => {},
+        start: ({ personal }) => { if (P.europe && typeof personal !== 'boolean') note('consent', 'the ads start in Europe without an answer'); return P.offline ? never() : later(30 + r() * 1900); },
+        load: ({ kind }) => get(300 + r() * (kind === 'rewarded' ? 5000 : 4000)), show: advert,
       },
       GameCenter: { signIn: () => later(200 + r() * 2500, { signedIn: P.signedIn }), covered: async () => ({ covered: !!doc.querySelector('[class^=fake-]') }), playing: async () => {}, device: async () => ({ pad: P.pad }), submit: async (o) => { ph.log.scores.push(o); if (!Number.isInteger(o.score) || o.score < 0) note('score', `sent ${o.score} to Game Center`); }, show: async () => {}, askForReview: async () => { ph.log.reviews++; if (ph.app.state !== 'over') note('review', `asked for stars during ${ph.app.state}`); } },
       Preferences: { keys: () => later(5, { keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
       Haptics: { impact: async () => {}, notification: async () => {} }, Share: { share: async () => { ph.log.shares++; if (r() < 0.5) throw new Error('Share canceled'); return {}; } },
       LocalNotifications: { cancel: async () => {}, requestPermissions: async () => ({ display: r() < 0.7 ? 'granted' : 'denied' }), schedule: async () => ({}) },
     };
-    let n = 0; win.webkit = { messageHandlers: { bridge: { postMessage() {} } } }; win.PA_ADS = { interstitial: 'i', rewarded: 'r', test: false }; win.PA_STORE = '1';
+    let n = 0; win.webkit = { messageHandlers: { bridge: { postMessage() {} } } }; win.PA_ADS = { key: 'k', interstitial: 'i', rewarded: 'r', test: false }; win.PA_STORE = '1';
     win.Capacitor = {
       PluginHeaders: Object.entries(calls).map(([name, all]) => ({ name, methods: [...Object.keys(all).map((m) => ({ name: m, rtype: 'promise' })), { name: 'addListener', rtype: 'callback' }, { name: 'removeListener', rtype: 'callback' }] })),
       nativePromise: (plugin, method, options) => Promise.resolve().then(() => calls[plugin][method](options)),
@@ -105,6 +103,15 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
     ph.back = async () => { ph.hidden = false; ph.next = ph.now; doc.dispatchEvent(new win.Event('visibilitychange')); await ph.pass(200 + r() * 1500); };
     ph.close = () => { f.remove(); ph.dead = true; };
 
+    // The question about ads in Europe. Whoever sees it reads it and answers, some a little too quickly.
+    const question = () => { const h = doc.querySelector('.page h1'); return !!h && h.textContent.startsWith('Ads keep') && ph.seen(h); };
+    ph.question = question; ph.answer = async () => {
+      if (ph.answering || ph.dead || !question()) return;
+      ph.answering = true; ph.log.forms++; if (ph.app && !['home', 'over'].includes(ph.app.state)) note('consent', `asked about ads during ${ph.app.state}`);
+      await ph.pass(900 + r() * 5000); await ph.tap(ph.buttons('.page')[r() < 0.6 ? 0 : 1]); await ph.pass(200);
+      if (question()) note('consent', 'the question about ads stays after an answer'); if (ph.log.forms > 1) note('consent', 'asked about ads twice'); ph.answering = false;
+    };
+
     // A finger. On the field it goes straight to the game, on a button it has to hit what is really there.
     const poke = (el, type, x, y, id = 1) => el.dispatchEvent(new win.PointerEvent(type, { pointerId: id, isPrimary: id === 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
     ph.touch = (type, x, y, id) => { const q = ph.rect, s = q.width / 390; poke(ph.field, type, q.left + x * s, q.top + y * s, id); };
@@ -112,6 +119,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
     ph.buttons = (where = '.pa') => [...doc.querySelectorAll(`${where} button`)].filter(ph.seen);
     ph.find = (words, where) => ph.buttons(where).find((b) => b.textContent.includes(words));
     ph.tap = async (el, must = true, again = false) => {
+      if (!ph.answering && question()) await ph.answer(); const forms = ph.log.forms;
       if (must && doc.querySelector('[class^=fake-]')) { await ph.until(() => !doc.querySelector('[class^=fake-]'), 45000, 200); await ph.pass(300); if (!ph.seen(el)) return false; } // a form or an ad lies over it
       if (!ph.seen(el)) { if (must) note('button', 'a button is gone before the finger is there'); return false; }
       { const q = el.getBoundingClientRect(); if (must && (q.top < -9 || q.bottom > f.clientHeight + 9)) { el.scrollIntoView({ block: 'nearest' }); ph.scrolled = (ph.scrolled || 0) + 1; if (aloud) { console.log(`SCROLL ${Math.round(q.bottom - f.clientHeight)} for "${el.textContent.slice(0, 20)}" in ${doc.querySelector('.panel:not([hidden])')?.className}`); await globalThis.shot?.(); } } } // a page that is longer than the screen
@@ -119,7 +127,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       if (!hit && must) await globalThis.shot?.();
       if (!hit && must) note('button', `"${name}" can't be tapped, ${top ? `${top.className || top.tagName} is in the way` : `it is off the screen by ${Math.round(q.bottom - ph.f.clientHeight)}`} (${ph.f.clientWidth}x${ph.f.clientHeight})`);
       poke(top || doc.body, 'pointerdown', x, y); await ph.pass(30 + r() * 90); poke(doc.elementFromPoint(x, y) || doc.body, 'pointerup', x, y); await 0; await 0; await ph.pass(20);
-      if (must && !again && doc.querySelector('[class^=fake-]') && !ph.ad) return ph.tap(el, must, true); // something came up under the finger: once more
+      if (must && !again && ((doc.querySelector('[class^=fake-]') && !ph.ad) || (!ph.answering && question()) || ph.log.forms > forms)) return ph.tap(el, must, true); // something came up under the finger: once more
       return hit;
     };
     if (!(await ph.until(() => win.app, 4000, 20))) { note('start', 'the game does not start'); ph.close(); return ph; }
@@ -289,9 +297,9 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
         if (a.state === 'home') { leave = 'home'; break; } // went back before there was a point
         where = 'result'; if (a.state !== 'over') { note('stuck', `the round ended in ${a.state}`); leave = 'gone'; break; }
         if (P.early && r() < P.early) { await ph.pass(r() * 1500); const b = ph.buttons('.over')[0]; if (b) { ph.wants = true; await ph.tap(b, false); if (ph.ad || ph.doc.querySelector('.pa.busy')) await settle(() => !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); checkAds(1); } } // a finger that is too quick hits whatever is there
-        const there = () => ph.seen(ph.doc.querySelector('.over .big')) || running(); if (!(await ph.until(there, 4000))) { note('stuck', 'no result screen'); leave = 'gone'; break; }
+        const there = () => ph.seen(ph.doc.querySelector('.over .big')) || running(); await ph.until(() => there() || ph.question(), 4000); await ph.answer(); if (!(await ph.until(there, 4000))) { note('stuck', 'no result screen'); leave = 'gone'; break; }
         if (running()) { leave = 'early'; ph.stage.splice(0, ph.stage.length - +(a.state === 'choose')); break; }
-        await ph.pass(1050 + r() * P.reads); if (tell && ph.doc.querySelector('.over.tight')) { console.log('TIGHT'); await globalThis.shot?.(); } ph.words(); row.why = ph.doc.querySelector('.over .cause')?.textContent || row.why; const big = +ph.doc.querySelector('.over .big')?.textContent; if (big !== a.k.score && ph.now) { await ph.pass(700); if (+ph.doc.querySelector('.over .big')?.textContent !== a.k.score) note('score', `the result shows ${ph.doc.querySelector('.over .big')?.textContent} instead of ${a.k.score}`); }
+        await ph.pass(1050 + r() * P.reads); await ph.answer(); if (tell && ph.doc.querySelector('.over.tight')) { console.log('TIGHT'); await globalThis.shot?.(); } ph.words(); row.why = ph.doc.querySelector('.over .cause')?.textContent || row.why; const big = +ph.doc.querySelector('.over .big')?.textContent; if (big !== a.k.score && ph.now) { await ph.pass(700); if (+ph.doc.querySelector('.over .big')?.textContent !== a.k.score) note('score', `the result shows ${ph.doc.querySelector('.over .big')?.textContent} instead of ${a.k.score}`); }
         if (mode === 'main' && ph.saved('best.main', 0) < a.k.score) note('saves', `best ${ph.saved('best.main', 0)} after ${a.k.score}`);
         const double = ph.find('Double (ad)', '.over'); if (double && r() < P.double) { const c = ph.saved('coins', 0); ph.wants = true; ph.earned = undefined; await ph.tap(double); await settle(() => ph.earned !== undefined && !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); await ph.pass(300); const c2 = ph.saved('coins', 0); if (ph.earned && c2 <= c) note('reward', 'an ad watched to the end, and no coins'); if (!ph.earned && c2 > c) note('reward', 'coins without an ad'); if (ph.earned) out.doubled = (out.doubled || 0) + 1; checkAds(); ph.wants = false; }
         const go = ph.find('Keep going (ad)', '.over'); if (go && !row.rev && r() < P.keep) {
@@ -317,10 +325,10 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       if (d && P.wiped) { await 0; disk.clear(); } // iOS has emptied the web view's storage: the phone's own copy has to help
       ph = await launch(P, r, disk, prefs, wall, note, tell); if (ph.dead) break; out.opened++; say('opens the game', P.who, `${P.w}x${P.h}`);
       if (before) { const now = { best: ph.saved('best.main', 0), coins: ph.saved('coins', 0), level: ph.saved('progress', {})?.level || 1, games: ph.saved('games', 0) }; for (const x of Object.keys(before)) if (now[x] !== before[x]) note('saves', `${x} was ${before[x]} yesterday and is ${now[x]} today${P.wiped ? ' (after iOS had emptied the storage)' : ''}`); }
-      await ph.pass(300 + r() * P.reads); if (ph.doc.querySelector('.fake-consent')) await ph.until(() => !ph.doc.querySelector('.fake-consent'), 12000);
+      await ph.pass(300 + r() * P.reads); await ph.answer();
       let next = 'home';
       for (let i = 0; i < P.daily && games < most; i++) {
-        if (next === 'home') { where = 'home'; if (ph.doc.querySelector('.fake-consent')) await ph.until(() => !ph.doc.querySelector('.fake-consent'), 12000); if (ph.app.state !== 'home') { note('stuck', `not at home but in ${ph.app.state}`); break; } await browse(); }
+        if (next === 'home') { where = 'home'; await ph.answer(); if (ph.app.state !== 'home') { note('stuck', `not at home but in ${ph.app.state}`); break; } await browse(); }
         next = await game(next); games++;
         if (next === 'gone') { ph.jammed = true; break; }
         if (next === 'killed') { // iOS has closed the app in the background. What had been reached has to be there

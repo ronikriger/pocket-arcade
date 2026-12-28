@@ -560,7 +560,14 @@ test('cuddle pile: every kind of night can be passed by a good player, alone and
 
 test('ads: one that was loaded long ago is fetched again', () => {
   assert.equal(native.stale(0, 10 * 60000), false);
-  assert.equal(native.stale(0, 55 * 60000), true); // Google's expire after an hour
+  assert.equal(native.stale(0, 55 * 60000), true); // most networks' ads expire after an hour
+});
+
+test('people are asked about ads where the law wants it, and nowhere else', () => {
+  const ask = (country, zone) => native.mustAsk({ country, zone });
+  for (const [country, zone] of [['GB', 'Europe/London'], ['DE', 'Europe/Berlin'], ['CH', 'Europe/Zurich'], ['NO', 'Europe/Oslo'], ['IS', 'Atlantic/Reykjavik'], ['LI', 'Europe/Vaduz'], ['CY', 'Asia/Nicosia'], ['US', 'Europe/Paris'], ['FR', 'America/New_York'], ['', 'Europe/London'], ['ES', 'Atlantic/Canary']]) assert.equal(ask(country, zone), true, `${country} ${zone}`);
+  for (const [country, zone] of [['US', 'America/New_York'], ['CA', 'America/Toronto'], ['IL', 'Asia/Jerusalem'], ['BR', 'America/Sao_Paulo'], ['JP', 'Asia/Tokyo'], ['AU', 'Australia/Sydney'], ['TR', 'Europe/Istanbul'], ['UA', 'Europe/Kyiv'], ['', '']]) assert.equal(ask(country, zone), false, `${country} ${zone}`);
+  assert.equal(native.mustAsk(), false);
 });
 
 // ---- What a crowd of 9,000 pretend people found (scripts/crowd.mjs)
