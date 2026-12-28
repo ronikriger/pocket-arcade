@@ -32,7 +32,12 @@
       "bg": "#1b1440",
       "version": "1.0.1",
       "build": "6",
-      "appleId": "6851418035"
+      "appleId": "6851418035",
+      "ads": {
+        "key": "2b1aaddd5",
+        "interstitial": "mlmxozz7qbn7a0gy",
+        "rewarded": "0vgb7cka6rqsn6nu"
+      }
     },
     "cleancut": {
       "name": "Clean Cut",
