@@ -53,7 +53,12 @@
       "name": "Clean Cut",
       "bg": "#14694f",
       "build": "5",
-      "appleId": "6851418098"
+      "appleId": "6851418098",
+      "ads": {
+        "key": "2b1acaa15",
+        "interstitial": "wfen1fwgolrovttf",
+        "rewarded": "po3c94h4iqpiw1xk"
+      }
     }
   }
 }
