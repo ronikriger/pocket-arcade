@@ -1,0 +1,12 @@
+name: AdBot
+options: { deploymentTarget: { iOS: "16.0" } }
+targets:
+  AdBot:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [AdBot.swift]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: com.ronikriger.adbot, GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0" }
+schemes:
+  AdBot:
+    build: { targets: { AdBot: [test] } }
+    test: { targets: [AdBot] }

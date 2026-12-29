@@ -2,7 +2,7 @@
 
 Since December 28, 2026. LevelPlay asks every ad network that is switched on and shows the ad that pays most. Google's AdMob declined the account on December 27, 2026, without a reason. If Google ever says yes, AdMob can join in here as one more network, without another ad software in the games.
 
-**Never:** tap our own real ads, or ask friends to. **Only Roni:** signs in, creates and pastes keys, enters payment and tax details, accepts terms.
+**Never:** tap our own real ads, watch them just to test, or let a bot do either. Unity calls all of that invalid activity (https://unity.com/legal/invalid-activity-policy), and it can cost the account with the income in it. Don't ask friends to, either. **Only Roni:** signs in, creates and pastes keys, enters payment and tax details, accepts terms.
 
 ## The five games
 | Game | LevelPlay app key | Between rounds (interstitial) | By choice (rewarded) | Game ID at Unity Ads |
@@ -33,6 +33,11 @@ The first three columns are in `apps.json`. At Unity Ads every game has the plac
 - On an iPad the ad fills the game's own window, and its close button is at the top right, away from the window's buttons (iPadOS 26.3, tried on December 28, 2026 with a test ad; the round went on afterwards).
 - GitHub sometimes refuses to hand out the ad kits (error 429). `scripts/kits.sh` fetches them signed in.
 - Another network needs: an account there (Roni), its adapter in `native/ads/Package.swift`, its SKAdNetwork ids in `scripts/ios.mjs`, its lines in `app-ads.txt`, its name in `PRIVACY.md`, and a look at Apple's privacy answers.
+
+## Does it work?
+- **Real ads:** LevelPlay, Reports, "Real time pivot" shows every view within minutes, and with "Add" also the game, the app version and the hour. Its clock is UTC. The page "Performance" is hours behind: $0 there doesn't mean that nothing was counted. The first real views from the App Store were there on December 29, 2026: ads by choice in Loop the Sheep 2.0.2, and they paid.
+- **Everything around the ads:** `npm run build && scripts/ad-bot.sh loopsheep 8`. Two bots play in the simulator, one on an iPhone, one on an iPad, and watch test ads: does it open and close, does the reward come, does the round go on, does no ad come too early? Works for all five games. `STARS=1` in front starts them where Apple's question for stars and an ad come at the same moment. That is how they found, on December 29, 2026, that the question could lie on top of an ad, or over a round that went on underneath. Since then an ad waits until the question is gone or isn't coming (three seconds), whoever was asked gets no ad between rounds in that break, and a round under the question pauses. Apple's question has a window of its own, which only announces itself: `covered` in `native/game-center`. `scripts/ios.mjs` refuses to build the bot into an app with real ads.
+- **Test ads on a real iPhone, in the version from the App Store:** no good way known. Unity's list of test devices needs the advertising identifier, which the games never ask for, and the switch "Force test mode ON for all devices" did nothing for a developer whose game doesn't ask for it either (https://discussions.unity.com/t/1742885).
 
 ## Money
 - What LevelPlay itself and Unity Ads earn, Unity pays about 60 days after the end of the month, from 100 US dollars on. Every other network pays by itself. Roni enters the bank account and tax details at Unity under Payments.

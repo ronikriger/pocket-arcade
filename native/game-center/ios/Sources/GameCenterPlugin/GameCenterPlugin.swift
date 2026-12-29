@@ -68,10 +68,11 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         screen.dismiss(animated: true)
     }
 
-    /// Whether something lies over the game right now: a sign-in sheet of Apple's, an ad.
+    /// Whether something lies over the game right now: a sign-in sheet of Apple's, an ad, the question for stars.
     @objc public func covered(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            call.resolve(["covered": self.bridge?.viewController?.presentedViewController != nil])
+            let stars = self.stars.map { !$0.isHidden && $0.windowScene != nil } ?? false
+            call.resolve(["covered": self.bridge?.viewController?.presentedViewController != nil || stars])
         }
     }
 
@@ -89,8 +90,15 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         }
     }
 
+    /// Apple's question for stars comes a moment after it was asked for, in a window of its own, or not at all. `covered` tells whether it is there.
+    /// The window isn't in the scene's list, it only announces itself (seen on iOS 26.3).
+    private weak var stars: UIWindow?
+    private var watching: NSObjectProtocol?
     @objc public func askForReview(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
+            self.watching = self.watching ?? NotificationCenter.default.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: nil) { [weak self] note in
+                if let window = note.object as? UIWindow, String(describing: type(of: window)).contains("Review") { self?.stars = window }
+            }
             if let scene = self.bridge?.viewController?.view.window?.windowScene { SKStoreReviewController.requestReview(in: scene) }
             call.resolve()
         }

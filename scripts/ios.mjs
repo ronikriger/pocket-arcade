@@ -39,6 +39,12 @@ const demo = () => {
   at(68, function looks() { tap('.tiles button:nth-child(2)'); });
 };
 if (process.env.PA_DEMO) html = html.replace('<body>', () => `<body><script>globalThis.PA_DEMO=${+process.env.PA_DEMO || 1};(${demo})()</script>`);
+// The bot of ad-bot.sh plays round after round and watches ads. Only ever Unity's test ads: bots on real ads are fraud.
+if (process.env.PA_BOT) {
+  if (!trial) throw new Error('The bot only plays with test ads: PA_TESTADS=1');
+  const { bot } = await import('./ad-bot/page.mjs'), { pilots } = await import('./pilots.mjs');
+  html = html.replace('<body>', () => `<body><script>(${bot})(${pilots}, '${id}')</script>`);
+}
 writeFileSync(`${root}/www/index.html`, lock(html));
 cpSync('package.json', `${root}/package.json`);
 writeFileSync(`${root}/capacitor.config.json`, JSON.stringify({ appId: bundle, appName: app.label || app.name, webDir: 'www', backgroundColor: app.bg, ios: { contentInset: 'never', scrollEnabled: false } }, null, 1));

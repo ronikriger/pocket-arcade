@@ -223,6 +223,7 @@ export function mount(game, { onExit } = {}) {
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
   let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
+  let stars = null; // Apple's question for stars, as long as it may still come
   let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
@@ -568,7 +569,7 @@ export function mount(game, { onExit } = {}) {
     if (modes.find((x) => x.id === m)?.seeded) { if (!triesLeft()) m = modes[0].id; else useTry(1); }
     $('.toast')?.remove();
     mode = m; picking = null;
-    revived = false;
+    revived = false; stars = null;
     parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; freeze = 0; ready = false; found = []; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = k.dice('rest');
@@ -647,7 +648,7 @@ export function mount(game, { onExit } = {}) {
     if (r.levels) card.append(text('next up', `Rank ${prog.level}!${news.length ? ` New: ${news.join(', ')}` : ''}`, 'div')); // stays there to be read, and covers nothing
     else if (found.length) card.append(text('next up', `New in your flock: ${found.join(', ')}`, 'div'));
     else if (soon) card.append(text('next', soon, 'div'));
-    if (record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); native.askForReview(); } }, 1500); // never into the next round
+    if (record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
     const line = isDaily ? '' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
     p.replaceChildren(big, text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
@@ -681,7 +682,7 @@ export function mount(game, { onExit } = {}) {
   }
 
   // While an ad is on its way or on the screen, nothing else reacts.
-  async function during(ad) { root.classList.add('busy'); try { return await ad(toast); } finally { root.classList.remove('busy'); } }
+  async function during(ad) { root.classList.add('busy'); try { await stars; return await ad(toast); } finally { root.classList.remove('busy'); } }
   // An ad by choice. Afterwards there's peace for a while, too.
   async function watched() {
     const how = await during(native.rewarded);
@@ -692,6 +693,7 @@ export function mount(game, { onExit } = {}) {
   }
   const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played) }; }; // what has been played since the last ad
   async function maybeAd() {
+    if (stars) return; // whoever was just asked for stars gets the ad after the next round
     const a = adBook();
     if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played }) && (await during(native.interstitial))) store.set('ads', { games: 0, played: 0, at: Date.now() });
   }

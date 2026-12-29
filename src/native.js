@@ -55,10 +55,11 @@ async function under(sheet) {
   let open = true;
   sheet.catch(() => {}).finally(() => { open = false; });
   for (let i = 0; open && i < 300; i++) { // a minute and a half: after that nobody is coming any more
-    if (await plugin('GameCenter').covered().then((r) => r.covered, () => false)) game.cover();
+    if (await covered()) game.cover();
     await wait(300);
   }
 }
+const covered = () => within(1000, plugin('GameCenter').covered(), 'covered').then((r) => r.covered, () => false);
 
 // Services on the internet sometimes don't answer at all. Then waiting has to end too.
 export const within = (ms, promise, what) => {
@@ -174,8 +175,15 @@ export const onPad = () => (isNative ? plugin('GameCenter').device().then((r) =>
 export function playing(on) {
   if (isNative) plugin('GameCenter').playing({ on }).catch(() => {});
 }
-export function askForReview() {
-  if (isNative) plugin('GameCenter').askForReview().catch(() => {});
+// Asks for stars. Apple decides whether its question comes, and when: a moment later it lies over whatever is there by then.
+// Done once it is gone again, or isn't coming. Until then no ad may start: a bot once found the question on top of one.
+export async function askForReview() {
+  if (!isNative) return;
+  await within(1000, plugin('GameCenter').askForReview(), 'stars').catch(() => {});
+  for (let i = 0, came = false; i < 400; i++) {
+    if (await covered()) { came = true; game.cover(); } else if (came || i >= 10) return;
+    await wait(300);
+  }
 }
 
 // In some countries people may change their answer about ads at any time.
