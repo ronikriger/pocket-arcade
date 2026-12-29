@@ -1,0 +1,38 @@
+# Whenever something about the ads changes: a bot plays Loop the Sheep on the newest iOS, on an iPhone and on an iPad, where Apple's question
+# for stars and an ad come at the same moment (scripts/ad-bot.sh, only ever with test ads). Logs and pictures: gh run download <run>
+name: Bots
+on:
+  push:
+    paths: ["src/native.js", "native/**", "scripts/ad-bot.sh", "scripts/ad-bot/**", ".github/workflows/bots.yml"]
+concurrency:
+  group: bots-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  stars:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone, model: 'iPhone [0-9]+ Pro' }
+          - { name: pad, model: 'iPad Air 11-inch \(M[0-9]+\)' }
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build && scripts/kits.sh && { which xcodegen || brew install --quiet xcodegen; }
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: xcrun simctl list devices available | grep -E '^--|iPhone|iPad' | cut -c1-90; scripts/ad-bot.sh loopsheep 4
+        env: { STARS: 1, DEVICES: "${{ matrix.name }}:${{ matrix.model }}" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: bots-${{ matrix.name }}
+          path: |
+            build/ad-bot/*.log
+            build/ad-bot/*/*.jpg
+          if-no-files-found: ignore

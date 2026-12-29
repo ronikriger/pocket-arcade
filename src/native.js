@@ -177,13 +177,20 @@ export function playing(on) {
 }
 // Asks for stars. Apple decides whether its question comes, and when: a moment later it lies over whatever is there by then.
 // Done once it is gone again, or isn't coming. Until then no ad may start: a bot once found the question on top of one.
+// A finger that gets through to the game proves that nothing lies over it any more, whatever iOS says.
 export async function askForReview() {
   if (!isNative) return;
+  let came = false, through = false;
+  const finger = (e) => { through ||= came && e.isTrusted; };
+  addEventListener('pointerdown', finger, true);
   await within(1000, plugin('GameCenter').askForReview(), 'stars').catch(() => {});
-  for (let i = 0, came = false; i < 400; i++) {
-    if (await covered()) { came = true; game.cover(); } else if (came || i >= 10) return;
+  for (let i = 0; i < 400; i++) {
+    const on = await covered();
+    if (through) break;
+    if (on) { came = true; game.cover(); } else if (came || i >= 10) break;
     await wait(300);
   }
+  removeEventListener('pointerdown', finger, true);
 }
 
 // In some countries people may change their answer about ads at any time.

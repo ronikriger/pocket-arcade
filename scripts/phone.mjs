@@ -23,7 +23,7 @@ function iphone(set) {
       start: ({ key, personal }) => { P.log.push(`start ${key} ${personal}`); return later(20); }, choose: async ({ personal }) => { P.log.push(`choose ${personal}`); },
       load: () => (P.ad === 'none' ? Promise.reject(new Error('no fill')) : later(P.adAfter, {})), show,
     },
-    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') }), playing: async ({ on }) => { P.edges = on; }, device: async () => ({ pad: !!P.pad }), submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); if (P.starsAfter) setTimeout(() => { if (document.querySelector('.fake-ad')) P.log.push('stars on top of an ad'); const d = cover('stars'); setTimeout(() => d.remove(), 900); }, P.starsAfter); } },
+    GameCenter: { signIn: () => { if (P.sheetAfter) setTimeout(() => { const d = cover('sheet'); setTimeout(() => d.remove(), P.signInAfter - P.sheetAfter); }, P.sheetAfter); return P.signIn === 'silent' ? never() : later(P.signInAfter, { signedIn: P.signIn }); }, covered: async () => ({ covered: !!document.querySelector('[class^=fake-]') || !!P.still }), playing: async ({ on }) => { P.edges = on; }, device: async () => ({ pad: !!P.pad }), submit: async (o) => { P.log.push(`score ${o.board} ${o.score}`); }, show: async () => { P.log.push('rankings'); }, askForReview: async () => { P.log.push(`review during ${globalThis.app.state}`); if (P.starsAfter) setTimeout(() => { if (document.querySelector('.fake-ad')) P.log.push('stars on top of an ad'); const d = cover('stars'); setTimeout(() => { d.remove(); P.still = P.starsStay; }, 900); }, P.starsAfter); } },
     Preferences: {
       keys: () => (P.storage === 'silent' ? never() : later(5, { keys: Object.keys(JSON.parse(sessionStorage.getItem('phone') || '{}')) })), get: async ({ key }) => ({ value: JSON.parse(sessionStorage.getItem('phone') || '{}')[key] ?? null }),
       set: async ({ key, value }) => { const s = JSON.parse(sessionStorage.getItem('phone') || '{}'); s[key] = value; sessionStorage.setItem('phone', JSON.stringify(s)); },
@@ -137,6 +137,18 @@ const tests = {
   async 'Apple’s question for stars never pops up in a round'(id) {
     const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); }); await wait(1950); await p.click('.over .btn:has-text("Again")'); await wait(1500);
     const l = (await phone(p, 'log')).filter((x) => x.startsWith('review')); if (l.some((x) => !x.endsWith('over'))) return l.join(', ');
+  },
+  async 'a question for stars that iOS still sees after it is gone holds nobody up'(id) {
+    const found = await Promise.all(['Again', 'Keep going'].map(async (which) => {
+      const p = await open(id, { starsAfter: 600, starsStay: true, adLasts: 700 }, { ...VETERAN, ads: { games: 0, at: Date.now(), played: 0 } }); await wait(400); await p.click('.home .btn');
+      await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); });
+      for (let i = 0; i < 40 && !(await phone(p, 'log')).some((x) => x.startsWith('review')); i++) await wait(100);
+      await p.evaluate((w) => [...document.querySelectorAll('.over button')].find((x) => x.textContent.startsWith(w)).click(), which); await wait(2300);
+      if (which === 'Keep going') { await p.mouse.click(195, 300); await wait(2200); return (await phone(p, 'ads')) === 1 ? '' : 'Keep going: no ad after a tap'; }
+      if ((await state(p)) !== 'paused') return `Again: ${await state(p)} instead of paused under the question`;
+      await p.click('.paused .btn'); await wait(1500); const now = await state(p); return ['play', 'choose'].includes(now) ? '' : `Again: ${now} again after Continue`;
+    }));
+    return found.filter(Boolean).join('; ');
   },
   async 'Apple’s question for stars and an ad never meet, and no round gets lost under it'(id) {
     // It comes a while after it was asked for. Whoever is faster than that must not get an ad under it.

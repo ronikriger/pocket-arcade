@@ -3,7 +3,7 @@
 name: Check
 on:
   push:
-    paths-ignore: [".github/ship.env", ".github/workflows/ship.yml", "scripts/ship/**", "store/**", "docs/**", "site/**", "*.md"] # nothing of this is in the games, and an upload runs the tests itself
+    paths-ignore: [".github/ship.env", ".github/workflows/ship.yml", ".github/workflows/bots.yml", "scripts/ad-bot.sh", "scripts/ad-bot/**", "scripts/ship/**", "store/**", "docs/**", "site/**", "*.md"] # nothing of this is in the games, and an upload runs the tests itself
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true

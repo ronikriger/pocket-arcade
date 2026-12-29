@@ -4,6 +4,7 @@
 export const bot = (pilots, id) => {
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms)), read = (key, or) => { try { return JSON.parse(localStorage.getItem(key)) ?? or; } catch { return or; } };
   const sum = { rounds: 0, between: 0, kept: 0, doubled: 0, unfinished: 0, wrong: 0 }, say = (line) => console.log(`bot: ${line}`), wrong = (line) => { sum.wrong++; say(`WRONG: ${line}`); };
+  const stars = read(`${id}.best.main`, 0) === 1; // STARS=1: Apple's question for stars comes 1.5 seconds after the first round
   let offers = 2;
   addEventListener('error', (e) => wrong(`an error, ${e.message}`));
   addEventListener('unhandledrejection', (e) => wrong(`an error, ${e.reason?.message ?? e.reason}`));
@@ -17,10 +18,13 @@ export const bot = (pilots, id) => {
     sign.setAttribute('role', 'img'); sign.setAttribute('aria-label', 'bot in front');
     let seen = '', at = 0, until = 0, turn = 0;
     globalThis.Capacitor?.Plugins?.Ads?.addListener('shown', (e) => { seen = e.kind; at = Date.now(); say(`${e.kind} ad on the screen`); if (a.state === 'play') wrong('an ad in the middle of a round'); });
+    let under = false; // does the game notice what lies over it? Apple's question has to come and go before the first ad
+    setInterval(async () => { const on = !!(await globalThis.Capacitor?.Plugins?.GameCenter?.covered().catch(() => null))?.covered; if (on !== under) say(on ? 'something lies over the game' : 'nothing lies over the game any more'); under = on; }, 400);
     const button = (words) => [...root.querySelectorAll('.over:not([hidden]) button')].find((b) => words.test(b.textContent) && !b.disabled);
     const press = async (b) => { seen = ''; b.click(); await sleep(400); while (root.classList.contains('busy')) await sleep(200); const toast = root.querySelector('.toast')?.textContent ?? ''; await sleep(500); return { ad: seen, took: seen ? Math.round((Date.now() - at) / 1000) : 0, toast }; };
     const after = async () => {
-      await sleep(1200 + Math.random() * 2400); // some are quick: Apple's question for stars, asked for after 1.5 seconds, may still be on its way
+      if (stars && !read('asked', false)) { for (let i = 0; i < 60 && !read('asked', false); i++) await sleep(50); await sleep(50 + Math.random() * 400); } // right after the game asked: Apple's question is still on its way
+      else await sleep(1200 + Math.random() * 2400);
       if (a.state !== 'over') return;
       const score = a.k.score, coins = read(`${id}.coins`, 0), double = button(/^Double \(ad\)/), keep = button(/^Keep going \(ad\)/);
       if (keep && offers && turn++ % 2 === 0) {
@@ -28,7 +32,7 @@ export const bot = (pilots, id) => {
         const r = await press(keep);
         if (!r.ad) wrong(`"Keep going" brought no ad (${r.toast})`);
         else if (/finish/.test(r.toast)) { sum.unfinished++; say('closed too early, so no second chance: right'); if (a.state !== 'over') wrong('a second chance without a finished ad'); }
-        else if (a.state === 'play' && a.k.score >= score) { sum.kept++; until = Date.now() + 15000; say(`watched to the end (${r.took} s), plays on with ${score} points: right`); return; }
+        else if (['play', 'choose'].includes(a.state) && a.k.score >= score) { sum.kept++; until = Date.now() + 15000; say(`watched to the end (${r.took} s), plays on with ${score} points: right`); return; }
         else wrong(`watched to the end, but no second chance: ${a.state}, ${a.k.score} instead of ${score} points, ${r.toast}`);
         await sleep(2200);
       } else if (double && offers) {
