@@ -32,7 +32,7 @@ From April 2027 Apple takes only builds made with Xcode 27 (iOS 27 SDK); until t
 The first plan was one game a week, so that whatever Apple finds in one is repaired in the next. On December 26, 2026 Roni decided that Apple should be the bottleneck: Dangle and Gum Panic went in together, the last two follow after Apple's first answer on them.
 
 ## What is where
-The table at the top of `CLAUDE.md`. On December 27, 2026 Apple said yes to Loop the Sheep 2.0 after 14 hours, over the holidays.
+The table at the top of `CLAUDE.md`. On December 27, 2026 Apple said yes to Loop the Sheep 2.0 after 14 hours, over the holidays, and on December 29 to 2.0.2 after 15.
 Going from 2.0 (TestFlight) to 1.0 (App Store) and back on the same phone loses nothing: best score, rank, coins and album stay (tried on December 26, 2026).
 
 ## What App Review asks about a new app

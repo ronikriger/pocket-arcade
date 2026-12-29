@@ -3,11 +3,11 @@
 Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger games for iPhone, each its own app, paid for by ads. What counts is people who come back, not downloads.
 
 ## Where everything stands
-Evening of December 28, 2026. Update this with every release.
+Evening of December 29, 2026. Update this with every release.
 
 | Game (Apple's number) | People have | Waits for Apple's review | Ready: uploaded, not submitted |
 |---|---|---|---|
-| Loop the Sheep (6851389749) | [2.0.1, build 9](https://apps.apple.com/app/id6851389749), since December 28 | 2.0.2, build 10, since December 28: the first with ads that work | |
+| Loop the Sheep (6851389749) | [2.0.2, build 10](https://apps.apple.com/app/id6851389749), since December 29: the first with ads that work | | |
 | Dangle (6851418035) | nothing yet | 1.0, build 4, since December 26 | 1.0.1, build 7 |
 | Gum Panic (6851417726) | nothing yet | 1.0, build 5, since December 26 | 1.0.1, build 7 |
 | Cuddle Pile (6851417794) | nothing yet | not submitted; build 4 is on its page | 1.0, build 5 |
@@ -21,13 +21,12 @@ Evening of December 28, 2026. Update this with every release.
 - The US search finds "loop the sheep" in first place, "lasso game" in fifth (December 27). New games take a day or two to appear in every country's search.
 
 ## What comes next
-1. Apple says yes to Loop the Sheep 2.0.2: it goes live by itself, and ads can earn for the first time. Look whether the store really shows 2.0.2, then do step 4.
+1. The first ads: Loop the Sheep 2.0.2 can earn since December 29. If people play it and LevelPlay still shows $0 on January 1, look for what is wrong. Before the first payout Roni enters the bank account and tax details at Unity. Once a game has players, add more networks that bid (`docs/ads.md`).
 2. Apple says yes to Dangle or Gum Panic: submit its 1.0.1 (build 7) at once (`scripts/ship/go.sh dangle 0 "listing leaderboards attach submit check" "…"`), put its App Store link on the website (`site/`) and into LevelPlay. Then submit Cuddle Pile and Clean Cut (build 5). Each needs a recording from Roni's iPhone first that begins with the tap on the icon.
 3. Apple says no: read the message together with Roni, repair it in all five games, and send the ready version instead of the old one. The recordings of Dangle and Gum Panic begin inside the game, and the notes say so. If Apple asks for the launch, Roni records again.
-4. The first ads: look at LevelPlay's reports a day after 2.0.2 is out. Before the first payout Roni enters the bank account and tax details at Unity. Once a game has players, add more networks that bid (`docs/ads.md`).
-5. AdMob: Roni may press "Resubmit" there, never open a second account. If Google says yes one day, it joins LevelPlay as one more network.
-6. **Parked:** the plan for players who come back. Roni likes it, but said on December 27, 2026: "just pin that for now". Don't start it without a word from Roni. It is a private page, only Roni can open it: https://claude.ai/artifact/BNz5YRdS4c3h3gPTF7NQdu. In short: version 2.1 with reasons to return (daily run first, a better reminder, a protected streak, weekend sheep, rounds that wait), a result line that friends can play in the browser, browser game sites, suggestion to Apple's editors by January 8, festival version 2.2 at Apple by January 19, event card in the App Store from January 23, Lunar New Year on February 6, choice of the winning game in the week of February 8.
-7. Roni would also like campaigns or bots that advertise. Fine: paid campaigns that we set up and adjust (Roni adds the payment method and the budget, and only once ads in the games pay), and posts that go out by schedule on Roni's own channels, with Roni's yes for each batch. Never: fake accounts, comments or messages by bots, bought downloads or ratings. That costs the developer account, and with it all games and Orbit.
+4. AdMob: Roni may press "Resubmit" there, never open a second account. If Google says yes one day, it joins LevelPlay as one more network.
+5. **Parked:** the plan for players who come back. Roni likes it, but said on December 27, 2026: "just pin that for now". Don't start it without a word from Roni. It is a private page, only Roni can open it: https://claude.ai/artifact/BNz5YRdS4c3h3gPTF7NQdu. In short: version 2.1 with reasons to return (daily run first, a better reminder, a protected streak, weekend sheep, rounds that wait), a result line that friends can play in the browser, browser game sites, suggestion to Apple's editors by January 8, festival version 2.2 at Apple by January 19, event card in the App Store from January 23, Lunar New Year on February 6, choice of the winning game in the week of February 8.
+6. Roni would also like campaigns or bots that advertise. Fine: paid campaigns that we set up and adjust (Roni adds the payment method and the budget, and only once ads in the games pay), and posts that go out by schedule on Roni's own channels, with Roni's yes for each batch. Never: fake accounts, comments or messages by bots, bought downloads or ratings. That costs the developer account, and with it all games and Orbit.
 
 ## How Roni wants it
 - Decide without asking, and go fast: Apple should be the bottleneck, not we. Stop only for sign-ins, terms, money, and what can't be undone. All five games may be submitted without asking again, each once it is really finished. Spend money only when Roni says so.
