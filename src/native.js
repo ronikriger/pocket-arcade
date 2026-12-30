@@ -157,7 +157,7 @@ export function haptic(kind = 'light') {
 }
 
 export async function share(message) {
-  const text = globalThis.PA_STORE ? `${message}\nhttps://apps.apple.com/app/id${globalThis.PA_STORE}` : message; // whoever gets it can play right away
+  const text = globalThis.PA_STORE && !message.includes('https://') ? `${message}\nhttps://apps.apple.com/app/id${globalThis.PA_STORE}` : message; // whoever gets it can play right away
   try {
     if (isNative && plugin('Share')) { await plugin('Share').share({ text }); return 'shared'; }
     if (navigator.share) { await navigator.share({ text }); return 'shared'; }

@@ -84,6 +84,7 @@ export default {
   theme: { bg: '#a5d64c', ink: '#21340c', accent: '#ff6b1a', accentInk: '#ffffff', edge: '#b84100', soft: 'rgba(33,52,12,.16)', card: 'rgba(255,255,255,.62)', good: '#1b7a2f', r: '22px', veil: 'rgba(165,214,76,.88)', halo: 'rgba(255,255,255,.9)' },
   par: 300,
   unit: 'day',
+  icon: '🐑', surprises: TWISTS,
   preview: (dice) => listed(deal(dice('days')), TWISTS),
   startAt: (n) => (bonusDay(n) ? n - 1 : n), // a head start doesn't begin with a present
   goals: [ // new ones only at the end: what people have saved counts them by their place

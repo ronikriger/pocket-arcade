@@ -45,7 +45,7 @@ test('clean cut: the daily five are the same for everyone and end after five', (
   const [a, b] = [start('cleancut', 1, { mode: 'daily' }), start('cleancut', 2, { mode: 'daily' })];
   assert.deepEqual(a.g.polygon, b.g.polygon);
   bots.cleancut(a, 1, 90);
-  assert.ok(a.k.ended.share.includes('/500') && a.k.score > 200 && a.k.score <= 500, `${a.k.score}`);
+  assert.ok(/^(🟩|🟨|🟧|🟥){5}$/u.test(a.k.ended.marks) && a.k.score > 200 && a.k.score <= 500, `${a.k.score}`);
 });
 
 test('loop the sheep: more sheep in one loop are worth more than one by one', () => {
