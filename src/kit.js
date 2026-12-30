@@ -50,13 +50,13 @@ export function dayNumber(d = new Date()) {
 }
 
 // What people send to friends: the game and the day, how far it went, a little picture for every surprise on the way. The link comes last: then messengers show the page behind it.
-// The pictures come in rows of eight, so that nobody's messenger breaks them somewhere else and friends can compare.
+// The pictures come in rows of eight, so that nobody's messenger breaks them somewhere else and friends can compare. The other lines have at most 28 letters: more don't fit into a bubble on a small iPhone.
 export function resultLine(game, { score, day = 0, stage = 0, seen = [], marks = '', of = 0, best = false, found = [] }, web = globalThis.PA_WEB) {
   const pics = [].concat(seen).map((id) => game.surprises[id]?.icon).filter(Boolean), more = pics.length - 24, rows = [], n = score.toLocaleString('en-US');
   for (let i = 0; i < Math.min(pics.length, 24); i += 8) rows.push(pics.slice(i, i + 8).join(''));
   const date = day && new Date(2026, 11, 19 + day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-  return [`${game.name}${date ? `, ${date}` : best ? ', my new best' : ''}`, `${game.icon} ${n}${of ? ` of ${of}` : ''}${stage ? `, ${game.unit} ${stage}` : ''}`, ...rows, more > 0 && `and ${more} more`, marks,
-    found.length && `New in my flock: ${found.join(', ')}`, !web ? 'Beat that.' : day ? 'Beat that. Same run, no download:' : 'Beat that. No download needed:', web && (day ? `${web}?d=${day}${score > 0 ? `&s=${score}` : ''}` : web)].filter(Boolean).join('\n');
+  return [`${game.name}${date ? `, ${date}` : best ? ', my new best' : ''}`, `${game.icon} ${n}${of ? ` of ${of}` : ''} points${stage ? `, ${game.unit} ${stage}` : ''}`, ...rows, more > 0 && `and ${more} more`, marks,
+    found.length && `New sheep: ${found.join(', ')}`, !web ? 'Beat that.' : day ? 'Beat that. Same run here:' : 'Beat that. No download:', web && (day ? `${web}?d=${day}${score > 0 ? `&s=${score}` : ''}` : web)].filter(Boolean).join('\n');
 }
 
 const memory = {};
@@ -685,7 +685,7 @@ export function mount(game, { onExit } = {}) {
       if (seeded && !triesLeft() && native.isNative && !k.store.get('remind', false)) p.append(button('Remind me tomorrow', async (b) => { b.disabled = true; const ok = await native.remind(true, game.name, news); k.store.set('remind', ok); toast(ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings'); if (ok) b.remove(); else b.disabled = false; }, true));
       // Of today's run people send the best try, and the button says so when that isn't the one on the screen.
       const two = text('two', '', 'div'), can = canBuy(), mine = seeded && { ...today('today', began), found: record ? found : [] };
-      const word = seeded ? (!triesLeft() ? `Share today’s ${mine.score}` : record ? 'Share' : `Share my ${mine.score}`) : record && old ? 'Share my best' : found.length ? `Share ${found[0]}` : 'Share';
+      const word = seeded ? (!triesLeft() ? 'Share today' : record ? 'Share' : `Share ${mine.score}`) : record && old ? 'Share best' : found.length ? 'Share my find' : 'Share'; // short: Gum Panic's letters are wide
       two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button(word, (b) => share(resultLine(game, mine || { score, stage: stageNo, seen, best: record && old > 0, found }), b), true));
       p.append(two);
     }
