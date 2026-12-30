@@ -67,11 +67,20 @@ export function adDue({ gamesEver, gamesSinceAd, secondsSinceAd, playedSinceAd, 
   return gamesEver > 4 && gamesSinceAd >= 3 && secondsSinceAd >= Math.max(120, 4 * lastAd) && playedSinceAd >= Math.max(90, 3 * lastAd);
 }
 
-// Streak after playing today.
-export function nextStreak(saved, today) {
-  const last = Number.isFinite(saved?.last) ? saved.last : -1e9, count = Number.isFinite(saved?.count) ? saved.count : 0;
-  if (last === today) return { last, count };
-  return { last: today, count: last === today - 1 ? count + 1 : 1 };
+// Streak after playing today. One missed day is forgiven, at most once in seven days: `saved` is the day on which that last happened.
+export function nextStreak(was, today) {
+  const { last, count, saved } = days(was), rest = saved === null ? {} : { saved };
+  if (last === today) return { last, count, ...rest };
+  if (last === today - 1) return { last: today, count: count + 1, ...rest };
+  const saves = last === today - 2 && count > 0 && !(saved !== null && today - saved >= 0 && today - saved < 7);
+  return saves ? { last: today, count: count + 1, saved: today } : { last: today, count: 1, ...rest };
+}
+const days = (s) => ({ last: Number.isFinite(s?.last) ? s.last : -1e9, count: Number.isFinite(s?.count) ? Math.max(0, Math.floor(s.count)) : 0, saved: Number.isFinite(s?.saved) ? s.saved : null });
+// What there is to say about it. days: how many in a row, 0 when it's over. played: today already counts.
+// missed: yesterday is missing, and a round today still saves the streak. saved: that has happened today.
+export function streakOf(was, today) {
+  const { last, count } = days(was), next = nextStreak(was, today), played = last === today, missed = !played && next.saved === today;
+  return { days: last >= today - 1 || missed ? count : 0, played, missed, saved: played && next.saved === today };
 }
 
 let ac;
@@ -384,7 +393,13 @@ export function mount(game, { onExit } = {}) {
   const gap = () => text('gap', '', 'div');
   const best = (m = mode) => number(k.store.get(`best.${m}`, 0)), played = () => number(k.store.get('games', 0));
   const today = (name) => { const t = k.store.get(name, null); return t && t.day === dayNumber() ? { ...t, score: number(t.score) } : null; };
-  const streakNow = () => { const s = k.store.get('streak', null); return s?.last >= dayNumber() - 1 ? number(s.count) : 0; };
+  const streak = () => streakOf(k.store.get('streak', null), dayNumber()); // for the first screen, too: { days, played, missed, saved }
+  // Today counts for the streak from the first points on, also in a round that waits. `gift` is the day of the last daily gift: it comes with the first result of a day.
+  function markDay(paid = false) {
+    const was = k.store.get('streak', null), t = dayNumber(), gift = Number.isFinite(was?.gift) ? was.gift : was?.last, next = { ...nextStreak(was, t), gift: paid ? t : gift ?? 0 };
+    if (JSON.stringify(next) !== JSON.stringify(was)) k.store.set('streak', next);
+    return gift !== t;
+  }
   // A round that was left in the middle, in a game that can keep one.
   const waiting = () => { const s = g.load && k.store.get('saved', null); return s?.game && Number.isFinite(s.score) ? s : null; };
   // A label too long for one line of its button gets smaller letters, down to 70%. Only then may it break. Gum Panic's wide letters need this.
@@ -423,7 +438,7 @@ export function mount(game, { onExit } = {}) {
     if (!played()) p.append(text('tag', game.tag), gap());
     else {
       p.append(gap()); // somebody new sees only the game and one big button
-      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), days = streakNow();
+      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), { days } = streak();
       top.append(text('', `Best ${best()}`, 'b'), text('', '', 'span'), text('', days > 1 ? `${days} day streak` : '', 'b'));
       card.prepend(top);
       p.append(card);
@@ -615,12 +630,11 @@ export function mount(game, { onExit } = {}) {
     if (!revived) k.store.set('games', played() + 1); // a second chance is still the same round
     { const a = adBook(); store.set('ads', { ...a, games: a.games + (revived ? 0 : 1), played: a.played + Math.round(lasted) }); lasted = 0; } // every round counts, wherever the player goes from here
     if (!isDaily) k.store.set('deepest', Math.max(number(k.store.get('deepest', 0)), stageNo));
-    const firstToday = k.store.get('streak', null)?.last !== dayNumber();
-    k.store.set('streak', nextStreak(k.store.get('streak', null), dayNumber()));
+    const firstToday = markDay(true), row = streak();
     k.peak('score', score);
     // Paid out at once: whoever leaves before the result screen has earned it too.
-    const r = finish(prog, game.goals, run, score, game.par, firstToday ? 20 * Math.min(streakNow(), 5) : 0);
-    r.coins = Math.max(3, coinsFor(score - paid, game.par, stageNo)); r.gift = firstToday ? streakCoins(streakNow()) : 0;
+    const r = finish(prog, game.goals, run, score, game.par, firstToday ? 20 * Math.min(row.days, 5) : 0);
+    r.coins = Math.max(3, coinsFor(score - paid, game.par, stageNo)); r.gift = firstToday ? streakCoins(row.days) : 0; r.row = row;
     prog = r.state; coins += r.coins + r.gift; paid = score;
     k.store.set('progress', prog); k.store.set('coins', coins); k.store.set('saved', null);
     native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
@@ -634,7 +648,7 @@ export function mount(game, { onExit } = {}) {
     p.classList.toggle('best', !!(record && old));
     const card = goalCard(r.now, r.gained), purse = text('coins', '', 'div'), opened = game.boosts.filter((b) => (b.at || 1) > prog.level - r.levels && (b.at || 1) <= prog.level && (b.at || 1) > 1);
     const sum = text('', '', 'span'), total = () => `You have ${coins}`;
-    sum.append(coin(), `+${r.coins + r.gift}`, text('', r.gift ? `${r.gift} ${streakNow() > 1 ? `for day ${streakNow()} in a row` : 'as a daily gift'}` : total(), 'small'));
+    sum.append(coin(), `+${r.coins + r.gift}`, text('', r.gift ? r.row.saved ? `Streak saved: ${r.row.days} days` : `${r.gift} ${r.row.days > 1 ? `for day ${r.row.days} in a row` : 'as a daily gift'}` : total(), 'small'));
     purse.append(sum);
     setTimeout(() => { if (!gone && state === 'over') sfx.coin(); }, 420);
     if (r.coins > 9 && native.rewardedReady()) {
