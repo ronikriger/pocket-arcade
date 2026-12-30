@@ -798,7 +798,7 @@ WHOLE = {"include": ",".join(LINKS), "limit[relatedApps]": 50, "limit[supportedT
 def plain(value):
     """For comparing: Apple may write dates in its own time zone and lists in its own order, and leave out what is false."""
     if isinstance(value, list):
-        return sorted(value)
+        return sorted(str(v).upper() for v in value)  # Apple turns en-US into EN-US
     if isinstance(value, str) and re.match(r"\d{4}-\d\d-\d\dT", value):
         return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
     return value.replace("\r\n", "\n").strip() if isinstance(value, str) else value or None
