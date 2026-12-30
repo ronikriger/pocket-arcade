@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loop the Sheep: play today's run in your browser</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Draw a loop around the sheep and never around the wolf. Today's run is the same for everybody. Free, no sign-up, on any phone or computer.">
+<link rel="canonical" href="https://pocket-arcade-games.web.app/sheep/">
+<meta name="theme-color" content="#a5d64c">
+<!-- Safari on an iPhone shows its own App Store banner for this. -->
+<meta name="apple-itunes-app" content="app-id=6851389749">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pocket Arcade">
+<meta property="og:title" content="Loop the Sheep: can you beat this run?">
+<meta property="og:description" content="Catch the flock with one finger and mind the wolf. Opens in your browser, no sign-up.">
+<meta property="og:url" content="https://pocket-arcade-games.web.app/sheep/">
+<meta property="og:image" content="https://pocket-arcade-games.web.app/sheep/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A rope closes around seven sheep. A wolf watches from outside.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/sheep/icon.png">
+<link rel="apple-touch-icon" href="/sheep/touch.png">
+<script type="application/ld+json">{{data}}</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #a5d64c; }
+  body { overflow: hidden; }
+  body.front .pa .home, body.front .pa .corner { display: none; }
+  @media (min-width: 640px) { body .pa { background: repeating-linear-gradient(107deg, #9acb45 0 90px, #92c43e 90px 180px); } body .pa .stage { box-shadow: 0 0 50px rgba(33, 52, 12, .3); } }
+  .pa .web { font: 600 15px/1.35 ui-rounded, system-ui, sans-serif; margin-top: 12px; max-width: 20em; text-wrap: balance; }
+  .pa a.btn { display: grid; place-items: center; text-decoration: none; }
+  #front { position: fixed; inset: 0; z-index: 5; overflow: hidden auto; overscroll-behavior: contain; color: #21340c; font: 17px/1.5 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  #front * { box-sizing: border-box; margin: 0; }
+  .first { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; text-align: center; padding: calc(env(safe-area-inset-top, 0px) + 3.5vh) 22px calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  #front h1 { font: 400 min(62px, 15.5vw, 11vh)/.95 Chewy, ui-rounded, system-ui, sans-serif; }
+  #front h1 span { display: block; margin-top: 8px; font: 700 min(17px, 2.9vh)/1.35 ui-rounded, system-ui, sans-serif; }
+  #hello { font: 400 min(25px, 4vh)/1.2 Chewy, ui-rounded, system-ui, sans-serif; max-width: 15em; text-wrap: balance; }
+  .hole { flex: 1; min-height: 190px; }
+  #go { font: 400 28px/1 Chewy, ui-rounded, system-ui, sans-serif; width: 100%; max-width: 300px; min-height: 64px; border: 0; border-radius: 22px; background: #ff6b1a; color: #fff; box-shadow: 0 5px 0 #b84100; cursor: pointer; touch-action: manipulation; }
+  #front #go { margin-top: 14px; }
+  #go:active { transform: translateY(4px); box-shadow: 0 1px 0 #b84100; }
+  #front #small { font-size: 15px; font-weight: 600; margin-top: 12px; }
+  .down { color: inherit; font-size: 15px; font-weight: 600; padding: 10px 14px; }
+  #front :focus-visible { outline: 3px solid #21340c; outline-offset: 3px; }
+  .about { background: #fffbe9; padding: 40px 22px calc(env(safe-area-inset-bottom, 0px) + 32px); }
+  #front .about div { max-width: 620px; margin: 0 auto; }
+  #front .about h2 { font: 400 28px/1.1 Chewy, ui-rounded, system-ui, sans-serif; margin: 30px 0 8px; }
+  #front .about h2:first-child { margin-top: 0; }
+  #front .about p + p { margin-top: 10px; }
+  .about a { color: inherit; }
+  #front .about footer { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 34px; padding-top: 16px; border-top: 2px solid #21340c; font-size: 16px; }
+</style>
+</head>
+<body class="front">
+<main id="front">
+  <section class="first">
+    <h1>Loop the Sheep <span>Play today's run in your browser</span></h1>
+    <div class="hole" id="hole"></div>
+    <p id="hello">Everybody gets the same sheep today. How many can you catch?</p>
+    <button id="go">Play</button>
+    <p id="small">Free. No sign-up, no ads.</p>
+    <a class="down" href="#how">How it goes</a>
+  </section>
+  <section class="about" id="how"><div>
+    <h2>How it goes</h2>
+    <p>Draw a loop around the sheep with your finger or the mouse, and every sheep inside is yours. The more you catch in one loop, the more each of them is worth: one sheep brings 1 point, six at once bring 36. But don't wait too long, and never loop a wolf.</p>
+    <p>Every day of a run brings something else: a UFO that wants your sheep, a thunderstorm in which you see the flock only when lightning strikes, or a rope that burns away behind your finger.</p>
+    <h2>The same run for everybody</h2>
+    <p>Today's run has the same days in the same order for everybody, in the browser and in the app. You have three tries, and at midnight there is a new one. Send your result to a friend, and the link opens the very run you had.</p>
+    <h2>The app for iPhone</h2>
+    <p>Loop the Sheep is also a <a href="https://apps.apple.com/app/id6851389749">free app for iPhone</a>, paid for by ads. It has rankings in Game Center and works without a connection. It isn't in the App Stores of the European Union and mainland China. Here in the browser the game is free everywhere.</p>
+    <footer>
+      <a href="/">All games</a>
+      <a href="/press/">Press</a>
+      <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md">Privacy</a>
+      <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md">Help</a>
+    </footer>
+  </div></section>
+</main>
+{{script}}
+</body>
+</html>

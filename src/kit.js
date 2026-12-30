@@ -75,7 +75,7 @@ export function nextStreak(saved, today) {
 }
 
 let ac;
-const wakeAudio = () => {
+export const wakeAudio = () => {
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume()?.catch?.(() => {}); } catch { /* no sound here */ }
 };
 // After a call or another app, iOS sometimes says the sound is running and plays nothing. Stopping and starting it ourselves prevents that.
@@ -199,7 +199,8 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 };
 
-export function mount(game, { onExit } = {}) {
+// `web`: the version in the browser (src/web.js). It has no ads, says some things in its own words, and can play a friend's run of another day.
+export function mount(game, { onExit, web } = {}) {
   const key = (name) => `${game.id}.${name}`;
   const news = game.news || 'a new run is ready'; // what the daily reminder says
   const modes = game.modes || [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's run", seeded: true }];
@@ -227,17 +228,19 @@ export function mount(game, { onExit } = {}) {
   let stars = null; // Apple's question for stars, as long as it may still come
   let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1, weekend = null;
+  let runDay = dayNumber(), theirs = false; // which day's run is being played. A run that goes on after midnight stays the same; theirs: a friend's, of another day
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
   let prog = repair(store.get(key('progress'), null), game.goals), album = amounts(store.get(key('album'), {}), game.album || [], 99999), found = []; // found: whom this round has brought into the album
 
   const k = {
     W, H: 780, top: 100, rand: Math.random, store: { get: (n, f) => store.get(key(n), f), set: (n, v) => store.set(key(n), v) },
     // In today's run everyone gets the same, in every other round it's new. One die for each thing: what a player does with one never changes another.
-    dice: (what) => (fixed() ? rng(seedOf(`${game.id} ${dayNumber()} ${what}`)) : Math.random),
+    dice: (what) => (fixed() ? rng(seedOf(`${game.id} ${runDay} ${what}`)) : Math.random),
     sfx, calm, get newbie() { return number(store.get(key('games'), 0)) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; },
     // On the home screen: the free space between the title and the buttons, for the picture.
     get slot() {
       if (slot) return slot;
+      const hole = web?.hole(); if (hole) return (slot = { y: (hole.y + hole.h / 2) / scale, h: hole.h / scale });
       const above = ($('.home .tag') || $('.home h1'))?.getBoundingClientRect(), below = $('.home .gap')?.getBoundingClientRect();
       if (!above?.height || !below) return { y: k.H * 0.5, h: 340 };
       const y0 = above.bottom / scale + 10, y1 = below.bottom / scale - 8;
@@ -383,7 +386,8 @@ export function mount(game, { onExit } = {}) {
   const text = (cls, t, tag = 'p') => Object.assign(document.createElement(tag), { className: cls, textContent: t });
   const gap = () => text('gap', '', 'div');
   const best = (m = mode) => number(k.store.get(`best.${m}`, 0)), played = () => number(k.store.get('games', 0));
-  const today = (name) => { const t = k.store.get(name, null); return t && t.day === dayNumber() ? { ...t, score: number(t.score) } : null; };
+  const today = (name, day = dayNumber()) => { const t = k.store.get(name, null); return t && t.day === day ? { ...t, score: number(t.score) } : null; };
+  const book = () => (theirs ? 'friend' : 'today'); // a friend's run takes nothing away from today's
   const streakNow = () => { const s = k.store.get('streak', null); return s?.last >= dayNumber() - 1 ? number(s.count) : 0; };
   // A round that was left in the middle, in a game that can keep one.
   const waiting = () => { const s = g.load && k.store.get('saved', null); return s?.game && Number.isFinite(s.score) ? s : null; };
@@ -457,6 +461,7 @@ export function mount(game, { onExit } = {}) {
       b.textContent = on && ok ? 'Reminder on' : 'Remind me';
       toast(!on ? 'Reminder off' : ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings');
     });
+    if (web?.store) link('iPhone app', () => { location.href = web.store; });
     link('Privacy', privacyPage);
     p.append(row);
     show('home');
@@ -544,7 +549,7 @@ export function mount(game, { onExit } = {}) {
   }
 
   function privacyPage() {
-    const parts = [text('', 'Privacy', 'h1'), text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')];
+    const parts = [text('', 'Privacy', 'h1'), ...(web ? web.privacy.map((x) => text('long', x)) : [text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')])];
     parts.push(gap(), button('Read the full policy', () => native.openLink('https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md'), true));
     if (native.privacyChoices()) parts.push(button('Ad choices', () => askAboutAds((yes) => { native.changeChoice(yes); privacyPage(); }), true));
     $('.page').replaceChildren(...parts, button('Done', home));
@@ -567,8 +572,9 @@ export function mount(game, { onExit } = {}) {
     });
   }
 
-  function play(m, saved, first = false) {
-    if (modes.find((x) => x.id === m)?.seeded) { if (!triesLeft()) m = modes[0].id; else useTry(1); }
+  function play(m, saved, first = false, day = dayNumber()) {
+    runDay = day; theirs = day !== dayNumber();
+    if (!theirs && modes.find((x) => x.id === m)?.seeded) { if (!triesLeft()) m = modes[0].id; else useTry(1); }
     $('.toast')?.remove();
     mode = m; picking = null;
     revived = false; stars = null;
@@ -582,7 +588,7 @@ export function mount(game, { onExit } = {}) {
     if (saved) {
       try { g.load(saved.game); k.setScore(number(saved.score)); revived = !!saved.revived; } catch { k.store.set('saved', null); play(m); return; } // a round from an older version that no longer fits
     }
-    before = now().seeded ? today('today')?.score || 0 : best(m);
+    before = now().seeded ? today(book(), runDay)?.score || 0 : best(m);
     topped = score > before; // a continued round that already has the record
     k.store.set('saved', null);
     $('.hud').hidden = false;
@@ -592,18 +598,20 @@ export function mount(game, { onExit } = {}) {
     const from = m === 'main' && !saved && !first ? headStart() : 1;
     if (from > 1) { stageNo = from - 1; said = null; g.jump(from, true); if (state === 'play') { stageNo = from - 1; pops = []; k.stage(said?.[0] || `Head start: ${game.unit} ${from}`, said?.[1] || 'Because you know the beginning', true); } } // a head start begins with a boost, and says what is waiting there
     if (saved && Array.isArray(saved.pick)) choose(String(saved.pick[0]), String(saved.pick[1])); // left while choosing: the boost is still theirs
-    if (now().seeded) pops.push({ x: W / 2, y: k.H * 0.4, text: "Today's run", color: theme.ink, size: 30, life: 1.6 });
+    if (now().seeded) pops.push({ x: W / 2, y: k.H * 0.4, text: theirs ? "Your friend's run" : "Today's run", color: theme.ink, size: 30, life: 1.6 });
   }
 
   // Good players don't have to sit through the easy beginning again: they start at a third of their deepest stage.
   const headStart = () => { const d = number(k.store.get('deepest', 0)), at = Math.min(Math.ceil(d / 3), 8); return d < 5 ? 1 : game.startAt?.(at) ?? at; };
   const TRIES = 3; // for the daily run, so that it can't be learned by heart
-  const useTry = (n) => k.store.set('tries', { day: dayNumber(), used: TRIES - triesLeft() + n });
+  const useTry = (n) => !theirs && k.store.set('tries', { day: dayNumber(), used: TRIES - triesLeft() + n });
   const triesLeft = () => { const t = k.store.get('tries', null); return t?.day === dayNumber() ? Math.max(0, TRIES - number(t.used)) : TRIES; };
+
+  const again = () => play(mode, null, false, theirs ? runDay : dayNumber());
 
   // From here on the score counts, whatever happens to the app.
   function bank() {
-    if (now().seeded) k.store.set('today', { day: dayNumber(), score: Math.max(today('today')?.score || 0, score) });
+    if (now().seeded) k.store.set(book(), { day: runDay, score: Math.max(today(book(), runDay)?.score || 0, score) });
     else if (!now().daily) k.store.set(`best.${mode}`, Math.max(best(), score));
   }
   let paid = 0; // the part of the score that has been paid out in coins, when a round goes on after a second chance
@@ -628,7 +636,7 @@ export function mount(game, { onExit } = {}) {
   }
 
   function results({ r, note, cause, canRevive, isDaily, seeded, record, old, shareText }) {
-    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
+    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && canEarn();
     const unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
     if (r.levels || (record && old)) setTimeout(() => { if (!gone && state === 'over') { sfx.win(); native.haptic('success'); rain(record && old ? 110 : 50); } }, 600);
     p.classList.toggle('best', !!(record && old));
@@ -637,7 +645,7 @@ export function mount(game, { onExit } = {}) {
     sum.append(coin(), `+${r.coins + r.gift}`, text('', r.gift ? `${r.gift} ${streakNow() > 1 ? `for day ${streakNow()} in a row` : 'as a daily gift'}` : total(), 'small'));
     purse.append(sum);
     setTimeout(() => { if (!gone && state === 'over') sfx.coin(); }, 420);
-    if (r.coins > 9 && native.rewardedReady()) {
+    if (r.coins > 9 && canEarn()) {
       const b = document.createElement('button');
       b.textContent = 'Double (ad)';
       b.onclick = async () => {
@@ -653,7 +661,7 @@ export function mount(game, { onExit } = {}) {
     if (record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
     const line = isDaily ? '' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
-    p.replaceChildren(big, text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
+    p.replaceChildren(big, text('cause', cause), text('note', [web?.verdict({ score, old, record, seeded, day: runDay }) || line, note].filter(Boolean).join('\n')), gap(), card);
     if (offer) {
       p.append(button('Keep going (ad)', async (b) => {
         if (!(await watched()) || state !== 'over' || gone) return;
@@ -668,7 +676,8 @@ export function mount(game, { onExit } = {}) {
         freeze = 0.5;
       }, 'go'));
     }
-    if (isDaily) p.append(button('Share', (b) => share(shareText, b)), button('Done', home, true));
+    if (web) web.ending(p, { score, seeded, day: runDay, left: theirs ? Infinity : triesLeft(), again, button, send: (b) => share('', b) });
+    else if (isDaily) p.append(button('Share', (b) => share(shareText, b)), button('Done', home, true));
     else {
       p.append(button(seeded ? (triesLeft() ? `Again (${triesLeft()} left today)` : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone && state === 'over') play(mode); }));
       if (seeded && !triesLeft() && native.isNative && !k.store.get('remind', false)) p.append(button('Remind me tomorrow', async (b) => { b.disabled = true; const ok = await native.remind(true, game.name, news); k.store.set('remind', ok); toast(ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings'); if (ok) b.remove(); else b.disabled = false; }, true));
@@ -683,6 +692,7 @@ export function mount(game, { onExit } = {}) {
     setTimeout(() => { p.style.pointerEvents = ''; }, 1000);
   }
 
+  const canEarn = () => !web && native.rewardedReady();
   // While an ad is on its way or on the screen, nothing else reacts.
   async function during(ad) { root.classList.add('busy'); try { await stars; return await ad(toast); } finally { root.classList.remove('busy'); } }
   // An ad by choice. Afterwards there's peace for a while, too.
@@ -696,13 +706,14 @@ export function mount(game, { onExit } = {}) {
   const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played), took: number(a?.took) }; }; // what has been played since the last ad, and how long that was
   const noteAd = (what) => store.set('ads', { ...adBook(), at: Date.now(), ...what }); // already when it comes up: whoever quits the game out of a long one isn't met by the next
   async function maybeAd() {
-    if (stars) return; // whoever was just asked for stars gets the ad after the next round
+    if (stars || web) return; // whoever was just asked for stars gets the ad after the next round
     const a = adBook(), begin = { games: 0, played: 0 };
     if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played, lastAd: a.took }) && (await during((say) => native.interstitial(say, () => noteAd({ ...begin, took: 0 }))))) noteAd({ ...begin, took: native.adTook() });
   }
 
   async function share(message, b) {
-    const how = await native.share(message);
+    const mine = state === 'home' ? today('today') : { score, day: now().seeded && runDay, stage: stageNo };
+    const how = await native.share(web ? web.line(mine) : message);
     if (how === 'copied') { const was = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = was; }, 1200); }
     if (how === 'failed') toast(message);
   }
@@ -726,7 +737,7 @@ export function mount(game, { onExit } = {}) {
     if (state !== 'play') return; // letting go can end the round
     state = 'paused'; ready = false;
     const p = $('.paused'), two = text('two', '', 'div'), { seeded, daily } = now(), stays = !(score > 0) || keeps() || daily, ask = score > 0 ? sure : (label, run) => button(label, run, true);
-    if (!daily && (!seeded || triesLeft())) two.append(ask(seeded ? `Again (${triesLeft()} left)` : 'Start over', startOver));
+    if (!daily && (!seeded || theirs || triesLeft())) two.append(ask(seeded && !theirs ? `Again (${triesLeft()} left)` : 'Start over', startOver));
     two.append(stays ? button('Home', leave, true) : sure('End round', leave));
     p.replaceChildren(gap(), text('', 'Paused', 'h1'), text('tag', score > 0 ? `${score} so far` : game.hint || game.tag), gap());
     if (played()) p.append(goalCard(goalsNow(prog, game.goals, run)));
@@ -745,9 +756,8 @@ export function mount(game, { onExit } = {}) {
   // A new round from the pause. The old one counts, as it does for whoever leaves.
   function startOver() {
     if (state !== 'paused') return;
-    const again = mode;
     if (score > 0) end({ cause: 'You stopped here', canRevive: false, quick: true }); else if (now().seeded) useTry(-1);
-    play(again);
+    again();
   }
   // What can't be taken back asks once more, on the button itself.
   const sure = (label, run) => {
@@ -780,7 +790,7 @@ export function mount(game, { onExit } = {}) {
 
   // iOS drops the click of a tap when the next touch follows quickly, and somebody in a hurry stands before a dead button.
   // So a button answers as soon as the finger lifts, and the phone's own click, if it still comes, is ignored.
-  const tappable = (el) => el?.closest?.('button');
+  const tappable = (el) => el?.closest?.('button,a[href]');
   let pressed = null, answered = -1e9;
   root.addEventListener('pointerdown', (e) => { pressed = e.pointerType === 'mouse' ? null : tappable(e.target); });
   root.addEventListener('pointercancel', () => { pressed = null; });
@@ -891,7 +901,7 @@ export function mount(game, { onExit } = {}) {
     ask: () => askAboutAds(),
   });
   return {
-    k, g, get state() { return state; }, play, home,
+    k, g, get state() { return state; }, play, home, pause, leave, today: () => ({ score: today('today')?.score || 0, left: triesLeft() }),
     destroy() {
       save();
       gone = true;
