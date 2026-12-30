@@ -150,6 +150,7 @@ export default {
       if ((starT -= dt) > 0) return; starT = 4.2; const some = balls.filter((b) => b.t >= 0 && b.t < now.want && b.age > 1); if (!some.length) return;
       star = { to: some[Math.floor(sky() * some.length)], t: 0 }; k.sfx.whoosh();
     }
+    const fine = (v) => Math.round(v * 1000) / 1000;
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
       reset() {
@@ -159,8 +160,17 @@ export default {
         if (!k.playing) [[4, 0, 6], [2, -62, 18], [3, 58, -34], [1, -30, -52], [0, 42, 42], [5, -52, 88]].forEach(([t, x, y]) => balls.push(ball(t, x, y)));
         else begin(1);
       },
-      save: () => ({ b: balls.filter((b) => !b.gone).map((b) => [b.t, Math.round(b.x), Math.round(b.y), b.ice]), held, next, heldIce, nightNo, got, shots, calm, plan: plan.slice(nightNo, nightNo + 40) }),
-      load(d) { balls = d.b.map(([t, x, y, ice]) => ({ ...ball(t, x, y), ice })); ({ held, next, heldIce, nightNo, got, shots } = d); heat = 1; star = null; if (Array.isArray(d.plan)) d.plan.forEach((x, i) => { plan[nightNo + i] = [].concat(x).filter((q) => NIGHTS[q]); }); tune(); calm = d.calm > 0 ? d.calm : now.calm; ring = now.ring; label(); k.tone(dark() ? '#ffffff' : ''); },
+      // Exactly this moment: also how long somebody has been out in the cold, how fast everyone is, and how much fire is left. Otherwise leaving would be a way out.
+      save: () => ({ b: balls.filter((b) => !b.gone).map((b) => [b.t, fine(b.x), fine(b.y), b.ice, fine(b.vx), fine(b.vy), fine(b.a), fine(b.age), fine(b.out), !!b.sent]), held, next, heldIce, nextIce, nightNo, got, shots, calm,
+        aim: fine(aim), heat: fine(heat), ring: fine(ring), gustT: fine(gustT), starT: star ? 0 : fine(starT), time: fine(time), fire: [fine(fx), fine(fy)], cool: Math.max(0, fine(cool)), chain, chainT: Math.max(0, fine(chainT)), aimed, tracks: tracks.map(fine), plan: plan.slice(nightNo, nightNo + 40) }),
+      load(d) { // versions before 2.1 kept less: what is missing starts afresh
+        const n = (v, otherwise) => { if (v === undefined && otherwise !== undefined) return otherwise; if (!Number.isFinite(v)) throw new Error('not a number'); return v; }, animal = (t) => { if (!KIND[t]) throw new Error('no such animal'); return t; };
+        balls = d.b.map(([t, x, y, ice, vx, vy, turn, age, out, sent]) => ({ ...ball(t === SNOW || t === GUEST ? t : animal(t), n(x), n(y), n(vx, 0), n(vy, 0)), ice: !!ice, a: n(turn, 0), age: n(age, 0), out: n(out, 0), ...(sent ? { sent } : {}) }));
+        held = animal(d.held); next = animal(d.next); heldIce = !!d.heldIce; nextIce = !!d.nextIce; nightNo = Math.max(1, Math.floor(n(d.nightNo))); got = n(d.got); shots = n(d.shots); star = null;
+        if (Array.isArray(d.plan)) d.plan.forEach((x, i) => { plan[nightNo + i] = [].concat(x).filter((q) => NIGHTS[q]); });
+        tune(); calm = d.calm > 0 ? n(d.calm) : now.calm; heat = clamp(n(d.heat, 1), 0, 1); ring = n(d.ring, now.ring); gustT = n(d.gustT, now.gust); starT = n(d.starT, 3); time = n(d.time, 0); [fx, fy] = (d.fire || [0, 0]).map((v) => n(v)); cool = n(d.cool, 0); chain = n(d.chain, 0); chainT = n(d.chainT, 0); aimed = n(d.aimed, 0); tracks = (d.tracks || []).map((v) => n(v)); aim = n(d.aim, aim);
+        label(); k.tone(dark() ? '#ffffff' : '');
+      },
       boosted(id) {
         tune();
         if (id === 'tidy') balls = balls.filter((b) => { if (b.t > 1 || b.t === GUEST) return true; k.burst(cx + b.x, cy() + b.y, '#fff', 6); return false; });

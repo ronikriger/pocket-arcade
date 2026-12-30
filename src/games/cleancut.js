@@ -1,6 +1,6 @@
 // Clean Cut: one swipe, exactly the right size. Every five cuts bring another surprise; five shapes a day are the same for everyone.
 import font from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2';
-import { TAU, W, clamp, dayNumber } from '../kit.js';
+import { TAU, W, clamp } from '../kit.js';
 import { deck, listed, mix } from '../deck.js';
 
 const DAILY = 5;
@@ -150,7 +150,7 @@ export default {
     let slash = null, tries, r, n, shape, other, plus, rest = null, color, st, t, line, halves, marks, spin, angle, dead, why, twist = [], share, nails, streak, left, dx = 0, clock = 0, card = null, kind = 0, ideal = null, plan = [], coming = () => [];
     const calm = () => 1 - k.has('slow') * 0.35;
     // Today's five can be left and taken up again: what has been cut is kept.
-    const kept = () => { const was = k.store.get('five', null); return was?.day === dayNumber() && Array.isArray(was.marks) ? was.marks.filter(Number.isFinite).slice(0, DAILY - 1) : []; };
+    const kept = () => { const was = k.store.get('five', null); return was?.day === k.day && Array.isArray(was.marks) ? was.marks.filter(Number.isFinite).slice(0, DAILY - 1) : []; };
     const cy = () => (k.home ? k.slot.y : k.H * 0.54);
     const has = (x) => twist.includes(x);
     function deal() { // which surprises this round brings
@@ -201,7 +201,7 @@ export default {
       rest = null;
       if (tries > 0 && k.mode !== 'daily') { tries--; streak = 0; st = 'cut'; t = 0; k.sfx.thud(); k.buzz('medium'); k.pop(W / 2, cy() - 170, 'Free miss used', '#ffd23f', 22); k.pop(W / 2, cy() - 204, text, '#fff', 28); return; }
       dead = true; why = text; streak = 0; st = 'cut'; t = 0; k.sfx.fail(); k.buzz('error'); k.shake(8); k.pop(W / 2, cy() - 190, text, '#fff', 32); }
-    const mark = (v) => { marks.push(v); k.store.set('five', { day: dayNumber(), marks }); };
+    const mark = (v) => { marks.push(v); k.store.set('five', { day: k.day, marks }); };
     function cut(a, b) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
       const done = sheets().map(({ p, plus: twice }) => { const [one, two] = [1, -1].map((s) => side(p, a, b, s)), [dark, dark2] = [1, -1].map((s) => twice && side(twice, a, b, s)), A = area(one) + (dark ? area(dark) : 0), B = area(two) + (dark2 ? area(dark2) : 0), pc = (A / (A + B)) * 100; return { pc, off: Math.min(Math.abs(pc - share), Math.abs(100 - pc - share)), halves: [{ p: one, dark, nx, ny, pc }, { p: two, dark: dark2, nx: -nx, ny: -ny, pc: 100 - pc }] }; });
@@ -251,7 +251,7 @@ export default {
           if (dead) { k.over({ cause: why, note: halves?.length > 1 ? `Wanted ${Math.round(share)} / ${100 - Math.round(share)}, got ${Math.min(halves[0].pc, halves[1].pc).toFixed(1)} / ${Math.max(halves[0].pc, halves[1].pc).toFixed(1)}` : '' }); return; }
           if (k.mode === 'daily' && n >= DAILY) {
             const squares = marks.map((v) => (v >= 97 ? '🟩' : v >= 85 ? '🟨' : v >= 60 ? '🟧' : '🟥')).join('');
-            k.over({ note: `out of 500\n${squares}\nNew shapes tomorrow`, share: `Clean Cut ${dayNumber()}: ${k.score}/500 ${squares}` });
+            k.over({ note: `out of 500\n${squares}\nNew shapes tomorrow`, share: `Clean Cut ${k.day}: ${k.score}/500 ${squares}` });
           } else fresh();
         }
       },
