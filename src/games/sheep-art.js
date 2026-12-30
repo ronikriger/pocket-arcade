@@ -6,7 +6,12 @@ const oval = (c, x, y, w, h, col, turn = 0) => { c.fillStyle = col; c.beginPath(
 const line = (c, col, width, ...points) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); points.forEach((p, i) => (i ? (p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p)) : c.moveTo(...p))); c.stroke(); };
 const form = (c, col, ...points) => { c.fillStyle = col; c.beginPath(); points.forEach((p, i) => (i ? (p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p)) : c.moveTo(...p))); c.fill(); };
 
-// One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it.
+const bow = (c, x, y, col, knot) => { oval(c, x - 4, y - 1, 4.4, 3, col, 0.3); oval(c, x + 4, y - 1, 4.4, 3, col, -0.3); dot(c, x, y, 2, knot); };
+const face = (c, wool, skin) => { oval(c, 14, -5, 6.5, 8, skin, 0.3); oval(c, 9, -9, 5, 2.6, skin, 0.5); dot(c, 11, -12, 4.5, wool); };
+const twin = (c, col, knot) => { dot(c, 14, -5, 7.5, '#fff'); c.translate(7, -7); face(c, '#fff', '#3a3548'); eye(c, 2.1); bow(c, 10, -16, col, knot); }; // on a neck of its own, or the two on one body look like a panda
+const eye = (c, r, col = '#fff') => { dot(c, 16, -6, r, col); dot(c, 16 + r * 0.29, -5.8, r * 0.52, '#111'); };
+
+// One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it, rear: what sits at its other end, bare: without the usual head.
 // Everything it wears gets the time and may move a little.
 export const RARE = {
   plain: { head(c) { for (const [x, y, col] of [[5, -14, '#ff7eb6'], [11, -17, '#fff'], [17, -14, '#ffb347']]) { for (let i = 0; i < 5; i++) dot(c, x + Math.cos(i * 1.257) * 2.5, y + Math.sin(i * 1.257) * 2.5, 2.1, col); dot(c, x, y, 1.6, '#ffd23f'); } } },
@@ -29,6 +34,12 @@ export const RARE = {
   party: { body(c) { for (const [x, y, a, col] of [[-12, -4, 0.5, '#ff3d8b'], [-5, -10, -0.6, '#2f86f0'], [-6, 0, 1, '#1fb58f'], [2, -5, 0.2, '#ffb000'], [-13, 4, -0.4, '#7a5cff'], [3, 5, 0.8, '#ff3d8b']]) line(c, col, 2.3, [x, y], [x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6]); }, head(c, t) {
     form(c, '#7a3ff0', [4, -10], [11, -29], [21, -12], [12, -8.6, 4, -10]); line(c, '#ffd23f', 2.8, [6.9, -16], [13, -14.6, 17.6, -17.4]); line(c, '#ffd23f', 2.4, [9.2, -22.2], [12, -21.6, 14.4, -22.6]); dot(c, 11, -29, 3.4, '#ff3d8b');
     form(c, '#fff', [22.6, -5], [32.4, -5], [30.8, 9], [24.2, 9]); form(c, '#ffc928', [23.8, -1.4], [31.2, -1.4], [30, 7.8], [25, 7.8]); line(c, '#ff3d8b', 2, [27, 5], [28.6, -8], [31.4, -10]); for (const q of [0, 0.5]) { const u = (t * 0.7 + q) % 1; dot(c, 26 + q * 5, 6.4 - u * 6.4, 1, '#fff'); }
+  } },
+  twins: { bare: true, rear(c) { c.scale(-1, 1); twin(c, '#2f86f0', '#1b57a8'); }, head(c) { twin(c, '#ff3d8b', '#b3125a'); } },
+  tiny: { size: 0.6, head(c) {
+    line(c, '#7d4a1c', 7, [27, 6], [38, 19]); dot(c, 17, -8, 20, '#2f6fd6'); dot(c, 17, -8, 16, '#e4f6ff'); // the glass, and behind it the same face, but three times as big
+    c.save(); c.beginPath(); c.arc(17, -8, 16, 0, TAU); c.clip(); dot(c, 3, -14, 12, '#fff'); oval(c, 18, -4, 13, 16, '#3a3548', 0.3); dot(c, 13, -21, 9, '#fff'); dot(c, 22, -6, 6, '#fff'); dot(c, 23.6, -5.4, 3.3, '#111'); dot(c, 25, -7.2, 1.2, '#fff'); c.restore();
+    line(c, 'rgba(255,255,255,.95)', 2.6, [5, -12], [7, -18, 12, -20]);
   } },
 };
 
@@ -67,7 +78,7 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
   }
   const rare = o.kind === 'rare' ? RARE[o.id] || RARE.plain : null, fake = o.kind === 'fake', slip = fake && (time * 0.42 + (o.bold || 0)) % 1 < 0.24; // every now and then the wolf looks out
   const wool = rare?.wool || (o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : o.tint || '#ffffff'), skin = rare?.skin || (o.kind === 'black' ? '#d9cfe0' : '#3a3548'), w = step * 3;
-  const { asleep, lamb, big } = o, size = lamb ? 0.68 : big ? 1.9 : 1;
+  const { asleep, lamb, big } = o, size = lamb ? 0.68 : big ? 1.9 : rare?.size || 1;
   c.save(); if (size !== 1) { c.translate(0, 14); c.scale(size, size); c.translate(0, -14); }
   if (asleep) { const deep = Math.sin(time * 1.9 + (o.bold || 0)) * 0.025; c.translate(0, 15); c.scale(1.06 - deep, 0.84 + deep); c.translate(0, -15); } // lies flat and breathes
   if (rare?.back) part(0, () => rare.back(c, time));
@@ -77,16 +88,17 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
   if (rare?.boots) for (const x of [-7 + w, 7 - w]) { c.fillStyle = rare.boots; c.beginPath(); c.roundRect(x - 2.6, 10, 6.4, 5, 1.8); c.fill(); }
   for (const [x, y, r] of big ? HILL : WOOL) dot(c, x, y, r, wool);
   oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
+  if (rare?.rear) part(-14, () => rare.rear(c, time));
   if (rare?.body) part(0, () => rare.body(c, time));
   part(14, () => {
     if (asleep) { c.translate(16, 5); c.rotate(0.3); c.translate(-14, 5); } // the chin on its feet
     if (lamb || big) { const q = lamb ? 1.36 : 0.66; c.translate(big ? 17 : 13, big ? -3 : -6); c.scale(q, q); c.translate(-14, 5); }
     if (slip) { wolfHead('#4b5068'); for (const [x, y] of [[6, -11], [9, -2], [5, -6]]) dot(c, x, y, 5, wool); line(c, '#ff6f7d', 2.6, [24, -1], [25, 3]); return; }
-    oval(c, 14, -5, 6.5, 8, skin, 0.3); if (fake) form(c, '#4b5068', [7, -11], [7, -21], [13, -14]); else oval(c, 9, -9, 5, 2.6, skin, 0.5);
-    dot(c, 11, -12, 4.5, wool);
+    if (rare?.bare) { rare.head(c, time); return; }
+    if (fake) { oval(c, 14, -5, 6.5, 8, skin, 0.3); form(c, '#4b5068', [7, -11], [7, -21], [13, -14]); dot(c, 11, -12, 4.5, wool); } else face(c, wool, skin);
     if (asleep) line(c, o.kind === 'black' ? '#3a3548' : fake ? '#ffe14a' : '#fff', 1.7, [13.4, -5.6], [16, -2.6, 18.6, -5.4]);
     else if (lamb) { dot(c, 16, -5.6, 2.9, fake ? '#ffe14a' : '#fff'); dot(c, 16.7, -5.3, 1.8, '#111'); dot(c, 17.3, -6.1, 0.7, '#fff'); }
-    else if (o.id !== 'night') { dot(c, 16, -6, 2.1, fake ? '#ffe14a' : '#fff'); dot(c, 16.6, -5.8, 1.1, '#111'); }
+    else if (o.id !== 'night') eye(c, 2.1, fake ? '#ffe14a' : '#fff');
     rare?.head?.(c, time);
   });
   if (o.kind === 'gold' || o.id === 'gold') { const was = c.globalAlpha; c.globalAlpha = was * (0.5 + Math.sin(time * 10) * 0.4); dot(c, -8, -10, 2.4, '#fff'); dot(c, 4, 2, 1.8, '#fff'); c.globalAlpha = was; }
