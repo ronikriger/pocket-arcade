@@ -1,27 +1,27 @@
 // Loop the Sheep: draw a loop around as many sheep as you dare. Never around a wolf.
 import font from '@fontsource/chewy/files/chewy-latin-400-normal.woff2';
 import { TAU, W, backdrop, clamp, lookScale, rng, turnRound } from '../kit.js';
-import { deck, mix } from '../deck.js';
+import { deck, listed, mix } from '../deck.js';
 import { animal as paint, ufo as paintUfo, umbrella } from './sheep-art.js';
 
 export const DAY = 30; // seconds, on the first days
 // What a day can bring. how: the one line that explains it, label: what counts, when it isn't simply sheep, less: so many fewer to catch, time: so much more of it.
 export const TWISTS = {
-  black: { name: 'Black sheep', how: 'Only the black ones count', label: 'Black sheep only', less: 4, time: 1.4 },
-  night: { name: 'Lights out', how: 'You only see what’s near your finger', less: 3 },
-  ufo: { name: 'UFO!', how: 'Loop them before it takes them', less: 3 },
-  hedge: { name: 'Hedges', how: 'They tear your rope', less: 3 },
-  run: { name: 'Stampede!', how: 'Everybody runs the same way', less: 6, time: 1.35 },
-  ice: { name: 'Frozen over', how: 'Nobody can stop', less: 2 },
-  bull: { name: 'Bulls', how: 'They snap your rope', less: 2 },
-  fake: { name: 'Wolf in disguise', how: 'One sheep has a wolf’s tail', less: 2 },
-  storm: { name: 'Thunderstorm', how: 'Remember where they stood', less: 4, time: 1.25 },
-  fire: { name: 'Hot rope', how: 'It burns away behind you. Be quick', less: 3 },
-  exact: { name: 'Counting sheep', how: 'Only loops of exactly three count', label: 'Exactly three', less: 6, time: 1.5 },
-  pay: { name: 'Payback!', how: 'Today you loop the wolves', label: 'Wolves only', time: 1.1 },
-  flash: { name: 'Lightning round', how: 'Quick! Everything counts double', label: 'Everything counts double' },
-  rain: { name: 'Raining sheep', how: 'Quick! Catch them as they land', label: 'Catch them as they land' },
-  gold: { name: 'Gold rush', how: 'Quick! They’re all golden', label: 'All of them golden' },
+  black: { name: 'Black sheep', icon: '⚫', how: 'Only the black ones count', label: 'Black sheep only', less: 4, time: 1.4 },
+  night: { name: 'Lights out', icon: '🌙', how: 'You only see what’s near your finger', less: 3 },
+  ufo: { name: 'UFO!', icon: '🛸', how: 'Loop them before it takes them', less: 3 },
+  hedge: { name: 'Hedges', icon: '🌿', how: 'They tear your rope', less: 3 },
+  run: { name: 'Stampede!', icon: '💨', how: 'Everybody runs the same way', less: 6, time: 1.35 },
+  ice: { name: 'Frozen over', icon: '🧊', how: 'Nobody can stop', less: 2 },
+  bull: { name: 'Bulls', icon: '🐂', how: 'They snap your rope', less: 2 },
+  fake: { name: 'Wolf in disguise', icon: '🐺', how: 'One sheep has a wolf’s tail', less: 2 },
+  storm: { name: 'Thunderstorm', icon: '⛈️', how: 'Remember where they stood', less: 4, time: 1.25 },
+  fire: { name: 'Hot rope', icon: '🔥', how: 'It burns away behind you. Be quick', less: 3 },
+  exact: { name: 'Counting sheep', icon: '🔢', how: 'Only loops of exactly three count', label: 'Exactly three', less: 6, time: 1.5 },
+  pay: { name: 'Payback!', icon: '🥊', how: 'Today you loop the wolves', label: 'Wolves only', time: 1.1 },
+  flash: { name: 'Lightning round', icon: '⚡', how: 'Quick! Everything counts double', label: 'Everything counts double' },
+  rain: { name: 'Raining sheep', icon: '☔', how: 'Quick! Catch them as they land', label: 'Catch them as they land' },
+  gold: { name: 'Gold rush', icon: '🌟', how: 'Quick! They’re all golden', label: 'All of them golden' },
 };
 export const ORDER = ['black', 'night', 'ufo', 'hedge', 'fire', 'fake', 'ice', 'exact', 'bull', 'run', 'storm']; // as somebody new meets them, the hardest last
 export const BONUS = ['flash', 'rain', 'gold']; // ten seconds in which nothing can go wrong
@@ -84,6 +84,7 @@ export default {
   theme: { bg: '#a5d64c', ink: '#21340c', accent: '#ff6b1a', accentInk: '#ffffff', edge: '#b84100', soft: 'rgba(33,52,12,.16)', card: 'rgba(255,255,255,.62)', good: '#1b7a2f', r: '22px', veil: 'rgba(165,214,76,.88)', halo: 'rgba(255,255,255,.9)' },
   par: 300,
   unit: 'day',
+  preview: (dice) => listed(deal(dice('days')), TWISTS),
   startAt: (n) => (bonusDay(n) ? n - 1 : n), // a head start doesn't begin with a present
   goals: [ // new ones only at the end: what people have saved counts them by their place
     { stat: 'sheep', total: true, text: 'Loop {n} sheep', steps: [20, 60, 150, 300, 600] },

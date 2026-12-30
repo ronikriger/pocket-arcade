@@ -2,7 +2,7 @@
 // Every night asks for certain animals. They go home, the ring shrinks, and every night has a surprise of its own.
 import font from '@fontsource/grandstander/files/grandstander-latin-800-normal.woff2';
 import { TAU, W, clamp, rng } from '../kit.js';
-import { deck } from '../deck.js';
+import { deck, listed } from '../deck.js';
 
 export const R = [14, 19, 25, 32, 40, 49, 59, 70, 83], RING = 144, PULL = 950, SNOW = -1, GUEST = -2;
 export const rad = (b) => (b.t === SNOW ? 17 : b.t === GUEST ? 25 : R[b.t]);
@@ -17,16 +17,16 @@ export function night(n) {
 export const SPARE = [1.1, 0.02, 2];
 // What a night may bring. calm: how many animals it takes, compared with a quiet night, more: how many more it asks for.
 export const NIGHTS = {
-  aurora: { name: 'Northern lights', line: 'Every cuddle skips a size', calm: 0.6, more: 1 },
-  spin: { name: 'Whirlwind', line: 'It turns everything' },
-  camp: { name: 'Second fire', line: 'They run to the nearer one', calm: 1.5 },
-  meteor: { name: 'Shooting stars', line: 'Whoever is hit grows up', calm: 0.95, more: 1 },
-  roam: { name: 'Stubborn fire', line: 'It won’t stay put' },
-  penguin: { name: 'A visitor', line: 'Mind the penguin. It pushes', calm: 1.1 },
-  slide: { name: 'Slippery', line: 'They slide right across' },
-  embers: { name: 'Dying fire', line: 'Every cuddle feeds it', calm: 1.05 },
-  fog: { name: 'Fog', line: 'Only the fire shows who is there', calm: 1.15 },
-  gust: { name: 'Gusts', line: 'Hold tight!' },
+  aurora: { name: 'Northern lights', icon: '🌌', line: 'Every cuddle skips a size', calm: 0.6, more: 1 },
+  spin: { name: 'Whirlwind', icon: '🌀', line: 'It turns everything' },
+  camp: { name: 'Second fire', icon: '🏕️', line: 'They run to the nearer one', calm: 1.5 },
+  meteor: { name: 'Shooting stars', icon: '🌠', line: 'Whoever is hit grows up', calm: 0.95, more: 1 },
+  roam: { name: 'Stubborn fire', icon: '🔥', line: 'It won’t stay put' },
+  penguin: { name: 'A visitor', icon: '🐧', line: 'Mind the penguin. It pushes', calm: 1.1 },
+  slide: { name: 'Slippery', icon: '⛸️', line: 'They slide right across' },
+  embers: { name: 'Dying fire', icon: '🕯️', line: 'Every cuddle feeds it', calm: 1.05 },
+  fog: { name: 'Fog', icon: '🌫️', line: 'Only the fire shows who is there', calm: 1.15 },
+  gust: { name: 'Gusts', icon: '🌬️', line: 'Hold tight!' },
 };
 export const ORDER = Object.keys(NIGHTS); // as somebody new meets them
 const NOT = [['camp', 'roam'], ['embers', 'camp'], ['fog', 'penguin'], ['slide', 'gust'], ['aurora', 'meteor'], ['fog', 'camp']];
@@ -80,6 +80,7 @@ export default {
   theme: { bg: '#bfe3f2', ink: '#23395b', accent: '#e8432e', accentInk: '#ffffff', edge: '#a32414', soft: 'rgba(255,255,255,.7)', r: '24px', card: 'rgba(255,255,255,.68)', good: '#1b7a2f', veil: 'rgba(191,227,242,.88)' },
   par: 3000,
   unit: 'night',
+  preview: (dice) => listed(forecast(dice('nights')), NIGHTS),
   goals: [
     { stat: 'merges', total: true, text: 'Merge {n} times', steps: [25, 100, 300, 700, 1500] },
     { stat: 'night', text: 'Reach night {n}', steps: [2, 3, 4, 5, 6, 8, 10] },

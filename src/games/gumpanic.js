@@ -2,7 +2,7 @@
 // Tacks, hornets, tight boxes, jackpot levels and nine flavours of gum keep changing how greedy you can be.
 import font from '@fontsource/chango/files/chango-latin-400-normal.woff2';
 import { TAU, W, clamp, lookScale, turnRound } from '../kit.js';
-import { deck } from '../deck.js';
+import { deck, listed } from '../deck.js';
 
 export const queen = (lv) => lv % 10 === 0;
 export const jackpot = (lv) => lv % 10 === 5;
@@ -17,15 +17,15 @@ export const speed = (lv) => Math.min(140 + lv * 5, 250) + Math.max(0, lv - 16) 
 
 // Every flavour does something of its own. box: the colour of its box, gum: its own colours, where the taste asks for them, less: so much less to fill, because it's harder.
 export const FLAVORS = {
-  twin: { name: 'Twin gum', line: 'You blow two at once', box: '#ffd3e6', less: 9 },
-  helium: { name: 'Balloon gum', line: 'Bubbles float up', box: '#cfeaff' },
-  popping: { name: 'Popping candy', line: 'Let go near a wasp: boom!', box: '#ecd2ff' },
-  jar: { name: 'Round jar', line: 'No corners here', box: '#ccefd9', less: 9 },
-  sticky: { name: 'Sticky gum', line: 'Wasps get stuck on it', box: '#ffd59a' },
-  chili: { name: 'Chili gum', line: 'It grows twice as fast', box: '#ffc7ab', gum: ['#ff3b2f', '#ff6a2b', '#e0245e', '#ff8f1f'] },
-  ghost: { name: 'Ghost wasps', line: 'Now you see them, now you don’t', box: '#d3cdf0', less: 5 },
-  sour: { name: 'Sour gum', line: 'It shrinks again. Hurry!', box: '#eef6a4', less: 9, gum: ['#b7d92b', '#ffd91f', '#8fcf3a', '#ffe96b'] },
-  magnet: { name: 'Magnet gum', line: 'Tacks come rolling', box: '#d7deee', less: 8 },
+  twin: { name: 'Twin gum', icon: '👯', line: 'You blow two at once', box: '#ffd3e6', less: 9 },
+  helium: { name: 'Balloon gum', icon: '🎈', line: 'Bubbles float up', box: '#cfeaff' },
+  popping: { name: 'Popping candy', icon: '💥', line: 'Let go near a wasp: boom!', box: '#ecd2ff' },
+  jar: { name: 'Round jar', icon: '⭕', line: 'No corners here', box: '#ccefd9', less: 9 },
+  sticky: { name: 'Sticky gum', icon: '🍯', line: 'Wasps get stuck on it', box: '#ffd59a' },
+  chili: { name: 'Chili gum', icon: '🌶️', line: 'It grows twice as fast', box: '#ffc7ab', gum: ['#ff3b2f', '#ff6a2b', '#e0245e', '#ff8f1f'] },
+  ghost: { name: 'Ghost wasps', icon: '👻', line: 'Now you see them, now you don’t', box: '#d3cdf0', less: 5 },
+  sour: { name: 'Sour gum', icon: '🍋', line: 'It shrinks again. Hurry!', box: '#eef6a4', less: 9, gum: ['#b7d92b', '#ffd91f', '#8fcf3a', '#ffe96b'] },
+  magnet: { name: 'Magnet gum', icon: '🧲', line: 'Tacks come rolling', box: '#d7deee', less: 8 },
 };
 export const ORDER = Object.keys(FLAVORS); // as somebody new meets them
 const NOT = [['popping', 'sticky'], ['sour', 'helium'], ['twin', 'magnet'], ['chili', 'twin'], ['ghost', 'magnet']];
@@ -68,6 +68,7 @@ export default {
   theme: { bg: '#fff0c9', ink: '#4a1942', accent: '#ff3d8b', accentInk: '#ffffff', edge: '#b81d5f', soft: 'rgba(74,25,66,.12)', r: '31px', card: 'rgba(255,255,255,.72)', good: '#1b7a2f', veil: 'rgba(255,240,201,.9)' },
   par: 1500,
   unit: 'level',
+  preview: (dice) => listed(menu(dice('flavors')), FLAVORS),
   goals: [
     { stat: 'big', total: true, text: 'Blow {n} big bubbles', steps: [10, 40, 100, 250, 500] },
     { stat: 'level', text: 'Reach level {n}', steps: [3, 5, 7, 10, 13, 16, 20] },

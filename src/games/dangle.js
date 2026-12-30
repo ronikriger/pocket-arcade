@@ -1,7 +1,7 @@
 // Dangle: a spider swings from lantern to lantern. Hold to hang on, let go to fly. Every twelve lanterns a new place with a danger of its own.
 import font from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2';
 import { TAU, W, clamp } from '../kit.js';
-import { deck } from '../deck.js';
+import { deck, listed } from '../deck.js';
 
 const G = 1150, REACH = 330;
 export const burnTime = (i) => Math.max(0.62, 3 - Math.min(i, 60) * 0.03 - Math.max(0, i - 60) * 0.006); // seconds a lantern lasts
@@ -11,17 +11,17 @@ export const SPAN = 12; // lanterns to the next place
 // Every place has a sky and a danger of its own. word: what it is called when two dangers come together.
 export const PLACES = {
   home: { name: 'Rooftops', line: '', sky: ['#1b1440', '#4b2a78'] },
-  rise: { name: 'Fireworks', line: 'Hold on, they take off', word: 'take-offs', sky: ['#120d38', '#7b2d74'] },
-  bob: { name: 'Harbor', line: 'The lanterns sway', word: 'swaying', sky: ['#132a55', '#2b6a8f'] },
-  moon: { name: 'The moon', line: 'You weigh next to nothing', word: 'no weight', sky: ['#04050e', '#3d4266'] },
-  bats: { name: 'Belfry', line: 'Mind the bats', word: 'bats', sky: ['#3b1d4f', '#c2476b'] },
-  mirror: { name: 'Mirror lake', line: 'Everything the other way round', word: 'mirrors', sky: ['#0d3444', '#4fa39c'] },
-  wind: { name: 'The pass', line: 'Hold on, it’s windy', word: 'wind', sky: ['#5a2a4a', '#ff9e57'] },
-  blue: { name: 'Haunted house', line: 'Blue flames don’t last', word: 'blue flames', sky: ['#0f2320', '#4a3d80'] },
-  spin: { name: 'Clock tower', line: 'Round and round they go', word: 'circling', sky: ['#0d2f3f', '#2fa07f'] },
-  tide: { name: 'High tide', line: 'The water is rising', word: 'high water', sky: ['#0a2145', '#3b78ad'] },
-  dark: { name: 'Old mine', line: 'Lights out', word: 'darkness', sky: ['#1d1226', '#5a3340'] },
-  blink: { name: 'Funfair', line: 'Some lanterns blink', word: 'blinking', sky: ['#2b1055', '#d2416e'] },
+  rise: { name: 'Fireworks', icon: '🎆', line: 'Hold on, they take off', word: 'take-offs', sky: ['#120d38', '#7b2d74'] },
+  bob: { name: 'Harbor', icon: '⚓', line: 'The lanterns sway', word: 'swaying', sky: ['#132a55', '#2b6a8f'] },
+  moon: { name: 'The moon', icon: '🌙', line: 'You weigh next to nothing', word: 'no weight', sky: ['#04050e', '#3d4266'] },
+  bats: { name: 'Belfry', icon: '🦇', line: 'Mind the bats', word: 'bats', sky: ['#3b1d4f', '#c2476b'] },
+  mirror: { name: 'Mirror lake', icon: '🪞', line: 'Everything the other way round', word: 'mirrors', sky: ['#0d3444', '#4fa39c'] },
+  wind: { name: 'The pass', icon: '💨', line: 'Hold on, it’s windy', word: 'wind', sky: ['#5a2a4a', '#ff9e57'] },
+  blue: { name: 'Haunted house', icon: '👻', line: 'Blue flames don’t last', word: 'blue flames', sky: ['#0f2320', '#4a3d80'] },
+  spin: { name: 'Clock tower', icon: '🕰️', line: 'Round and round they go', word: 'circling', sky: ['#0d2f3f', '#2fa07f'] },
+  tide: { name: 'High tide', icon: '🌊', line: 'The water is rising', word: 'high water', sky: ['#0a2145', '#3b78ad'] },
+  dark: { name: 'Old mine', icon: '⛏️', line: 'Lights out', word: 'darkness', sky: ['#1d1226', '#5a3340'] },
+  blink: { name: 'Funfair', icon: '🎡', line: 'Some lanterns blink', word: 'blinking', sky: ['#2b1055', '#d2416e'] },
 };
 export const ORDER = Object.keys(PLACES).slice(1); // as somebody new meets them
 const NOT = [['bob', 'spin'], ['dark', 'blink'], ['moon', 'wind'], ['blue', 'bob'], ['blue', 'spin'], ['blue', 'blink']]; // together they'd be a matter of luck
@@ -40,6 +40,7 @@ export default {
   theme: { bg: '#1b1440', ink: '#fff4dc', accent: '#ffc44d', accentInk: '#3a1c4a', edge: '#c77d1d', r: '999px', veil: 'rgba(20,12,48,.74)' },
   par: 60,
   unit: 'stage',
+  preview: (dice) => listed(journey(dice('places')).map((x) => x.has), PLACES, 1),
   goals: [
     { stat: 'lamps', total: true, text: 'Pass {n} lanterns', steps: [20, 80, 200, 400, 800] },
     { stat: 'skips', text: 'Skip {n} lanterns in one round', steps: [2, 5, 10, 16, 24] },

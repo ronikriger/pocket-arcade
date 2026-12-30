@@ -226,7 +226,7 @@ export function mount(game, { onExit } = {}) {
   let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
   let stars = null; // Apple's question for stars, as long as it may still come
   let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
-  let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1;
+  let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1, weekend = null;
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
   let prog = repair(store.get(key('progress'), null), game.goals), album = amounts(store.get(key('album'), {}), game.album || [], 99999), found = []; // found: whom this round has brought into the album
 
@@ -243,6 +243,7 @@ export function mount(game, { onExit } = {}) {
       const y0 = above.bottom / scale + 10, y1 = below.bottom / scale - 8;
       return (slot = { y: (y0 + y1) / 2, h: Math.max(60, y1 - y0) });
     }, get score() { return score; }, get mode() { return mode; },
+    get weekend() { return weekend; }, // what is special from Friday to Sunday. The round it began with keeps it, today's run has none
     setScore(n) { if (n !== score && n) { const s = $('.score'); s.classList.add('bump'); requestAnimationFrame(() => requestAnimationFrame(() => s.classList.remove('bump'))); } score = n; $('.score').textContent = n; },
     // What happened, for the goals: count adds up, peak keeps the highest.
     count(stat, n = 1) { run[stat] = (run[stat] || 0) + n; goalCheck(); },
@@ -406,7 +407,7 @@ export function mount(game, { onExit } = {}) {
 
   let shownDay = 0, ranking = null;
   function home() {
-    state = 'home';
+    state = 'home'; weekend = null;
     score = 0;
     run = {};
     mode = modes[0].id;
@@ -573,7 +574,7 @@ export function mount(game, { onExit } = {}) {
     revived = false; stars = null;
     parts = []; pops = []; bits = []; topped = false; run = Object.fromEntries(Object.entries(saved?.run || {}).map(([a, b]) => [a, number(b)])); told = 0; lasted = 0; blamed = null; freeze = 0; ready = false; found = []; boosts = amounts(saved?.boosts, game.boosts); paid = 0; stageNo = number(saved?.stageNo) || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
-    k.rand = k.dice('rest');
+    k.rand = k.dice('rest'); weekend = fixed() ? null : saved ? saved.weekend || null : game.weekend?.(dayNumber()) || null;
     state = 'play'; // before reset: games set up a demo scene when nobody is playing
     k.setScore(0);
     k.sub(k.newbie ? game.hint : '');
@@ -716,7 +717,7 @@ export function mount(game, { onExit } = {}) {
   function save() {
     if (!['play', 'paused', 'choose'].includes(state) || !(score > 0)) return;
     const data = keeps() && g.save();
-    if (data) k.store.set('saved', { game: data, score, revived, run, boosts, stageNo, pick: state === 'choose' ? picking : null });
+    if (data) k.store.set('saved', { game: data, score, revived, run, boosts, stageNo, weekend, pick: state === 'choose' ? picking : null });
     else bank(); // iOS closes apps in the background without asking
   }
   function pause() {

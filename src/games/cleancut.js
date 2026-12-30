@@ -1,7 +1,7 @@
 // Clean Cut: one swipe, exactly the right size. Every five cuts bring another surprise; five shapes a day are the same for everyone.
 import font from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2';
 import { TAU, W, clamp, dayNumber } from '../kit.js';
-import { deck, mix } from '../deck.js';
+import { deck, listed, mix } from '../deck.js';
 
 const DAILY = 5;
 
@@ -65,24 +65,25 @@ export const seconds = (n) => (n < 12 ? 0 : Math.max(2.2, 9 - (n - 12) * 0.11));
 
 // room: how much more may go wrong, because the eye has more to do.
 export const TWISTS = {
-  ratio: { name: 'Not half anymore', line: 'Mind the numbers' },
-  hole: { name: 'Doughnut', line: 'There’s a hole in it', room: 1.15 },
-  spin: { name: 'Carousel', line: 'It turns' },
-  pair: { name: 'Two at once', line: 'One cut for both', room: 1.6 },
-  nails: { name: 'Nails', line: 'Don’t hit them' },
-  melt: { name: 'Melting', line: 'It shrinks while you think', room: 1.2 },
-  thirds: { name: 'Three friends', line: 'Cut twice: three equal parts', room: 1.2 },
-  drift: { name: 'Pendulum', line: 'It won’t hold still' },
-  heavy: { name: 'Heavy paper', line: 'The dark part counts double', room: 1.35 },
-  ghost: { name: 'Vanishing act', line: 'Look, then remember' },
-  quick: { name: 'Quick hands', line: 'Hurry! Everything counts double', room: 1.2 },
-  cover: { name: 'Cover-up', line: 'Something is in the way' },
-  jelly: { name: 'Jelly', line: 'It wobbles' },
+  ratio: { name: 'Not half anymore', icon: '⚖️', line: 'Mind the numbers' },
+  hole: { name: 'Doughnut', icon: '🍩', line: 'There’s a hole in it', room: 1.15 },
+  spin: { name: 'Carousel', icon: '🎠', line: 'It turns' },
+  pair: { name: 'Two at once', icon: '✌️', line: 'One cut for both', room: 1.6 },
+  nails: { name: 'Nails', icon: '📌', line: 'Don’t hit them' },
+  melt: { name: 'Melting', icon: '🍦', line: 'It shrinks while you think', room: 1.2 },
+  thirds: { name: 'Three friends', icon: '🍕', line: 'Cut twice: three equal parts', room: 1.2 },
+  drift: { name: 'Pendulum', icon: '🕰️', line: 'It won’t hold still' },
+  heavy: { name: 'Heavy paper', icon: '🏋️', line: 'The dark part counts double', room: 1.35 },
+  ghost: { name: 'Vanishing act', icon: '👻', line: 'Look, then remember' },
+  quick: { name: 'Quick hands', icon: '⏱️', line: 'Hurry! Everything counts double', room: 1.2 },
+  cover: { name: 'Cover-up', icon: '🙈', line: 'Something is in the way' },
+  jelly: { name: 'Jelly', icon: '🍮', line: 'It wobbles' },
 };
 export const ORDER = Object.keys(TWISTS); // as somebody new meets them
 const NOT = { pair: ['ratio', 'nails', 'cover', 'thirds', 'heavy', 'hole', 'jelly', 'ghost'], thirds: ['ratio', 'quick', 'cover', 'ghost', 'nails', 'melt'], heavy: ['hole', 'ghost', 'nails', 'cover', 'ratio'], ghost: ['cover', 'melt', 'jelly'] };
 export const fits = (a, b) => a !== b && !NOT[a]?.includes(b) && !NOT[b]?.includes(a);
 export const SPAN = 5;
+const five = (r) => [[], ...mix(r, ORDER.filter((x) => x !== 'thirds' && x !== 'quick')).slice(0, DAILY - 1).map((x) => [x])]; // today's five: four others every day (thirds and the clock need more than one shape)
 
 // The line at angle `a` that leaves `share` percent on one side. `plus`: a part that counts twice.
 export function solve(p, a, share, plus = null) {
@@ -111,6 +112,7 @@ export default {
   modes: [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's five", daily: true }], news: 'five new shapes are ready',
   par: 45,
   unit: 'stage',
+  preview: (dice) => listed(five(dice('twists')), TWISTS, 1),
   goals: [
     { stat: 'cuts', total: true, text: 'Good cuts: {n}', steps: [15, 50, 120, 250, 500] },
     { stat: 'perfect', total: true, text: 'Perfect cuts: {n}', steps: [1, 4, 10, 25, 50] },
@@ -151,8 +153,8 @@ export default {
     const kept = () => { const was = k.store.get('five', null); return was?.day === dayNumber() && Array.isArray(was.marks) ? was.marks.filter(Number.isFinite).slice(0, DAILY - 1) : []; };
     const cy = () => (k.home ? k.slot.y : k.H * 0.54);
     const has = (x) => twist.includes(x);
-    function deal() { // which surprises this round brings. Today's five: four others every day (thirds and the clock need more than one shape)
-      if (k.mode === 'daily') { const some = mix(k.dice('twists'), ORDER.filter((x) => x !== 'thirds' && x !== 'quick')); return [[], ...some.slice(0, DAILY - 1).map((x) => [x])]; }
+    function deal() { // which surprises this round brings
+      if (k.mode === 'daily') return five(k.dice('twists'));
       const met = k.met(ORDER); coming = deck(k.dice('twists'), ORDER, met, fits); return met.length < 3 ? [[]] : []; // somebody new starts with plain halves
     }
     const stage = (s) => { while (plan.length <= s) plan.push(coming()); return plan[s]; }; // there is no last one: it's dealt when somebody gets there
