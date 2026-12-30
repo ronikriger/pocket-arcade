@@ -439,7 +439,7 @@ export default {
         const how = { time, afraid: on('pay'), slides: false }, ice = on('ice') && !k.home;
         const one = (o, grow = 1, fade = 1) => {
           const slides = ice && o.kind !== 'bull' && o.kind !== 'dog', air = o.air || 0, lift = o.lift || 0, size = grow * (1 - lift * 0.4);
-          c.save(); c.globalAlpha = fade * (air ? clamp((o.y - air - k.top - 30) / 60, 0, 1) : 1); c.fillStyle = 'rgba(30,45,10,.2)'; // whoever falls appears below the numbers c.beginPath(); c.ellipse(o.x, o.y + 13, 17 * grow * (1 - air / 700), 5, 0, 0, TAU); c.fill();
+          c.save(); c.globalAlpha = fade * (air ? clamp((o.y - air - k.top - 30) / 60, 0, 1) : 1); c.fillStyle = 'rgba(30,45,10,.2)'; c.beginPath(); c.ellipse(o.x, o.y + 13, 17 * grow * (1 - air / 700), 5, 0, 0, TAU); c.fill(); // whoever falls appears below the numbers
           if (o.kind === 'rare') { c.strokeStyle = '#fff'; c.lineWidth = 3; for (const q of [0, 0.5]) { const s = (time * 0.9 + q) % 1; c.globalAlpha = fade * (1 - s) * 0.8; c.beginPath(); c.ellipse(o.x, o.y + 12, 16 + s * 20, 6 + s * 8, 0, 0, TAU); c.stroke(); } c.globalAlpha = fade; } // look, somebody special
           c.translate(o.x + (air ? Math.sin(time * 3 + o.hop) * Math.min(9, air / 8) : 0), o.y - air - lift * lift * (high(o) - 26) - (slides ? 0 : Math.abs(Math.sin(o.hop)) * 4)); c.scale(size, size);
           if (slides) c.rotate(Math.sin(time * 2.2 + o.bold) * 0.2); if (lift) c.rotate(Math.sin(o.hop) * 0.3); if (air) umbrella(c, HUES[o.hue || 0]);
