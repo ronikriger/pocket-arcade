@@ -1,6 +1,6 @@
 # Privacy
 
-For Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut. Last changed: December 28, 2026.
+For Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut. Last changed: December 30, 2026.
 
 **On your phone.** Scores, goals, streaks and settings are saved on your phone only. There is no account. We have no server and collect nothing ourselves. Deleting the app deletes them.
 
@@ -11,6 +11,8 @@ For Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut. Last changed: 
 **Older versions.** Loop the Sheep up to version 2.0.1, and Dangle and Gum Panic 1.0, ask Google AdMob for ads instead. Google then processes the same kinds of data: https://policies.google.com/technologies/partner-sites
 
 **Game Center.** If you are signed in to Game Center, your scores go to Apple for the rankings, under your Game Center name. Apple's privacy policy applies: https://www.apple.com/legal/privacy/
+
+**In the browser.** Loop the Sheep can also be played at https://pocket-arcade-games.web.app/sheep/. That version has no ads, no account and no cookies, and it sends nothing to us: scores and settings are saved in your browser only. A link that you send to a friend holds the day and your score, nothing else. The website comes from Google's Firebase Hosting, which, like every web host, sees the IP address of its visitors: https://firebase.google.com/support/privacy
 
 **Reminders.** If you turn them on, your phone creates them itself. Nothing is sent to us.
 
