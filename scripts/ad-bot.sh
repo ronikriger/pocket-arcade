@@ -13,7 +13,7 @@ seed=""; [ -n "$STARS" ] && seed="{\"$g.games\":9,\"$g.best.main\":1,\"ads\":{\"
 PA_BOT=1 scripts/sim.sh "$g" "$seed" || exit 1
 run=$(ls "$out"/dd/Build/Products/*.xctestrun)
 device() { # one device: what it is called here, and its number
-  mkdir -p "$out/$1"; xcrun simctl bootstatus "$2" -b > /dev/null; xcrun simctl uninstall "$2" $app 2> /dev/null; xcrun simctl install "$2" "build/sim/$g.app" || return 1
+  mkdir -p "$out/$1"; xcrun simctl bootstatus "$2" -b > /dev/null; scripts/ad-bot/quiet.sh "$2"; xcrun simctl uninstall "$2" $app 2> /dev/null; xcrun simctl install "$2" "build/sim/$g.app" || return 1
   TEST_RUNNER_SECONDS=$seconds TEST_RUNNER_SHOTS="$out/$1" xcodebuild test-without-building -xctestrun "$run" -destination "id=$2" -resultBundlePath "$out/$1.xcresult" > "$out/$1.finger.log" 2>&1 & local finger=$!
   for _ in $(seq 300); do grep -q "FINGER: ready" "$out/$1.finger.log" && break; kill -0 $finger 2> /dev/null || break; sleep 1; done
   xcrun simctl launch --console-pty "$2" $app > "$out/$1.log" 2>&1 & local game=$!
