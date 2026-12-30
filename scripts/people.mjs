@@ -82,7 +82,7 @@ const tests = {
   },
   async 'today’s run is used up'(id) {
     if (id === 'cleancut') return; let p = await open(id, { '.games': 9, '.tries': { day: today, used: 3 } }), b = (await buttons(p))[1]; if (!/tomorrow/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if ((await state(p)) !== 'home' || (await p.evaluate(() => globalThis.SHARED))) return 'with 0 points it wants to share, or starts';
-    p = await open(id, { '.games': 9, '.today': { day: today, score: 88 }, '.tries': { day: today, used: 3 } }); b = (await buttons(p))[1]; if (!/88.*Share/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if (!/ 88\nBeat that/.test(await p.evaluate(() => globalThis.SHARED))) return 'does not share the score';
+    p = await open(id, { '.games': 9, '.today': { day: today, score: 88 }, '.tries': { day: today, used: 3 } }); b = (await buttons(p))[1]; if (!/88.*Share/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if (!/ 88 points/.test(await p.evaluate(() => globalThis.SHARED))) return 'does not share the score';
   },
   async 'the screen is folded in the middle of a round'(id) {
     const p = await open(id); await begin(p); await p.setViewportSize({ width: 760, height: 620 }); await wait(200); if ((await state(p)) !== 'paused') return `state ${await state(p)}`; await p.click('.paused .btn'); await wait(900); if (!['play', 'choose'].includes(await state(p))) return `after going on: ${await state(p)}`;
