@@ -842,6 +842,8 @@ def nomination_now(app, wanted, id):
     print(f"nomination from {have['publishStartDate']} to {have.get('publishEndDate')}, {len(have['supportedTerritories'])} countries, for", *apps)
     if id:
         new = differing(have, wanted)
+        if "locales" in new:
+            print("nomination languages at Apple:", *(have.get("locales") or ["none"]))
         print("nomination", "differs from the file: " + ", ".join(new) if new else "texts and all other fields are the same as in the file")
     return have["state"]
 
@@ -858,7 +860,7 @@ def nominate():
         print("nomination was already sent on", have.get("submittedDate"), *(["and keeps its", ", ".join(fixed)] if fixed else []))
     print("nomination", "would change:" if DRY else "changes:", ", ".join(new) or "nothing")
     if new and not DRY:
-        call("PATCH", f"/v1/nominations/{have['id']}", nomination_body({k: wanted[k] for k in new}, id=have["id"]))
+        call("PATCH", f"/v1/nominations/{have['id']}", nomination_body({**{k: wanted[k] for k in new}, "submitted": have["state"] == "SUBMITTED"}, id=have["id"]))  # Apple wants to hear with every change whether it is sent; this step never sends
     nomination_now(app, wanted, have["id"])
 
 
