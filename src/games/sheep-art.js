@@ -28,9 +28,13 @@ export const RARE = {
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
 const WOOL = [[-10, 1, 8], [-5, -7, 8], [5, -7, 8], [10, 1, 8], [1, 5, 9], [-6, 5, 8], [0, -1, 11]];
+const HILL = [[-15, 2, 5.5], [-13.5, -6, 5.5], [-8, -12, 5.5], [0, -14.5, 5.5], [8, -12, 5.5], [13.5, -6, 5.5], [15, 2, 5.5], [-11, 7.5, 5], [-4, 8.5, 5], [4, 8.5, 5], [11, 7.5, 5], [-5, -2, 11], [5, -2, 11]]; // many small curls make the giant look big
+// The wool of the rainbow weekend. The yellow is a lemon, so that nobody takes it for gold, and the red is deeper than the ground on Mars.
+export const TINTS = { red: '#e8274f', yellow: '#fbf57a', blue: '#2f86f0' };
 
 // Draws one animal around 0,0. The body stays round; the head (and the tail) wander over to the other side when it turns (o.look).
-// o: { kind, hop, look, face, id }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice) }
+// o: { kind, hop, look, face, id, bold }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice) }
+// Any sheep may also be o.asleep, a o.lamb or o.big (twice as wide, the feet stay where they are), and a white one can have a o.tint for its wool.
 export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) {
   const look = o.look ?? 1, side = o.face || 1, step = slides ? 0 : Math.sin(o.hop);
   const part = (x, draw) => { c.save(); c.translate(x * look, 0); c.scale(side * Math.max(0.6, Math.abs(look)), 1); c.translate(-x, 0); draw(); c.restore(); };
@@ -56,22 +60,35 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
     return;
   }
   const rare = o.kind === 'rare' ? RARE[o.id] || RARE.plain : null, fake = o.kind === 'fake', slip = fake && (time * 0.42 + (o.bold || 0)) % 1 < 0.24; // every now and then the wolf looks out
-  const wool = rare?.wool || (o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : '#ffffff'), skin = rare?.skin || (o.kind === 'black' ? '#d9cfe0' : '#3a3548'), w = step * 3;
+  const wool = rare?.wool || (o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : o.tint || '#ffffff'), skin = rare?.skin || (o.kind === 'black' ? '#d9cfe0' : '#3a3548'), w = step * 3;
+  const { asleep, lamb, big } = o, size = lamb ? 0.68 : big ? 1.9 : 1;
+  c.save(); if (size !== 1) { c.translate(0, 14); c.scale(size, size); c.translate(0, -14); }
+  if (asleep) { const deep = Math.sin(time * 1.9 + (o.bold || 0)) * 0.025; c.translate(0, 15); c.scale(1.06 - deep, 0.84 + deep); c.translate(0, -15); } // lies flat and breathes
   if (rare?.back) part(0, () => rare.back(c));
   if (fake) part(-15, () => { line(c, '#4b5068', 7, [-13, 2], [-24, 3, -26, -9]); line(c, '#8b90a8', 3, [-24.6, -4], [-26, -9]); }); // the tail that gives it away
-  if (slides) { legs(c, skin, 0, 12); line(c, skin, 3.4, [-9, 7], [-16, 10]); line(c, skin, 3.4, [9, 7], [16, 10]); } else legs(c, fake ? '#4b5068' : skin, w);
+  if (asleep) part(0, () => { oval(c, 15, 13, 5, 2.4, skin); oval(c, -11, 13.4, 4, 2, skin); }); else if (big) { c.strokeStyle = skin; c.lineWidth = 4.4; c.lineCap = 'round'; c.beginPath(); for (const [x, q] of [[-10, w], [-4, -w], [4, w], [10, -w]]) { c.moveTo(x, 10); c.lineTo(x + q * 0.4, 13); } c.stroke(); }
+  else if (slides) { legs(c, skin, 0, 12); line(c, skin, 3.4, [-9, 7], [-16, 10]); line(c, skin, 3.4, [9, 7], [16, 10]); } else legs(c, fake ? '#4b5068' : skin, w);
   if (rare?.boots) for (const x of [-7 + w, 7 - w]) { c.fillStyle = rare.boots; c.beginPath(); c.roundRect(x - 2.6, 10, 6.4, 5, 1.8); c.fill(); }
-  for (const [x, y, r] of WOOL) dot(c, x, y, r, wool);
-  oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : 'rgba(70,90,150,.15)');
+  for (const [x, y, r] of big ? HILL : WOOL) dot(c, x, y, r, wool);
+  oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
   if (rare?.body) part(0, () => rare.body(c));
   part(14, () => {
+    if (asleep) { c.translate(16, 5); c.rotate(0.3); c.translate(-14, 5); } // the chin on its feet
+    if (lamb || big) { const q = lamb ? 1.36 : 0.66; c.translate(big ? 17 : 13, big ? -3 : -6); c.scale(q, q); c.translate(-14, 5); }
     if (slip) { wolfHead('#4b5068'); for (const [x, y] of [[6, -11], [9, -2], [5, -6]]) dot(c, x, y, 5, wool); line(c, '#ff6f7d', 2.6, [24, -1], [25, 3]); return; }
     oval(c, 14, -5, 6.5, 8, skin, 0.3); if (fake) form(c, '#4b5068', [7, -11], [7, -21], [13, -14]); else oval(c, 9, -9, 5, 2.6, skin, 0.5);
     dot(c, 11, -12, 4.5, wool);
-    if (o.id !== 'night') { dot(c, 16, -6, 2.1, fake ? '#ffe14a' : '#fff'); dot(c, 16.6, -5.8, 1.1, '#111'); }
+    if (asleep) line(c, o.kind === 'black' ? '#3a3548' : fake ? '#ffe14a' : '#fff', 1.7, [13.4, -5.6], [16, -2.6, 18.6, -5.4]);
+    else if (lamb) { dot(c, 16, -5.6, 2.9, fake ? '#ffe14a' : '#fff'); dot(c, 16.7, -5.3, 1.8, '#111'); dot(c, 17.3, -6.1, 0.7, '#fff'); }
+    else if (o.id !== 'night') { dot(c, 16, -6, 2.1, fake ? '#ffe14a' : '#fff'); dot(c, 16.6, -5.8, 1.1, '#111'); }
     rare?.head?.(c);
   });
   if (o.kind === 'gold' || o.id === 'gold') { const was = c.globalAlpha; c.globalAlpha = was * (0.5 + Math.sin(time * 10) * 0.4); dot(c, -8, -10, 2.4, '#fff'); dot(c, 4, 2, 1.8, '#fff'); c.globalAlpha = was; }
+  c.restore();
+  const z = (time * 0.3 + (o.bold || 0)) % 1; if (asleep && z < 0.6) { // a small z rises now and then
+    const was = c.globalAlpha, q = 2 + z * 3.4, x = look * 20 + Math.sin(z * 9) * 2, y = (big ? -20 : -6) - z * 26, Z = [[x - q, y - q], [x + q, y - q], [x - q, y + q], [x + q, y + q]];
+    c.globalAlpha = was * Math.min(1, z * 9, (0.6 - z) * 5); line(c, '#fff', 4.4, ...Z); line(c, '#4a2f7d', 2, ...Z); c.globalAlpha = was;
+  }
 }
 
 // The one who takes sheep home. x,y: the saucer, down: how far it is to the ground, beam: 0 to 1.
