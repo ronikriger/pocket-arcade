@@ -14,5 +14,5 @@ run=""; for _ in $(seq 20); do run=$(gh run list -w Ship -c "$(git rev-parse HEA
 echo "run $run: $1, upload $2, $3"
 until [ "$(gh run view "$run" --json status --jq .status 2>/dev/null)" = completed ]; do sleep 15; done
 how=$(gh run view "$run" --json conclusion --jq .conclusion)
-gh run view "$run" --log 2>/dev/null | grep -E "	(Run steps|Check the signed app|Upload)	" | sed 's/^[^Z]*Z//' | grep -E "attached|refused|taken back|Nothing|waiting for Apple|pictures|UPLOAD SUCCEEDED|^ ?version [0-9]|^ ?build [0-9]+ [A-Z]|^ ?submission|[Ee]rror:|SystemExit" | cut -c1-200 | tail -24
+gh run view "$run" --log 2>/dev/null | grep -E "	(Run steps|Check the signed app|Upload)	" | sed 's/^[^Z]*Z//' | grep -E "attached|refused|taken back|Nothing|waiting for Apple|pictures|UPLOAD SUCCEEDED|^ ?version [0-9]|^ ?build [0-9]+ [A-Z]|^ ?submission|^ ?nomination|[Ee]rror:|SystemExit" | cut -c1-400 | tail -24
 echo "$1: $how, $(date +%H:%M)"; [ "$how" = success ]
