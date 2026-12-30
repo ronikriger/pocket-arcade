@@ -823,7 +823,7 @@ def nomination():
     """The app, what the file wants, and what Apple has under that name, or None. Stops where a second suggestion could come from."""
     app, plan = the_app(), plan_of("nomination.json")
     places = plan.pop("territories")
-    there = [flat(n) for n in every("/v1/nominations", **WHOLE, **{"filter[relatedApps]": app["id"], "filter[state]": "DRAFT,SUBMITTED,ARCHIVED"})]
+    there = [flat(n) for state in ("DRAFT", "SUBMITTED", "ARCHIVED") for n in every("/v1/nominations", **WHOLE, **{"filter[relatedApps]": app["id"], "filter[state]": state})]  # Apple takes one state at a time
     ours = [n for n in there if plain(n.get("name")) == plain(plan["name"])]
     have = min(ours, key=lambda n: ["SUBMITTED", "ARCHIVED", "DRAFT"].index(n["state"]), default=None)  # what went out counts before a draft
     others = [f"{n['state']} for {(n.get('publishStartDate') or 'no date')[:10]}" for n in there if n["state"] != "ARCHIVED"]
