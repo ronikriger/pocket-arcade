@@ -7,6 +7,7 @@ const line = (c, col, width, ...points) => { c.strokeStyle = col; c.lineWidth = 
 const form = (c, col, ...points) => { c.fillStyle = col; c.beginPath(); points.forEach((p, i) => (i ? (p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p)) : c.moveTo(...p))); c.fill(); };
 
 // One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it.
+// Everything it wears gets the time and may move a little.
 export const RARE = {
   plain: { head(c) { for (const [x, y, col] of [[5, -14, '#ff7eb6'], [11, -17, '#fff'], [17, -14, '#ffb347']]) { for (let i = 0; i < 5; i++) dot(c, x + Math.cos(i * 1.257) * 2.5, y + Math.sin(i * 1.257) * 2.5, 2.1, col); dot(c, x, y, 1.6, '#ffd23f'); } } },
   black: { body(c) { for (const x of [-11, -4, 3]) line(c, '#2b2633', 3.6, [x, -11], [x - 5, 0, x + 1, 10]); }, head(c) { line(c, '#fff', 2, [11, -4], [16, -1]); } },
@@ -24,6 +25,11 @@ export const RARE = {
   exact: { skin: '#cfc6e6', back(c) { form(c, '#15121f', [10, -13], [-14, -14, -20, 13], [-13, 9, -9, 14], [-4, 9, 8, 12]); }, head(c) { form(c, '#c9102e', [4, 2], [1, -12], [8, -7], [9, 2]); form(c, '#15121f', [6, -9], [7, -18, 14, -16], [20, -15, 20, -10], [16, -12], [14.5, -8], [12, -12]); form(c, '#fff', [15.2, 1.4], [16.4, 5.2], [17.4, 1.4]); form(c, '#fff', [18, 0.8], [19.2, 4.6], [20.2, 0.2]); } },
   flash: { back(c) { for (const [x, y, a] of [[-24, -13, 0.2], [-27, 2, -0.2]]) { c.save(); c.translate(x, y); c.rotate(a); dot(c, -1.5, 4, 2.4, '#ff3d8b'); line(c, '#ff3d8b', 1.8, [0.6, 4], [0.6, -4], [4, -3]); c.restore(); } }, head(c) { line(c, '#ff3d8b', 3.4, [8, -8], [8, -22, 17, -18]); oval(c, 8, -7, 4, 5.4, '#ff3d8b'); oval(c, 8, -7, 1.9, 3, '#ffb3d1'); c.fillStyle = '#15121f'; c.beginPath(); c.roundRect(12.5, -9.6, 11, 5.6, 2.4); c.fill(); line(c, '#8fd3ff', 1.5, [15, -8], [17, -6.4]); } },
   gold: { wool: '#ffd23f', body(c) { for (const [x, y] of [[-9, -6], [3, -8], [-2, 4], [9, 4]]) { form(c, '#fff', [x, y - 3], [x + 1, y - 1], [x + 3, y], [x + 1, y + 1], [x, y + 3], [x - 1, y + 1], [x - 3, y], [x - 1, y - 1]); } }, head(c) { form(c, '#ffb000', [4, -11], [2, -23], [8, -17], [12, -26], [16, -17], [23, -22], [20, -11]); for (const [x, y, col] of [[8, -13.6, '#e0123c'], [12.4, -14.2, '#2f6fd6'], [17, -13.6, '#1b9e55']]) dot(c, x, y, 1.7, col); } },
+  // From here on the ones that only come on a certain weekend (src/weekend.js).
+  party: { body(c) { for (const [x, y, a, col] of [[-12, -4, 0.5, '#ff3d8b'], [-5, -10, -0.6, '#2f86f0'], [-6, 0, 1, '#1fb58f'], [2, -5, 0.2, '#ffb000'], [-13, 4, -0.4, '#7a5cff'], [3, 5, 0.8, '#ff3d8b']]) line(c, col, 2.3, [x, y], [x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6]); }, head(c, t) {
+    form(c, '#7a3ff0', [4, -10], [11, -29], [21, -12], [12, -8.6, 4, -10]); line(c, '#ffd23f', 2.8, [6.9, -16], [13, -14.6, 17.6, -17.4]); line(c, '#ffd23f', 2.4, [9.2, -22.2], [12, -21.6, 14.4, -22.6]); dot(c, 11, -29, 3.4, '#ff3d8b');
+    form(c, '#fff', [22.6, -5], [32.4, -5], [30.8, 9], [24.2, 9]); form(c, '#ffc928', [23.8, -1.4], [31.2, -1.4], [30, 7.8], [25, 7.8]); line(c, '#ff3d8b', 2, [27, 5], [28.6, -8], [31.4, -10]); for (const q of [0, 0.5]) { const u = (t * 0.7 + q) % 1; dot(c, 26 + q * 5, 6.4 - u * 6.4, 1, '#fff'); }
+  } },
 };
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
@@ -64,14 +70,14 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
   const { asleep, lamb, big } = o, size = lamb ? 0.68 : big ? 1.9 : 1;
   c.save(); if (size !== 1) { c.translate(0, 14); c.scale(size, size); c.translate(0, -14); }
   if (asleep) { const deep = Math.sin(time * 1.9 + (o.bold || 0)) * 0.025; c.translate(0, 15); c.scale(1.06 - deep, 0.84 + deep); c.translate(0, -15); } // lies flat and breathes
-  if (rare?.back) part(0, () => rare.back(c));
+  if (rare?.back) part(0, () => rare.back(c, time));
   if (fake) part(-15, () => { line(c, '#4b5068', 7, [-13, 2], [-24, 3, -26, -9]); line(c, '#8b90a8', 3, [-24.6, -4], [-26, -9]); }); // the tail that gives it away
   if (asleep) part(0, () => { oval(c, 15, 13, 5, 2.4, skin); oval(c, -11, 13.4, 4, 2, skin); }); else if (big) { c.strokeStyle = skin; c.lineWidth = 4.4; c.lineCap = 'round'; c.beginPath(); for (const [x, q] of [[-10, w], [-4, -w], [4, w], [10, -w]]) { c.moveTo(x, 10); c.lineTo(x + q * 0.4, 13); } c.stroke(); }
   else if (slides) { legs(c, skin, 0, 12); line(c, skin, 3.4, [-9, 7], [-16, 10]); line(c, skin, 3.4, [9, 7], [16, 10]); } else legs(c, fake ? '#4b5068' : skin, w);
   if (rare?.boots) for (const x of [-7 + w, 7 - w]) { c.fillStyle = rare.boots; c.beginPath(); c.roundRect(x - 2.6, 10, 6.4, 5, 1.8); c.fill(); }
   for (const [x, y, r] of big ? HILL : WOOL) dot(c, x, y, r, wool);
   oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
-  if (rare?.body) part(0, () => rare.body(c));
+  if (rare?.body) part(0, () => rare.body(c, time));
   part(14, () => {
     if (asleep) { c.translate(16, 5); c.rotate(0.3); c.translate(-14, 5); } // the chin on its feet
     if (lamb || big) { const q = lamb ? 1.36 : 0.66; c.translate(big ? 17 : 13, big ? -3 : -6); c.scale(q, q); c.translate(-14, 5); }
@@ -81,7 +87,7 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
     if (asleep) line(c, o.kind === 'black' ? '#3a3548' : fake ? '#ffe14a' : '#fff', 1.7, [13.4, -5.6], [16, -2.6, 18.6, -5.4]);
     else if (lamb) { dot(c, 16, -5.6, 2.9, fake ? '#ffe14a' : '#fff'); dot(c, 16.7, -5.3, 1.8, '#111'); dot(c, 17.3, -6.1, 0.7, '#fff'); }
     else if (o.id !== 'night') { dot(c, 16, -6, 2.1, fake ? '#ffe14a' : '#fff'); dot(c, 16.6, -5.8, 1.1, '#111'); }
-    rare?.head?.(c);
+    rare?.head?.(c, time);
   });
   if (o.kind === 'gold' || o.id === 'gold') { const was = c.globalAlpha; c.globalAlpha = was * (0.5 + Math.sin(time * 10) * 0.4); dot(c, -8, -10, 2.4, '#fff'); dot(c, 4, 2, 1.8, '#fff'); c.globalAlpha = was; }
   c.restore();
