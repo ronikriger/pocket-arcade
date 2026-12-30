@@ -18,7 +18,7 @@ export const bot = (pilots, id) => {
     sign.setAttribute('role', 'img'); sign.setAttribute('aria-label', 'bot in front');
     let seen = '', at = 0, until = 0, turn = 0;
     globalThis.Capacitor?.Plugins?.Ads?.addListener('shown', (e) => { seen = e.kind; at = Date.now(); say(`${e.kind} ad on the screen`); if (a.state === 'play') wrong('an ad in the middle of a round'); });
-    let under = false; // does the game notice what lies over it? Apple's question has to come and go before the first ad
+    let under = false; // only for the log: Apple's question and the ads, as the game sees them
     setInterval(async () => { const on = !!(await globalThis.Capacitor?.Plugins?.GameCenter?.covered().catch(() => null))?.covered; if (on !== under) say(on ? 'something lies over the game' : 'nothing lies over the game any more'); under = on; }, 400);
     const button = (words) => [...root.querySelectorAll('.over:not([hidden]) button')].find((b) => words.test(b.textContent) && !b.disabled);
     const press = async (b) => { seen = ''; b.click(); await sleep(400); while (root.classList.contains('busy')) await sleep(200); const toast = root.querySelector('.toast')?.textContent ?? ''; await sleep(500); return { ad: seen, took: seen ? Math.round((Date.now() - at) / 1000) : 0, toast }; };
