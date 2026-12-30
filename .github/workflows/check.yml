@@ -102,6 +102,7 @@ jobs:
             -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || { grep -E "error:|FAILED" build.log | sort -u | head -40; exit 1; }
           tail -3 build.log
       - name: Let it play by itself
+        timeout-minutes: 28 # a simulator that hangs costs this step only: what it logged and saw so far is still kept
         env:
           APP: com.unity3d.levelPlayDemo
           DEVICE: ${{ matrix.device }}

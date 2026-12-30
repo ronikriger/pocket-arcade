@@ -62,8 +62,9 @@ export const store = {
 };
 
 // When an ad may show. Pure, so tests can hold it to its promises.
-export function adDue({ gamesEver, gamesSinceAd, secondsSinceAd, playedSinceAd }) {
-  return gamesEver > 4 && gamesSinceAd >= 3 && secondsSinceAd >= 120 && playedSinceAd >= 90;
+// `lastAd` is how many seconds the last one took. The network alone decides that, and some run for two minutes: the longer it was, the longer the peace.
+export function adDue({ gamesEver, gamesSinceAd, secondsSinceAd, playedSinceAd, lastAd = 0 }) {
+  return gamesEver > 4 && gamesSinceAd >= 3 && secondsSinceAd >= Math.max(120, 4 * lastAd) && playedSinceAd >= Math.max(90, 3 * lastAd);
 }
 
 // Streak after playing today.
@@ -685,17 +686,18 @@ export function mount(game, { onExit } = {}) {
   async function during(ad) { root.classList.add('busy'); try { await stars; return await ad(toast); } finally { root.classList.remove('busy'); } }
   // An ad by choice. Afterwards there's peace for a while, too.
   async function watched() {
-    const how = await during(native.rewarded);
+    const how = await during((say) => native.rewarded(say, () => noteAd()));
     if (how === 'failed') toast('No ad right now');
-    else store.set('ads', { ...store.get('ads', null), at: Date.now() });
+    else noteAd({ took: Math.max(adBook().took, native.adTook()) });
     if (how === 'closed') toast('Only an ad you finish counts');
     return how === 'earned';
   }
-  const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played) }; }; // what has been played since the last ad
+  const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played), took: number(a?.took) }; }; // what has been played since the last ad, and how long that was
+  const noteAd = (what) => store.set('ads', { ...adBook(), at: Date.now(), ...what }); // already when it comes up: whoever quits the game out of a long one isn't met by the next
   async function maybeAd() {
     if (stars) return; // whoever was just asked for stars gets the ad after the next round
-    const a = adBook();
-    if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played }) && (await during(native.interstitial))) store.set('ads', { games: 0, played: 0, at: Date.now() });
+    const a = adBook(), begin = { games: 0, played: 0 };
+    if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played, lastAd: a.took }) && (await during((say) => native.interstitial(say, () => noteAd({ ...begin, took: 0 }))))) noteAd({ ...begin, took: native.adTook() });
   }
 
   async function share(message, b) {

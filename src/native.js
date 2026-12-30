@@ -117,29 +117,34 @@ const touched = (seen) => new Promise((done) => {
   addEventListener('pointerdown', on, true);
 });
 
-// Shows the ad that is waiting. Says whether one was seen, and whether it was watched to the end.
-async function present(kind) {
+// How many seconds the last ad was in the way. Whoever left the game from it for longer gets no endless peace.
+let took = 0;
+export const adTook = () => took;
+
+// Shows the ad that is waiting. Says whether one was seen, and whether it was watched to the end. `up` is called as soon as it is on the screen.
+async function present(kind, up) {
   if (!ready[kind]) return { seen: false, earned: false };
-  const seen = { at: 0 };
+  const seen = { at: 0 }, from = Date.now();
   let sub;
   try {
-    sub = await plugin('Ads').addListener('shown', (e) => { if (e.kind === kind) seen.at = Date.now(); });
+    sub = await plugin('Ads').addListener('shown', (e) => { if (e.kind === kind) { seen.at = Date.now(); up?.(); } });
     const how = await Promise.race([plugin('Ads').show({ kind }), touched(seen)]);
+    took = Math.min(120, Math.round((Date.now() - from) / 1000));
     return { seen: !!seen.at || !!how, earned: !!how?.earned };
   } catch { return { seen: false, earned: false }; } finally { sub?.remove(); load(kind); }
 }
 
-export async function interstitial(toast) {
+export async function interstitial(toast, up) {
   if (!isNative) { toast('An ad would play here'); await wait(900); return true; }
-  return (await present('interstitial')).seen;
+  return (await present('interstitial', up)).seen;
 }
 
 export const rewardedReady = () => !isNative || ready.rewarded;
 
 // 'earned', 'closed' before the end, or 'failed' when there was none to see.
-export async function rewarded(toast) {
+export async function rewarded(toast, up) {
   if (!isNative) { toast('An ad would play here'); await wait(900); return 'earned'; }
-  const { seen, earned } = await present('rewarded');
+  const { seen, earned } = await present('rewarded', up);
   return earned ? 'earned' : seen ? 'closed' : 'failed';
 }
 

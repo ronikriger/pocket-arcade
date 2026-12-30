@@ -8,6 +8,10 @@ test('ads: none in the first games, never two close together', () => {
   assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 60, playedSinceAd: 1e9 }), false);
   assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 3, secondsSinceAd: 120, playedSinceAd: 90 }), true);
   assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 1e9, playedSinceAd: 40 }), false, 'after a few very short rounds');
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 3, secondsSinceAd: 120, playedSinceAd: 90, lastAd: 30 }), true, 'an ordinary ad changes nothing');
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 390, playedSinceAd: 1e9, lastAd: 100 }), false, 'a long ad was only just there');
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 1e9, playedSinceAd: 290, lastAd: 100 }), false, 'hardly played since a long ad');
+  assert.equal(kit.adDue({ gamesEver: 50, gamesSinceAd: 9, secondsSinceAd: 400, playedSinceAd: 300, lastAd: 100 }), true);
 });
 
 test('ads: silence counts as a failure, an answer gets through', async () => {

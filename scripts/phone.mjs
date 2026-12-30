@@ -124,6 +124,13 @@ const tests = {
     const p = await open(id, { adLasts: 200 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); await p.click('.over button:has-text("Double")'); await wait(600); await p.click('.over .btn:has-text("Again")'); await wait(700);
     if ((await phone(p, 'ads')) > 1) return 'watched one by choice, and the next came at once';
   },
+  async 'after a long ad the break is longer, and whoever quits out of one isn’t met by the next'(id) {
+    const before = (took) => ({ ...VETERAN, ads: { games: 9, at: Date.now() - 200000, played: 200, took } }), round = async (p) => { await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(500); return phone(p, 'ads'); };
+    const long = await open(id, {}, before(97)); if (await round(long)) return 'one came three minutes after an ad of 97 seconds';
+    const p = await open(id, { adLasts: 1700 }, before(30)); if ((await round(p)) !== 1) return 'none came three minutes after an ad of 30 seconds';
+    await wait(1700); const took = await p.evaluate(() => JSON.parse(localStorage.getItem('ads')).took); if (took !== 2) return `an ad of 1.7 seconds counts as ${took}`;
+    const q = await open(id, { adLasts: 60000 }, before(0)); if ((await round(q)) !== 1) return 'no ad to quit from'; await q.reload(); if (await round(q)) return 'quit during an ad, and the next came after a single round';
+  },
   async 'every round counts towards the next ad, whichever way people leave it'(id) {
     const p = await open(id, { adLasts: 150 }, { ...VETERAN, ads: { games: 0, at: 1, played: 999 } }); await wait(400); const ads = () => phone(p, 'ads');
     await p.click('.home .btn'); await lose(p); await p.click('.back'); await wait(150); await p.click('.home .btn'); await lose(p); if (await ads()) return 'one came after two rounds';

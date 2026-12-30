@@ -44,7 +44,7 @@ export const bot = (pilots, id) => {
         else wrong(`watched to the end, but no coins (${r.toast})`);
         await sleep(2200);
       }
-      const b = read('ads', {}) || {}, games = read(`${id}.games`, 0), since = Math.round((Date.now() - (b.at || 0)) / 1000), due = games > 4 && b.games >= 3 && since >= 120 && b.played >= 90, again = button(/^(Again|Play)/);
+      const b = read('ads', {}) || {}, games = read(`${id}.games`, 0), since = Math.round((Date.now() - (b.at || 0)) / 1000), last = b.took || 0, due = games > 4 && b.games >= 3 && since >= Math.max(120, 4 * last) && b.played >= Math.max(90, 3 * last), again = button(/^(Again|Play)/);
       if (!again) return wrong('no button for the next round');
       const r = await press(again);
       if (r.ad === 'interstitial') { sum.between++; offers = 2; say(`ad between rounds, ${r.took} s, after ${games} rounds, ${b.games} of them and ${Math.round(b.played)} s of play since the last ad`); if (!due) wrong(`it came too early (${since} s since the last ad)`); }

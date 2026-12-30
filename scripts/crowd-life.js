@@ -59,8 +59,8 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
     ph.tell = tell; ph.log = { ads: [], reviews: 0, scores: [], shares: 0, forms: 0 };
     async function advert({ kind }) {
       const how = r(); if (how < 0.03) throw new Error('failed');
-      await later(100 + r() * 900); const d = cover('ad'); ph.ad = kind; ph.log.ads.push({ kind, during: ph.app.state, at: ph.wall + ph.now, wanted: ph.wants });
-      tell('shown', { kind }); await later(5000 + r() * 25000);
+      await later(100 + r() * 900); const d = cover('ad'); ph.ad = kind; const lasts = r() < 0.25 ? 45000 + r() * 75000 : 5000 + r() * 30000; // some of the real ones run for two minutes
+      ph.log.ads.push({ kind, during: ph.app.state, at: ph.wall + ph.now, wanted: ph.wants, lasts }); tell('shown', { kind }); await later(lasts);
       const full = how > 0.1; ph.earned = kind === 'rewarded' && full; d.remove(); ph.ad = null; if (how > 0.98) { ph.silent = true; ph.earned = false; return never(); } return { earned: ph.earned };
     }
     const get = (ms) => (P.offline ? later(9000).then(() => { throw new Error('offline'); }) : P.nofill && r() < 0.85 ? later(ms).then(() => { throw new Error('no fill'); }) : later(ms, {}));
@@ -171,7 +171,7 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
   async function live(seed, tell) {
     const r = dice(Math.imul(seed + 1, 2654435761) ^ 0x5bd1e995); for (let i = 0; i < 5; i++) r();
     const P = person(r), disk = new Map(), prefs = {}, out = { seed, who: P.who, fan: +P.fan, pad: +P.pad, phone: `${P.w}x${P.h}`, fps: P.shaky ? 0 : P.fps, rounds: [], bad: [], ads: [], today: {}, opened: 0, bought: 0, minutes: 0 };
-    let ph = null, where = 'start', rounds = 0; const book = { sinceAd: 0, played: 0, at: -1e15, ever: 0 };
+    let ph = null, where = 'start', rounds = 0; const book = { sinceAd: 0, played: 0, at: -1e15, ever: 0, took: 0 };
     const note = (kind, text) => { if (out.bad.length < 25 && !out.bad.some((b) => b.kind === kind && b.text === text)) out.bad.push({ kind, text: String(text).slice(0, 230), where, round: rounds }); if (tell) console.log('BAD', kind, text, where); };
     const say = (...a) => { if (tell) console.log(`${Math.round((ph?.now || 0) / 100) / 10}s`, ...a); };
     let wall = new RealDate(2026, 11, 28 + (seed % 4), 7 + Math.floor(r() * 14), Math.floor(r() * 60)).getTime(), games = 0;
@@ -180,11 +180,11 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
       for (const a of ph.log.ads.splice(0)) {
         out.ads.push(a.kind[0]);
         if (a.during === 'play') note('ads', `${a.kind} in the middle of a round`);
-        if (a.kind === 'interstitial') { if (book.ever + more < 5) note('ads', `an ad after only ${book.ever + more} rounds`); if (book.sinceAd + more < 3) note('ads', `an ad after ${book.sinceAd + more} rounds since the last one`); if (a.at - book.at < 119000) note('ads', `an ad ${Math.round((a.at - book.at) / 1000)} s after the last one`); book.sinceAd = 0; } else if (!a.wanted) note('ads', 'a rewarded ad nobody asked for');
-        book.at = a.at;
+        if (a.kind === 'interstitial') { if (book.ever + more < 5) note('ads', `an ad after only ${book.ever + more} rounds`); if (book.sinceAd + more < 3) note('ads', `an ad after ${book.sinceAd + more} rounds since the last one`); if (a.at - book.at < Math.max(119000, 4 * book.took - 3000)) note('ads', `an ad ${Math.round((a.at - book.at) / 1000)} s after one of ${Math.round(book.took / 1000)} s`); book.sinceAd = book.took = 0; } else if (!a.wanted) note('ads', 'a rewarded ad nobody asked for');
+        book.at = a.at + a.lasts; book.took = Math.max(book.took, a.lasts);
       }
     };
-    const settle = async (ok, most = 70000) => { // waits through an ad. If it never says that it is over, people touch the screen
+    const settle = async (ok, most = 150000) => { // waits through an ad. If it never says that it is over, people touch the screen
       for (let t = 0; t < most; t += 200) { if (ok()) return true; await ph.pass(200); if (ph.silent && r() < 0.15) { ph.silent = false; ph.doc.querySelector('.pa').dispatchEvent(new ph.win.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', pointerId: 9 })); } }
       return !!ok();
     };
@@ -296,14 +296,14 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
         if (went.gone) { if (ph.jam) { leave = 'gone'; break; } leave = 'killed'; break; }
         if (a.state === 'home') { leave = 'home'; break; } // went back before there was a point
         where = 'result'; if (a.state !== 'over') { note('stuck', `the round ended in ${a.state}`); leave = 'gone'; break; }
-        if (P.early && r() < P.early) { await ph.pass(r() * 1500); const b = ph.buttons('.over')[0]; if (b) { ph.wants = true; await ph.tap(b, false); if (ph.ad || ph.doc.querySelector('.pa.busy')) await settle(() => !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); checkAds(1); } } // a finger that is too quick hits whatever is there
+        if (P.early && r() < P.early) { await ph.pass(r() * 1500); const b = ph.buttons('.over')[0]; if (b) { ph.wants = true; await ph.tap(b, false); if (ph.ad || ph.doc.querySelector('.pa.busy')) await settle(() => !ph.ad && !ph.doc.querySelector('.pa.busy'), 150000); checkAds(1); } } // a finger that is too quick hits whatever is there
         const there = () => ph.seen(ph.doc.querySelector('.over .big')) || running(); await ph.until(() => there() || ph.question(), 4000); await ph.answer(); if (!(await ph.until(there, 4000))) { note('stuck', 'no result screen'); leave = 'gone'; break; }
         if (running()) { leave = 'early'; ph.stage.splice(0, ph.stage.length - +(a.state === 'choose')); break; }
         await ph.pass(1050 + r() * P.reads); await ph.answer(); if (tell && ph.doc.querySelector('.over.tight')) { console.log('TIGHT'); await globalThis.shot?.(); } ph.words(); row.why = ph.doc.querySelector('.over .cause')?.textContent || row.why; const big = +ph.doc.querySelector('.over .big')?.textContent; if (big !== a.k.score && ph.now) { await ph.pass(700); if (+ph.doc.querySelector('.over .big')?.textContent !== a.k.score) note('score', `the result shows ${ph.doc.querySelector('.over .big')?.textContent} instead of ${a.k.score}`); }
         if (mode === 'main' && ph.saved('best.main', 0) < a.k.score) note('saves', `best ${ph.saved('best.main', 0)} after ${a.k.score}`);
-        const double = ph.find('Double (ad)', '.over'); if (double && r() < P.double) { const c = ph.saved('coins', 0); ph.wants = true; ph.earned = undefined; await ph.tap(double); await settle(() => ph.earned !== undefined && !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); await ph.pass(300); const c2 = ph.saved('coins', 0); if (ph.earned && c2 <= c) note('reward', 'an ad watched to the end, and no coins'); if (!ph.earned && c2 > c) note('reward', 'coins without an ad'); if (ph.earned) out.doubled = (out.doubled || 0) + 1; checkAds(); ph.wants = false; }
+        const double = ph.find('Double (ad)', '.over'); if (double && r() < P.double) { const c = ph.saved('coins', 0); ph.wants = true; ph.earned = undefined; await ph.tap(double); await settle(() => ph.earned !== undefined && !ph.ad && !ph.doc.querySelector('.pa.busy'), 150000); await ph.pass(300); const c2 = ph.saved('coins', 0); if (ph.earned && c2 <= c) note('reward', 'an ad watched to the end, and no coins'); if (!ph.earned && c2 > c) note('reward', 'coins without an ad'); if (ph.earned) out.doubled = (out.doubled || 0) + 1; checkAds(); ph.wants = false; }
         const go = ph.find('Keep going (ad)', '.over'); if (go && !row.rev && r() < P.keep) {
-          const s = a.k.score; ph.wants = true; ph.earned = undefined; await ph.tap(go); await settle(() => ph.earned !== undefined && !ph.ad && !ph.doc.querySelector('.pa.busy'), 50000); await ph.pass(120); checkAds(); ph.wants = false;
+          const s = a.k.score; ph.wants = true; ph.earned = undefined; await ph.tap(go); await settle(() => ph.earned !== undefined && !ph.ad && !ph.doc.querySelector('.pa.busy'), 150000); await ph.pass(120); checkAds(); ph.wants = false;
           if (ph.earned && !running()) note('reward', `an ad watched to the end, but the round does not go on (${a.state})`); if (!ph.earned && running()) note('reward', 'goes on without an ad');
           if (running()) { if (a.k.score !== s) note('score', `${s} before the second chance, ${a.k.score} after`); if (ph.find('Keep going (ad)', '.over')) note('reward', 'a second second chance'); row.rev = 1; ph.since = ph.played; const secs = ph.played; where = 'second chance'; went = await round(true); row.revt = Math.round((ph.played - secs) * 10) / 10; continue; }
         }

@@ -36,7 +36,7 @@ Evening of December 29, 2026. Update this with every release.
 - Keys (`*.p8`, `.env`) stay out of chat, logs and commits. This repo is public: everything pushed can be read by anyone, also by Apple. No personal notes, addresses or recordings from a private phone in here.
 
 ## Promises to players
-- No ad in the first five rounds, never in the middle of a round, at most one per three rounds and per two minutes (`adDue` in `src/kit.js`, tested).
+- No ad in the first five rounds, never in the middle of a round, at most one per three rounds and per two minutes, and after a long one a break four times as long as the ad (`adDue` in `src/kit.js`, tested). How long ads are, Unity decides: some run for two minutes (`docs/ads.md`).
 - A rewarded ad is always the player's choice. No fake close buttons, no countdown tricks.
 - Scores stay on the phone. No account.
 
