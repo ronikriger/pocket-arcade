@@ -32,8 +32,8 @@ export const RARE = {
   gold: { wool: '#ffd23f', body(c) { for (const [x, y] of [[-9, -6], [3, -8], [-2, 4], [9, 4]]) { form(c, '#fff', [x, y - 3], [x + 1, y - 1], [x + 3, y], [x + 1, y + 1], [x, y + 3], [x - 1, y + 1], [x - 3, y], [x - 1, y - 1]); } }, head(c) { form(c, '#ffb000', [4, -11], [2, -23], [8, -17], [12, -26], [16, -17], [23, -22], [20, -11]); for (const [x, y, col] of [[8, -13.6, '#e0123c'], [12.4, -14.2, '#2f6fd6'], [17, -13.6, '#1b9e55']]) dot(c, x, y, 1.7, col); } },
   // From here on the ones that only come on a certain weekend (src/weekend.js).
   party: { body(c) { for (const [x, y, a, col] of [[-12, -4, 0.5, '#ff3d8b'], [-5, -10, -0.6, '#2f86f0'], [-6, 0, 1, '#1fb58f'], [2, -5, 0.2, '#ffb000'], [-13, 4, -0.4, '#7a5cff'], [3, 5, 0.8, '#ff3d8b']]) line(c, col, 2.3, [x, y], [x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6]); }, head(c, t) {
-    form(c, '#7a3ff0', [4, -10], [11, -29], [21, -12], [12, -8.6, 4, -10]); line(c, '#ffd23f', 2.8, [6.9, -16], [13, -14.6, 17.6, -17.4]); line(c, '#ffd23f', 2.4, [9.2, -22.2], [12, -21.6, 14.4, -22.6]); dot(c, 11, -29, 3.4, '#ff3d8b');
-    form(c, '#fff', [22.6, -5], [32.4, -5], [30.8, 9], [24.2, 9]); form(c, '#ffc928', [23.8, -1.4], [31.2, -1.4], [30, 7.8], [25, 7.8]); line(c, '#ff3d8b', 2, [27, 5], [28.6, -8], [31.4, -10]); for (const q of [0, 0.5]) { const u = (t * 0.7 + q) % 1; dot(c, 26 + q * 5, 6.4 - u * 6.4, 1, '#fff'); }
+    form(c, '#7a3ff0', [4, -10], [11, -29], [21, -12], [12, -8.6, 4, -10]); line(c, '#ffd23f', 2.8, [6.9, -16], [13, -14.6, 17.6, -17.4]); line(c, '#ffd23f', 2.4, [9.2, -22.2], [12, -21.6, 14.4, -22.6]); dot(c, 11, -28, 3.2, '#ff3d8b');
+    form(c, '#fff', [21, -5], [30.8, -5], [29.2, 9], [22.6, 9]); form(c, '#ffc928', [22.2, -1.4], [29.6, -1.4], [28.4, 7.8], [23.4, 7.8]); line(c, '#ff3d8b', 2, [25.4, 5], [27, -8], [29.6, -10]); for (const q of [0, 0.5]) { const u = (t * 0.7 + q) % 1; dot(c, 24.4 + q * 5, 6.4 - u * 6.4, 1, '#fff'); }
   } },
   twins: { bare: true, rear(c) { c.scale(-1, 1); twin(c, '#2f86f0', '#1b57a8'); }, head(c) { twin(c, '#ff3d8b', '#b3125a'); } },
   tiny: { size: 0.6, head(c) {
@@ -45,7 +45,7 @@ export const RARE = {
     back(c, t) { const y = 3 + ((t * 0.55 + 0.45) % 1) * 4.6; form(c, '#1f7fe0', [0, y], [4, y + 6, 0, 6.6 + y], [-4, y + 6, 0, y]); },
     head(c) { for (const x of [8.4, 16.4]) { dot(c, x, -8, 2.3, '#2b2f55'); dot(c, x + 0.8, -8.8, 0.8, '#fff'); } line(c, '#2b2f55', 1.6, [10.6, -5], [12.4, -3.2, 14.2, -5]); oval(c, 5.2, -4.4, 2.3, 1.5, '#ff9ec4'); oval(c, 18.8, -4.4, 2, 1.5, '#ff9ec4'); } },
   sleep: { shut: true, head(c, t) {
-    c.fillStyle = '#ff8dbb'; for (const x of [9, 30]) for (const y of [1.6, 13]) { c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); } c.beginPath(); c.roundRect(8.4, 1, 22.2, 12.6, 5); c.fill(); for (const x of [14.6, 19.6, 24.6]) line(c, '#ffd9e8', 1.6, [x, 3.6], [x + 1, 7.4, x, 11]); // the pillow under its chin
+    c.fillStyle = '#ff8dbb'; for (const x of [8.4, 28.4]) for (const y of [1.6, 13]) { c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); } c.beginPath(); c.roundRect(7.8, 1, 21.2, 12.6, 5); c.fill(); for (const x of [13.4, 18.4, 23.4]) line(c, '#ffd9e8', 1.6, [x, 3.6], [x + 1, 7.4, x, 11]); // the pillow under its chin
     const s = Math.sin(t * 1.6) * 1.2; form(c, '#2f6fd6', [21, -10.6], [22, -23, 11, -25], [-6, -26, -15 + s, -10], [-10.6 + s, -9], [-4, -18, 3.6, -10.6]); // the cap hangs down behind
     line(c, '#fff', 3.8, [4.2, -10.6], [12, -14, 21, -11.2]); for (const [x, y] of [[9.6, -17], [16, -17], [10.4, -22.6], [3.4, -19.4], [-3.4, -19.8]]) dot(c, x, y, 1.2, '#ffd23f'); dot(c, -13 + s, -8.6, 4, '#ffd23f');
   } },
