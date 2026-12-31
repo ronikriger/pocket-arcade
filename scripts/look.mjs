@@ -111,7 +111,7 @@ await Promise.all(ids.map(async (id) => {
   await s.screenshot({ path: `shots/${id}-shop.png` });
   await s.click('.looks button:first-child');
   if ((await s.evaluate((g) => JSON.parse(localStorage.getItem(`${g}.coins`)), id)) !== 475) problems.push(`${id}: buying doesn't take the coins`);
-  await s.click('.page .btn:has-text("Play")'); await wait(200);
+  await s.locator('.page .btn').first().click(); /* Play, or Continue where a round waits */ await wait(200);
   await s.evaluate(() => globalThis.app.k.stage('Stage 2', 'Something new', true)); await wait(780);
   await s.screenshot({ path: `shots/${id}-choose.png` });
   await s.click('.picks button:first-child'); await wait(200);

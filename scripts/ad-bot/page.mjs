@@ -55,7 +55,7 @@ export const bot = (pilots, id) => {
     };
     say(`starts with ${read(`${id}.games`, 0)} rounds played, on ${innerWidth} x ${innerHeight}`);
     for (;;) {
-      if (a.state === 'home') { await sleep(1500); root.querySelector('.home .btn')?.click(); await sleep(400); until = 0; }
+      if (a.state === 'home') { await sleep(1500); [...root.querySelectorAll('.home .btn')].find((b) => /^(Continue|Play|New game)/.test(b.textContent))?.click(); await sleep(400); until = 0; }
       else if (a.state === 'choose') { await sleep(900); root.querySelector('.picks button')?.click(); await sleep(100); }
       else if (a.state === 'play') {
         if (!until) { sum.rounds++; until = Date.now() + 18000 + Math.random() * 16000; }
