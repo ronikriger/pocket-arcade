@@ -242,7 +242,7 @@ export default {
       },
       // The very same paper, with the clock where it was. After a cut only what comes next counts: the paper is gone, and update() deals the next one. null: the last cut was the end.
       save() {
-        if (dead) return null; const flat = (p) => p && p.map((q) => q.map(fine)), s = Math.floor(n / SPAN), next = { n, tries, streak, kind, color, plan: plan.slice(s), t: fine(t), st };
+        if (dead) return null; const flat = (p) => (p ? p.map((q) => q.map(fine)) : null), s = Math.floor(n / SPAN), next = { n, tries, streak, kind, color, plan: plan.slice(s), t: fine(t), st };
         return st === 'cut' ? { ...next, rest: flat(rest) } : { ...next, shape: flat(shape), other: flat(other), plus: flat(plus), nails: flat(nails), card: card && [card.x, card.y, card.a].map(fine), share: fine(share), spin: fine(spin), angle: fine(angle), dx: fine(dx), clock: fine(clock), left: fine(left) };
       },
       load(d) {
