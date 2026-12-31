@@ -1,6 +1,6 @@
 // Loop the Sheep: draw a loop around as many sheep as you dare. Never around a wolf.
 import font from '@fontsource/chewy/files/chewy-latin-400-normal.woff2';
-import { TAU, W, backdrop, clamp, dayNumber, lookScale, rng, turnRound } from '../kit.js';
+import { TAU, W, backdrop, clamp, dayNumber, fine, lookScale, must, rng, turnRound } from '../kit.js';
 import { deck, listed, mix } from '../deck.js';
 import { WEEKENDS, visit, weekend } from '../weekend.js';
 import { TINTS, animal as paint, ufo as paintUfo, umbrella } from './sheep-art.js';
@@ -82,6 +82,17 @@ export function crossing(a, b, c, d) { // where a-b meets c-d
   if (Math.abs(q) < 1e-9) return null;
   const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / q, u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / q;
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + ry * t] : null;
+}
+
+// An animal in a round that waits (save, load): what it is, its numbers in this order, null for one it doesn't have, and what is simply true.
+const WHO = ['white', 'black', 'gold', 'rare', 'fake', 'wolf', 'bull', 'dog'], NUMBERS = ['x', 'y', 'vx', 'vy', 'a', 'turn', 'hop', 'face', 'look', 'mind', 'scare', 'bold', 'life', 'air', 'lift', 'near', 'slot', 'sway', 'calm', 'slid', 'hue', 'q'], TRUE = ['nap', 'asleep', 'big'];
+const FOREVER = 1e6, place = (p) => (p ? [fine(p.x), fine(p.y)] : null), spotOf = (p) => (p ? { x: must(p[0]), y: must(p[1]) } : null);
+const packed = (o) => [o.kind, o.id || '', o.tint || '', place(o.to), NUMBERS.map((x) => (o[x] === undefined ? null : fine(Math.min(o[x], FOREVER)))), TRUE.map((x) => +!!o[x])];
+function unpacked([kind, id, tint, to, numbers, yes]) {
+  if (!WHO.includes(kind) || (tint && !TINTS[tint])) throw new Error('no such animal');
+  const o = { kind, to: spotOf(to) }; if (id) o.id = String(id); if (tint) o.tint = tint;
+  NUMBERS.forEach((x, i) => { if (numbers[i] !== null) o[x] = must(numbers[i]); }); TRUE.forEach((x, i) => { o[x] = !!yes[i]; });
+  for (const x of ['x', 'y', 'vx', 'vy', 'a', 'turn', 'hop', 'scare', 'bold', 'life', 'air', 'lift'].slice(0, kind === 'dog' ? 2 : 12)) must(o[x]); return o;
 }
 
 export default {
@@ -377,6 +388,26 @@ export default {
         days = k.mode === 'daily' ? deal(k.dice('days')) : deal(k.dice('days'), met()); start(1); settle();
         if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i }));
         const here = k.home && weekend(dayNumber()); if (here) Object.assign(herd[2], { kind: 'rare', id: here.id }); // the sheep of the weekend is there, too
+      },
+      // Groups are kept by their number in the list, whoever the saucer is after by the place in the herd. null: the last heart or the last second is gone.
+      save() {
+        if (hearts <= 0 || (left <= 0 && !d.gift)) return null;
+        return {
+          n, hearts, got, st, area: [fine(area.y0), fine(area.y1)], days: Array.from({ length: 40 }, (_, i) => days[n + i] || null), clock: [left, t, time, chain, chainT, warned, late, beat, drip, dusk, drowsy].map(fine), called, gifts, wayX, yes: [forgiven, healed, started, hello].map(Number),
+          herd: herd.map((o) => [...packed(o), flocks.indexOf(o.flock)]), flocks: flocks.map((q) => [q.kind, q.most ?? null, fine(q.turn), place(q.to), fine(q.lean), q.tint || '']), away: away.map(packed), dog: dog && packed(dog),
+          hedges: hedges.map(place), guest: guest && [fine(guest.in), guest.id], saucer: saucer && [...[saucer.x, saucer.y, saucer.down, saucer.beam, saucer.wait].map(fine), herd.indexOf(saucer.to)], bolt: [bolt.at, bolt.light, bolt.boom, bolt.seen || 0].map(fine), rockets: rockets.map((q) => [q.at, q.x, q.y].map(fine)),
+        };
+      },
+      load(s) {
+        const all = (list, m) => Array.from({ length: m }, (_, i) => must(list[i])), who = (id) => { if (!TWISTS[id] && id !== 'plain' && !WEEKENDS.some((w) => w.id === id)) throw new Error('no such sheep'); return id; };
+        n = Math.max(1, Math.floor(must(s.n))); s.days.forEach((x, i) => { if (x) days[n + i] = x.filter((q) => TWISTS[q]); else delete days[n + i]; }); tune(); for (const x in mood) mood[x] = +on(x); // the night is there at once
+        [left, t, time, chain, chainT, warned, late, beat, drip, dusk, drowsy] = all(s.clock, 11); hearts = must(s.hearts); got = must(s.got); if (hearts <= 0 || (left <= 0 && !d.gift)) throw new Error('lost already');
+        st = s.st === 'clear' ? 'clear' : 'play'; called = must(s.called); gifts = must(s.gifts); wayX = must(s.wayX) < 0 ? -1 : 1; [forgiven, healed, started, hello] = all(s.yes, 4).map(Boolean); path = []; gone = []; die = null; wave = k.dice(`newcomers ${n}`); cutOff = fed = false; moved = -9;
+        flocks = s.flocks.map(([kind, most, turn, to, lean, tint]) => ({ kind: String(kind), most: most === null ? undefined : must(most), turn: must(turn), to: spotOf(to), lean: must(lean), tint: TINTS[tint] ? tint : null }));
+        herd = s.herd.map((o) => { const x = unpacked(o); if (x.id) who(x.id); x.flock = flocks[must(o[6])] || null; return x; }); away = s.away.map(unpacked); dog = s.dog && unpacked(s.dog); hedges = s.hedges.map(([x, y]) => ({ x: must(x), y: must(y) }));
+        guest = s.guest && { in: must(s.guest[0]), id: who(s.guest[1]) }; const [at, light, boom, seen] = all(s.bolt, 4); bolt = { at, light, boom, seen }; rockets = s.rockets.map((q) => { const [when, x, y] = all(q, 3); return { at: when, x, y }; });
+        saucer = null; if (s.saucer) { const [x, y, down, beam, wait, to] = all(s.saucer, 6); saucer = { x, y, down, beam, wait, to: herd[to] || null }; }
+        const [y0, y1] = all(s.area, 2); if (y1 - y0 < 100) throw new Error('no room'); area = { ...field(), y0, y1 }; this.resize(); label(); // the screen may have another shape by now
       },
       // A second chance has to be one: the wolves run off, also the one in disguise, and only come back after a while.
       revive() {
