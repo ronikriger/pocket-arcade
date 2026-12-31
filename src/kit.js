@@ -112,7 +112,7 @@ export function streakOf(was, today) {
 }
 
 let ac;
-const wakeAudio = () => {
+export const wakeAudio = () => {
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume()?.catch?.(() => {}); } catch { /* no sound here */ }
 };
 // After a call or another app, iOS sometimes says the sound is running and plays nothing. Stopping and starting it ourselves prevents that.
@@ -240,7 +240,8 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 };
 
-export function mount(game, { onExit } = {}) {
+// `web`: the version in the browser (src/web.js). It has no ads, says some things in its own words, and can play a friend's run of another day.
+export function mount(game, { onExit, web } = {}) {
   const key = (name) => `${game.id}.${name}`;
   const modes = game.modes || [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's run", seeded: true }];
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -280,6 +281,7 @@ export function mount(game, { onExit } = {}) {
     // On the home screen: the free space between the title and the buttons, for the picture.
     get slot() {
       if (slot) return slot;
+      const hole = web?.hole(); if (hole) return (slot = { y: (hole.y + hole.h / 2) / scale, h: hole.h / scale });
       const above = ($('.home .tag') || $('.home h1'))?.getBoundingClientRect(), below = $('.home .gap')?.getBoundingClientRect();
       if (!above?.height || !below) return { y: k.H * 0.5, h: 340 };
       const y0 = above.bottom / scale + 10, y1 = below.bottom / scale - 8;
@@ -507,6 +509,7 @@ export function mount(game, { onExit } = {}) {
     }
     if (headStart() > 1) link(`From ${game.unit} 1`, () => play('main', null, true));
     bell = native.isNative ? link('', () => remindMe(!reminding())) : null; paintBell();
+    if (web?.store) link('iPhone app', () => { location.href = web.store; });
     link('Privacy', privacyPage);
     p.append(row);
     show('home');
@@ -637,7 +640,7 @@ export function mount(game, { onExit } = {}) {
   }
 
   function privacyPage() {
-    const parts = [text('', 'Privacy', 'h1'), text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')];
+    const parts = [text('', 'Privacy', 'h1'), ...(web ? web.privacy.map((x) => text('long', x)) : [text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')])];
     parts.push(gap(), button('Read the full policy', () => native.openLink('https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md'), true));
     if (native.privacyChoices()) parts.push(button('Ad choices', () => askAboutAds((yes) => { native.changeChoice(yes); privacyPage(); }), true));
     $('.page').replaceChildren(...parts, button('Done', home));
@@ -746,7 +749,7 @@ export function mount(game, { onExit } = {}) {
   function results(o) {
     if (native.isNative && fixed() && !guest && !o.quick && number(k.store.get('runs', 0)) > 1 && !k.store.get('reminded', false) && !k.store.get('remind', false)) return askReminder(o);
     const { r, note, cause, canRevive, isDaily, seeded, record, old, marks } = o;
-    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
+    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && canEarn();
     const unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
     if (r.levels || (record && old)) setTimeout(() => { if (!gone && state === 'over') { sfx.win(); native.haptic('success'); rain(record && old ? 110 : 50); } }, 600);
     p.classList.toggle('best', !!(record && old));
@@ -755,7 +758,7 @@ export function mount(game, { onExit } = {}) {
     sum.append(coin(), `+${r.coins + r.gift}`, text('', r.gift ? r.row.saved ? `Streak saved: ${r.row.days} days` : `${r.gift} ${r.row.days > 1 ? `for day ${r.row.days} in a row` : 'as a daily gift'}` : total(), 'small'));
     purse.append(sum);
     setTimeout(() => { if (!gone && state === 'over') sfx.coin(); }, 420);
-    if (r.coins > 9 && native.rewardedReady()) {
+    if (r.coins > 9 && canEarn()) {
       const b = document.createElement('button');
       b.textContent = 'Double (ad)';
       b.onclick = async () => {
@@ -771,7 +774,7 @@ export function mount(game, { onExit } = {}) {
     if (!asking && record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
     const line = isDaily || r.guest ? '' : r.late ? 'That was yesterday’s run. A new one is ready' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
-    p.replaceChildren(big, text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
+    p.replaceChildren(big, text('cause', cause), text('note', [web?.verdict({ score, old, record, seeded, day }) || line, note].filter(Boolean).join('\n')), gap(), card);
     if (offer) {
       p.append(button('Keep going (ad)', async (b) => {
         if (!(await watched()) || state !== 'over' || gone) return;
@@ -786,13 +789,15 @@ export function mount(game, { onExit } = {}) {
         freeze = 0.5;
       }, 'go'));
     }
-    if (isDaily) p.append(button('Share', (b) => share(resultLine(game, { score, day, marks, of: now().of }), b)), button('Done', home, true));
+    // Of today's run people send the best try, and the button says so when that isn't the one on the screen.
+    const mine = seeded && { ...(guest ? { score, day, stage: stageNo, seen } : today('today', day)), found: record ? found : [] }, sent = mine || { score, stage: stageNo, seen, best: record && old > 0, found };
+    if (web) web.ending(p, { score, seeded, day, sent: sent.score, left: guest ? Infinity : triesLeft(), again: () => play(mode, false, false, guest ? day : undefined), button, send: (b) => share(resultLine(game, sent), b) });
+    else if (isDaily) p.append(button('Share', (b) => share(resultLine(game, { score, day, marks, of: now().of }), b)), button('Done', home, true));
     else {
       p.append(button(seeded && !guest ? (triesLeft() ? `Again (${triesLeft()} left today)` : waiting() ? 'Continue' : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone && state === 'over') play(mode, false, false, guest ? day : undefined); }));
-      // Of today's run people send the best try, and the button says so when that isn't the one on the screen.
-      const two = text('two', '', 'div'), can = canBuy(), mine = seeded && { ...(guest ? { score, day, stage: stageNo, seen } : today('today', day)), found: record ? found : [] };
+      const two = text('two', '', 'div'), can = canBuy();
       const word = guest ? 'Share' : seeded ? (!triesLeft() ? 'Share today' : record ? 'Share' : `Share ${mine.score}`) : record && old ? 'Share best' : found.length ? 'Share my find' : 'Share'; // short: Gum Panic's letters are wide
-      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button(word, (b) => share(resultLine(game, mine || { score, stage: stageNo, seen, best: record && old > 0, found }), b), true));
+      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button(word, (b) => share(resultLine(game, sent), b), true));
       p.append(two);
     }
     reveal(p);
@@ -805,6 +810,7 @@ export function mount(game, { onExit } = {}) {
     setTimeout(() => { p.style.pointerEvents = ''; }, 1000);
   }
 
+  const canEarn = () => !web && native.rewardedReady();
   // While an ad is on its way or on the screen, nothing else reacts.
   async function during(ad) { root.classList.add('busy'); try { await stars; return await ad(toast); } finally { root.classList.remove('busy'); } }
   // An ad by choice. Afterwards there's peace for a while, too.
@@ -818,7 +824,7 @@ export function mount(game, { onExit } = {}) {
   const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played), took: number(a?.took) }; }; // what has been played since the last ad, and how long that was
   const noteAd = (what) => store.set('ads', { ...adBook(), at: Date.now(), ...what }); // already when it comes up: whoever quits the game out of a long one isn't met by the next
   async function maybeAd() {
-    if (stars || asking) return; // whoever was just asked something gets the ad after the next round
+    if (stars || asking || web) return; // whoever was just asked something gets the ad after the next round
     const a = adBook(), begin = { games: 0, played: 0 };
     if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played, lastAd: a.took }) && (await during((say) => native.interstitial(say, () => noteAd({ ...begin, took: 0 }))))) noteAd({ ...begin, took: native.adTook() });
   }
@@ -912,7 +918,7 @@ export function mount(game, { onExit } = {}) {
 
   // iOS drops the click of a tap when the next touch follows quickly, and somebody in a hurry stands before a dead button.
   // So a button answers as soon as the finger lifts, and the phone's own click, if it still comes, is ignored.
-  const tappable = (el) => el?.closest?.('button');
+  const tappable = (el) => el?.closest?.('button,a[href]');
   let pressed = null, answered = -1e9;
   root.addEventListener('pointerdown', (e) => { pressed = e.pointerType === 'mouse' ? null : tappable(e.target); });
   root.addEventListener('pointercancel', () => { pressed = null; });
@@ -1027,7 +1033,7 @@ export function mount(game, { onExit } = {}) {
     ask: () => askAboutAds(),
   });
   return {
-    k, g, get state() { return state; }, play, home,
+    k, g, get state() { return state; }, play, home, pause, leave, today: () => ({ score: today('today')?.score || 0, left: triesLeft(), waits: !!waiting() }),
     destroy() {
       away();
       gone = true;

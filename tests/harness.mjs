@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const out = await build({
-  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js'; export * as deck from './deck.js'; export * as weekend from './weekend.js';`, resolveDir: 'src' },
+  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js'; export * as deck from './deck.js'; export * as weekend from './weekend.js'; export * as web from './web.js';`, resolveDir: 'src' },
   bundle: true, format: 'esm', platform: 'node', loader: { '.woff2': 'empty' }, write: false,
 });
 const dir = mkdtempSync(join(tmpdir(), 'pa-')), file = join(dir, 'games.mjs');
 writeFileSync(file, out.outputFiles[0].text);
-export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art, deck, weekend: calendar } = await import(file);
+export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art, deck, weekend: calendar, web } = await import(file);
 rmSync(dir, { recursive: true });
 
 const none = () => {};
