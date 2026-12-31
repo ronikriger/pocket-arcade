@@ -20,7 +20,7 @@ async function open(id, saved = {}, size = { width: 390, height: 844 }) {
 const today = Math.round((Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) - Date.UTC(2026, 11, 20)) / 864e5) + 1;
 const got = (p, id, name) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), `${id}.${name}`), state = (p) => p.evaluate(() => globalThis.app.state), score = (p) => p.evaluate(() => globalThis.app.k.score);
 const hide = (p) => p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
-const keeps = (id) => id === 'cuddlepile', buttons = (p) => p.locator('.home .btn').allTextContents();
+const keeping = new Set(), keeps = (id) => keeping.has(id), buttons = (p) => p.locator('.home .btn').allTextContents();
 const counted = async (p, id, points) => { // the score is either waiting to go on, or it has been counted and paid for
   if (keeps(id)) return (await got(p, id, 'saved'))?.score === points ? '' : `the round isn't waiting: ${JSON.stringify(await got(p, id, 'saved'))}`;
   await wait(500); const best = await got(p, id, 'best.main'), coins = await got(p, id, 'coins'); return best === points && coins > 0 ? '' : `best ${best}, coins ${coins}`;
@@ -100,6 +100,26 @@ const tests = {
     if (!keeps(id)) return; const p = await open(id, { '.games': 9, '.coins': 100 }); await begin(p); await p.evaluate(() => { globalThis.app.g.up(195, 100); globalThis.app.k.add(777); }); await p.click('.back'); await wait(150); const n = (await got(p, id, 'saved')).score;
     await p.click('.tiles button:has-text("Upgrades")'); await p.click('.looks button:first-child'); await wait(100); await p.locator('.page .btn').first().click(); await wait(150); if ((await score(p)) !== n) return `had ${n} points, now ${await score(p)}`;
   },
+  async 'a round that waits, and today’s run in between'(id) {
+    if (!keeps(id)) return; const p = await open(id, { '.games': 9 }); await begin(p); await p.evaluate(() => { globalThis.app.g.up?.(195, 100, true); globalThis.app.k.add(777); }); await p.click('.back'); await wait(150); const was = JSON.stringify(await got(p, id, 'saved'));
+    await p.click('.home .btn:has-text("Today")'); await wait(200); await p.evaluate(() => globalThis.app.k.add(30)); await hide(p); await p.reload(); await wait(350); if (JSON.stringify(await got(p, id, 'saved')) !== was) return 'today’s run has changed the round that waits';
+    await p.click('.home .btn:has-text("Continue")'); await wait(150); if ((await score(p)) !== JSON.parse(was).score) return `goes on with ${await score(p)} points`;
+  },
+  async 'a new round while one waits: the old one counts, once'(id) {
+    if (!keeps(id)) return; const p = await open(id, { '.games': 9 }); await begin(p); await p.evaluate(() => { globalThis.app.g.up?.(195, 100, true); globalThis.app.k.add(777); }); await p.click('.back'); await wait(150); if (await got(p, id, 'coins')) return 'paid out although it can go on'; const n = (await got(p, id, 'saved')).score;
+    await p.click('.home .btn:has-text("New game")'); await wait(150); const look = async () => JSON.stringify([await got(p, id, 'best.main'), await got(p, id, 'games'), await got(p, id, 'coins'), await got(p, id, 'saved')]), a = await look(); if (!a.startsWith(`[${n},10,`) || !a.endsWith(',null]') || !(await got(p, id, 'coins') > 0)) return `best, rounds, coins, waiting: ${a}`;
+    if (!/waited counts/.test(await p.locator('.toast').first().textContent())) return 'nobody says so'; await p.evaluate(() => globalThis.app.home()); await p.reload(); await wait(300); if ((await look()) !== a) return `counted again: ${await look()}`;
+  },
+  async 'the battery is empty in the middle of a round'(id) {
+    const p = await open(id, { '.games': 9 }); await p.evaluate(() => globalThis.app.play('main', null, true)); await p.evaluate(() => { const a = globalThis.app; a.g.update = () => {}; a.k.add(640); }); let s; for (let i = 0; i < 80 && s !== 640; i++) { await wait(500); s = keeps(id) ? (await got(p, id, 'saved'))?.score : await got(p, id, 'best.main'); } // nobody says goodbye: only what has been written down on the way is there. Eight seconds of the game, more on a busy computer
+    if (s !== 640) return `${s} points are written down`;
+  },
+  async 'a missed day, and midnight in today’s run'(id) {
+    let p = await open(id, { '.games': 9, '.streak': { last: today - 2, count: 5 } }); await begin(p); await p.evaluate(() => { globalThis.app.k.add(9); globalThis.app.k.over({ cause: 'x' }); }); await wait(2600); if ((await got(p, id, 'streak')).count !== 6 || !/Streak saved: 6 days/.test(await p.locator('.over').textContent())) return `one missed day: ${JSON.stringify(await got(p, id, 'streak'))}`;
+    if (id === 'cleancut') return; p = await open(id, { '.games': 9 }); await p.clock.install({ time: new Date(2027, 0, 5, 23, 59) }); await p.reload(); await p.clock.runFor(500); await p.evaluate(() => { globalThis.app.play('daily'); globalThis.app.k.add(70); }); await hide(p); await p.clock.setSystemTime(new Date(2027, 0, 6, 0, 5)); await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.runFor(500);
+    await p.click('.paused .btn:has-text("Continue")'); await p.evaluate(() => globalThis.app.k.over({ cause: 'x' })); await p.clock.runFor(3000); if ((await got(p, id, 'today')).day !== 17) return 'yesterday’s run counts for today'; if (!/yesterday’s run/.test(await p.locator('.over').textContent())) return 'the result says nothing about it';
+    await p.click('.back'); await p.clock.runFor(200); if (!(await buttons(p)).includes("Today's run")) return `the new day begins with ${await buttons(p)}`;
+  },
   async 'today’s five can be left and taken up again'(id) {
     if (id !== 'cleancut') return; const p = await open(id, { '.games': 9 }); await p.click('.home .btn:has-text("Today")'); const cut = async () => { await wait(1300); await p.evaluate(() => { const g = globalThis.app.g; g.cutAt(...g.aim(0.6)); }); }; /* the shapes are others every day: a swipe down the middle can go between two of them */ await cut(); await cut(); await wait(100); const s = await score(p), shape = async () => { await wait(1500); return p.evaluate(() => { const { polygon, share } = globalThis.app.g; return `${polygon.length} ${share} ${document.querySelector('.sub').textContent}`; }); }; const third = await shape();
     await p.click('.back'); await wait(200); const b = (await buttons(p))[1]; if (b !== "Today's five: 3 of 5") return `the button says "${b}"`; await p.click('.home .btn:has-text("Today")'); if ((await score(p)) !== s) return `had ${s} points, now ${await score(p)}`; if ((await shape()) !== third) return 'the third shape is another one now';
@@ -144,6 +164,7 @@ const tests = {
   },
 };
 const only = process.argv[3];
+for (const id of ids) { const p = await open(id); if (await p.evaluate(() => !!(globalThis.app.g.save && globalThis.app.g.load))) keeping.add(id); await p.close(); } // which games can keep a round: they say so themselves
 await Promise.all(ids.map(async (id) => {
   const jobs = Object.entries(tests).filter(([name]) => !only || name.includes(only));
   await Promise.all([0, 1, 2, 3].map(async (w) => { for (let i = w; i < jobs.length; i += 4) { const [name, run] = jobs[i], bad = await run(id).catch((e) => e.message.split('\n')[0]); if (bad) problems.push(`${id}: ${name}: ${bad}`); } }));

@@ -20,6 +20,20 @@ export function repair(saved, goals) {
 }
 export const amounts = (saved, items, most) => Object.fromEntries(items.map(({ id, max }) => [id, Math.min(whole(saved?.[id]), max ?? most)]).filter(([, n]) => n));
 export const number = (v) => whole(v);
+// A round that was left in the middle, as whichever version has saved it. null: nothing there that is worth a point.
+export function kept(saved, { boosts, album = [] }) {
+  if (!saved || typeof saved !== 'object' || !(whole(saved.score) > 0)) return null;
+  const score = whole(saved.score), list = (v) => (Array.isArray(v) ? v : []), pick = list(saved.pick);
+  return {
+    game: saved.game && typeof saved.game === 'object' ? saved.game : null, score, before: Number.isFinite(saved.before) ? whole(saved.before) : null, paid: Math.min(whole(saved.paid), score),
+    revived: !!saved.revived, stageNo: whole(saved.stageNo, 1), boosts: amounts(saved.boosts, boosts),
+    run: Object.fromEntries(Object.entries(saved.run && typeof saved.run === 'object' ? saved.run : {}).map(([stat, n]) => [stat, whole(n)])),
+    weekend: saved.weekend && typeof saved.weekend.id === 'string' ? saved.weekend : null,
+    seen: list(saved.seen).filter((id) => typeof id === 'string'),
+    found: list(saved.found).filter((name) => album.some((x) => x.name === name)),
+    pick: pick.length > 1 ? [String(pick[0]), String(pick[1]), list(pick[2])] : null,
+  };
+}
 
 export const fresh = () => ({ xp: 0, level: 1, tiers: {}, active: [0, 1, 2], next: 3, have: [0, 0, 0] });
 

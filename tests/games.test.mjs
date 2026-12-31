@@ -19,11 +19,10 @@ test('ads: silence counts as a failure, an answer gets through', async () => {
   assert.equal(await native.within(1000, Promise.resolve(7), 'x'), 7);
 });
 
-test('streak: once a day, breaks after a missed day', () => {
+test('streak: once a day', () => {
   let s = kit.nextStreak({}, 5); assert.deepEqual(s, { last: 5, count: 1 });
   s = kit.nextStreak(s, 5); assert.equal(s.count, 1);
   s = kit.nextStreak(s, 6); assert.equal(s.count, 2);
-  assert.equal(kit.nextStreak(s, 8).count, 1);
 });
 
 test('day number changes at local midnight', () => {
