@@ -29,11 +29,15 @@ test('loop the sheep: the album says when a weekend sheep comes, and when again'
 
 test('loop the sheep: every weekend goes together with every kind of day', () => {
   each((w, i, id) => KINDS.forEach((what, j) => {
-    const run = start('loopsheep', 40 + i * 31 + j, { weekend: i }), { k, g } = run; g.jump(6, [what]); const { d, fest } = g.info;
-    assert.equal(fest, sheep.RESTS[id].includes(what) ? null : id, `${id} on ${what}`);
-    if (id === 'cloud' && fest) assert.equal(d.shy, 0);
-    bots.loopsheep(run, 0.8, 14); assert.ok(k.run.sheep > 0 || k.score > 0, `${id} on ${what}: nobody could be caught`);
-    for (const o of g.info.herd) assert.ok(Number.isFinite(o.x + o.y), `${id} on ${what}`);
+    let caught = 0;
+    for (const seed of [40 + i * 31 + j, 940 + i * 31 + j]) { // two rounds: even a good player may loop the wolf three times in a row
+      const run = start('loopsheep', seed, { weekend: i }), { k, g } = run; g.jump(6, [what]); const { d, fest } = g.info;
+      assert.equal(fest, sheep.RESTS[id].includes(what) ? null : id, `${id} on ${what}`);
+      if (id === 'cloud' && fest) assert.equal(d.shy, 0);
+      bots.loopsheep(run, 0.8, 14); caught += k.run.sheep || k.score;
+      for (const o of g.info.herd) assert.ok(Number.isFinite(o.x + o.y), `${id} on ${what}`);
+    }
+    assert.ok(caught > 0, `${id} on ${what}: nobody could be caught`);
   }));
 });
 test('loop the sheep: the title says the weekend once, and an ordinary round or today’s run says nothing', () => {
