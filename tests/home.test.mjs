@@ -58,6 +58,10 @@ for (const game of games) {
     for (const [name, v] of Object.entries(used(id))) p.store.set(`${id}.${name}`, JSON.stringify(v)); p.kill();
     const c = open(id, { store: p.store, day: DAY, game: mine }).buttons(); assert.match(c.slice(0, 3).join(), /^Continue.*,New game.*,Today: 640/);
   });
+  test(`${id}: whoever left the very first round in the middle can go on with it`, () => {
+    const mine = keeping(game), p = at(id, {}, { game: mine }); p.tap('Play'); p.run(0.1); p.do((a) => a.k.add(60)); p.away(); p.kill();
+    const q = open(id, { store: p.store, day: DAY, game: mine }); assert.match(q.buttons()[0], /^Continue/); q.tap('Continue'); assert.ok(q.score >= 60);
+  });
   test(`${id}: the weekend is named near the top and on the button for normal rounds, not on today's run`, () => {
     const p = at(id, FAN, { game: { ...game, weekend: (d) => (d === DAY ? TWINS : null) } }), b = p.buttons();
     assert.match(p.text(), /Twin weekend, until SundayEverybody brings a twin/); assert.ok(!/Twin/.test(b[0]) && /Twin weekend$/.test(b[1]), `${b}`);

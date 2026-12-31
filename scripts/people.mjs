@@ -25,7 +25,7 @@ const counted = async (p, id, points) => { // the score is either waiting to go 
   if (keeps(id)) return (await got(p, id, 'saved'))?.score === points ? '' : `the round isn't waiting: ${JSON.stringify(await got(p, id, 'saved'))}`;
   await wait(500); const best = await got(p, id, 'best.main'), coins = await got(p, id, 'coins'); return best === points && coins > 0 ? '' : `best ${best}, coins ${coins}`;
 };
-const begin = async (p) => { await p.locator('.home .btn').first().click(); await wait(150); };
+const begin = async (p) => { await p.locator('.home .btn', { hasText: /^(Continue|Play|New game)/ }).first().click(); await wait(150); }; // a normal round: the first button may be today's run
 
 const tests = {
   async 'a call comes in, then Back on the pause screen'(id) {
@@ -51,16 +51,19 @@ const tests = {
   },
   async 'iOS closes the app in the background'(id) {
     const p = await open(id); await begin(p); await p.evaluate(() => globalThis.app.k.add(640)); await hide(p); await p.reload(); await wait(350);
-    if (keeps(id) ? !(await buttons(p)).includes('Continue') : (await got(p, id, 'best.main')) !== 640) return 'the score is gone';
+    if (keeps(id) ? !(await buttons(p))[0].startsWith('Continue') : (await got(p, id, 'best.main')) !== 640) return 'the score is gone';
   },
   async 'leaving today’s run'(id) {
-    const p = await open(id); await p.click('.home .btn:has-text("Today")'); await wait(150); await p.evaluate(() => globalThis.app.k.add(50)); await p.click('.back'); await wait(700);
+    const p = await open(id, { '.games': 9 }); await p.click('.home .btn:has-text("Today")'); await wait(150); await p.evaluate(() => globalThis.app.k.add(50)); await p.click('.back'); await wait(700);
     if (id === 'cleancut') return; // has its own check
     if ((await got(p, id, 'today'))?.score !== 50) return `counted as ${JSON.stringify(await got(p, id, 'today'))}`; if (await got(p, id, 'saved')) return 'goes on as an ordinary round';
     await p.click('.over .btn:has-text("Share")'); if (/undefined/.test(await p.evaluate(() => globalThis.SHARED))) return 'shares "undefined"';
   },
+  async 'the third time, one tap starts today’s run'(id) {
+    const p = await open(id, { '.games': 3 }); await p.click('.home .btn'); await wait(150); if ((await state(p)) !== 'play' || (await p.evaluate(() => globalThis.app.k.mode)) !== 'daily') return `${await state(p)}, ${await p.evaluate(() => globalThis.app.k.mode)}`; await p.click('.back'); await wait(150); if (!/^Today/.test((await buttons(p))[0])) return `then ${await buttons(p)}`;
+  },
   async 'opening today’s run by mistake costs nothing'(id) {
-    const p = await open(id); for (let i = 0; i < 4; i++) { await p.click('.home .btn:has-text("Today")'); await wait(120); if ((await state(p)) !== 'play') return `the ${i + 1}. time it doesn't start`; await p.click('.back'); await wait(120); }
+    const p = await open(id, { '.games': 9 }); for (let i = 0; i < 4; i++) { await p.click('.home .btn:has-text("Today")'); await wait(120); if ((await state(p)) !== 'play') return `the ${i + 1}. time it doesn't start`; await p.click('.back'); await wait(120); }
   },
   async 'two buttons never say the same'(id) {
     for (const more of [{}, { '.deepest': 14 }, { '.deepest': 14, '.today': { day: today, score: 70 }, '.tries': { day: today, used: 3 } }, { '.deepest': 14, '.daily': { day: today, score: 70 } }]) { const p = await open(id, { '.games': 20, ...more }), b = await buttons(p); if (new Set(b).size < b.length) return b.join(' | '); if (!b.some((x) => x.startsWith('Today'))) return `today's run has another name: ${b.join(' | ')}`; await p.close(); }
@@ -69,7 +72,7 @@ const tests = {
     const p = await open(id, { '.games': 9 }); await p.clock.install({ time: new Date(2026, 11, 24, 21, 0) }); await p.reload(); await p.clock.runFor(500);
     await p.evaluate((i) => { const day = 5; for (const [k, v] of Object.entries({ today: { day, score: 77 }, tries: { day, used: 3 }, daily: { day, score: 432, share: 'old' } })) localStorage.setItem(`${i}.${k}`, JSON.stringify(v)); globalThis.app.home(); }, id);
     if (!/77|432/.test((await buttons(p))[1])) return `the test doesn't work any more: ${await buttons(p)}`;
-    await p.clock.setSystemTime(new Date(2026, 11, 25, 8, 0)); await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.runFor(200); const b = (await buttons(p))[1]; if (/77|432|no tries/.test(b)) return `it still says "${b}"`;
+    await p.clock.setSystemTime(new Date(2026, 11, 25, 8, 0)); await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.runFor(200); const b = (await buttons(p))[0]; if (!/^Today.*(3 tries|one try)$/.test(b)) return `it says "${b}"`;
   },
   async 'a quick finger: every tap counts once, never twice'(id) {
     const p = await open(id, { '.games': 9 }), tap = async (q) => { const b = await p.locator(q).first().boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
@@ -118,11 +121,11 @@ const tests = {
     let p = await open(id, { '.games': 9, '.streak': { last: today - 2, count: 5 } }); await begin(p); await p.evaluate(() => { globalThis.app.k.add(9); globalThis.app.k.over({ cause: 'x' }); }); await wait(2600); if ((await got(p, id, 'streak')).count !== 6 || !/Streak saved: 6 days/.test(await p.locator('.over').textContent())) return `one missed day: ${JSON.stringify(await got(p, id, 'streak'))}`;
     if (id === 'cleancut') return; p = await open(id, { '.games': 9 }); await p.clock.install({ time: new Date(2027, 0, 5, 23, 59) }); await p.reload(); await p.clock.runFor(500); await p.evaluate(() => { globalThis.app.play('daily'); globalThis.app.k.add(70); }); await hide(p); await p.clock.setSystemTime(new Date(2027, 0, 6, 0, 5)); await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); await p.clock.runFor(500);
     await p.click('.paused .btn:has-text("Continue")'); await p.evaluate(() => globalThis.app.k.over({ cause: 'x' })); await p.clock.runFor(3000); if ((await got(p, id, 'today')).day !== 17) return 'yesterday’s run counts for today'; if (!/yesterday’s run/.test(await p.locator('.over').textContent())) return 'the result says nothing about it';
-    await p.click('.back'); await p.clock.runFor(200); if (!(await buttons(p)).includes("Today's run")) return `the new day begins with ${await buttons(p)}`;
+    await p.click('.back'); await p.clock.runFor(200); if (!/^Today's run .*3 tries$/.test((await buttons(p))[0])) return `the new day begins with ${await buttons(p)}`;
   },
   async 'today’s five can be left and taken up again'(id) {
     if (id !== 'cleancut') return; const p = await open(id, { '.games': 9 }); await p.click('.home .btn:has-text("Today")'); const cut = async () => { await wait(1300); await p.evaluate(() => { const g = globalThis.app.g; g.cutAt(...g.aim(0.6)); }); }; /* the shapes are others every day: a swipe down the middle can go between two of them */ await cut(); await cut(); await wait(100); const s = await score(p), shape = async () => { await wait(1500); return p.evaluate(() => { const { polygon, share } = globalThis.app.g; return `${polygon.length} ${share} ${document.querySelector('.sub').textContent}`; }); }; const third = await shape();
-    await p.click('.back'); await wait(200); const b = (await buttons(p))[1]; if (b !== "Today's five: 3 of 5") return `the button says "${b}"`; await p.click('.home .btn:has-text("Today")'); if ((await score(p)) !== s) return `had ${s} points, now ${await score(p)}`; if ((await shape()) !== third) return 'the third shape is another one now';
+    await p.click('.back'); await wait(200); const b = (await buttons(p))[0]; if (!b.startsWith("Today's five: 3 of 5 ")) return `the button says "${b}"`; await p.click('.home .btn:has-text("Today")'); if ((await score(p)) !== s) return `had ${s} points, now ${await score(p)}`; if ((await shape()) !== third) return 'the third shape is another one now';
     await cut(); await cut(); await cut(); await wait(2600); if (!(await got(p, id, 'daily'))?.marks) return `finished, but ${JSON.stringify(await got(p, id, 'daily'))}`;
   },
   async 'the pause button stops everything, and Continue goes on'(id) {
@@ -157,7 +160,11 @@ const tests = {
       await p.setViewportSize({ width, height }); await p.reload(); await wait(150);
       await p.evaluate(([t, b]) => { const s = document.getElementById('pa-css'); s.textContent = s.textContent.replaceAll('env(safe-area-inset-top,0px)', `${t}px`).replaceAll('env(safe-area-inset-bottom,0px)', `${b}px`); dispatchEvent(new Event('resize')); globalThis.app.home(); }, [top, bottom]);
       const look = async (screen) => { await wait(420); (await p.evaluate(() => { const st = document.querySelector('.stage').getBoundingClientRect(); return [...document.querySelectorAll('.panel:not([hidden]) :is(h1,p,button,.card,.big)')].filter((e) => e.textContent.trim() && e.getBoundingClientRect().height).filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight - 1 || r.top < 0 || r.left < st.left - 1 || r.right > st.right + 1 || (e.tagName === 'BUTTON' && r.height < 40); }).map((e) => e.textContent.trim().slice(0, 24)); })).forEach((t) => bad.add(`${name}, ${screen}: "${t}"`)); };
-      await look('first screen'); await p.click('.tiles button:has-text("Upgrades")'); await look('upgrades'); await p.click('.page .btn:has-text("Back")'); await p.click('.tiles button:has-text("Looks")'); await look('looks'); await p.click('.page .btn:has-text("Done")'); if (await p.$('.tiles button:has-text("Flock")')) { await p.click('.tiles button:has-text("Flock")'); await p.click('.flock button:nth-child(12)'); await look('album'); await p.click('.page .btn:has-text("Done")'); } await p.click('.small button:has-text("Privacy")'); await look('privacy'); await p.click('.page .btn:has-text("Done")');
+      await look('first screen'); const small = await p.evaluate(() => globalThis.app.k.slot.h); if (small < 90) bad.add(`${name}: only ${Math.round(small)} left for the picture`);
+      for (const [what, more] of Object.entries({ 'after a missed day': { streak: { last: today - 2, count: 12 } }, 'today used up': { today: { day: today, score: 12345 }, daily: { day: today, score: 412 }, tries: { day: today, used: 3 } }, 'a round waits': { saved: { game: {}, score: 12345, stageNo: 12 } } })) {
+        await p.evaluate(([i, m]) => { for (const [k, v] of Object.entries(m)) globalThis.app.k.store.set(k, v); globalThis.app.g.load ||= () => {}; globalThis.app.home(); }, [id, more]); await look(`first screen, ${what}`); }
+      await p.evaluate((d) => { const { store } = globalThis.app.k; for (const k of ['today', 'daily', 'tries', 'saved']) store.set(k, null); store.set('streak', { last: d - 1, count: 12 }); globalThis.app.home(); }, today);
+      await p.click('.tiles button:has-text("Upgrades")'); await look('upgrades'); await p.click('.page .btn:has-text("Back")'); await p.click('.tiles button:has-text("Looks")'); await look('looks'); await p.click('.page .btn:has-text("Done")'); if (await p.$('.tiles button:has-text("Flock")')) { await p.click('.tiles button:has-text("Flock")'); await p.click('.flock button:nth-child(12)'); await look('album'); await p.click('.page .btn:has-text("Done")'); } await p.click('.small button:has-text("Privacy")'); await look('privacy'); await p.click('.page .btn:has-text("Done")');
       await p.evaluate(() => { globalThis.app.play('main', null, true); globalThis.app.k.stage('The queen', 'Fill the box before she fills it', true); }); await look('boosts'); for (const [mode, name] of [['main', 'pause'], ['daily', 'pause of today']]) { await p.evaluate((m) => { globalThis.app.home(); globalThis.app.play(m, null, true); globalThis.app.k.add(12345); }, mode); await p.click('.halt'); await look(name); const over = await p.evaluate(() => { const [x, y] = ['.back', '.mute'].map((q) => document.querySelector(q).getBoundingClientRect()); return x.right > y.left && y.right > x.left; }); if (over) bad.add(`${name}: the arrow and the speaker lie on each other`); } await p.evaluate(() => { globalThis.app.home(); globalThis.app.play('main', null, true); globalThis.app.k.setScore(12346); globalThis.app.k.over({ cause: 'You let go swinging back', note: '6. Clock tower' }); }); await wait(1500); await look('result'); await p.screenshot({ path: `shots/fit/${id}-${name.replace(' ', '-')}.png` });
     }
     return [...bad].join('; ');

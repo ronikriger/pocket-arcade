@@ -219,7 +219,7 @@ const CSS = `
 .pa .known{padding-top:calc(env(safe-area-inset-top,0px) + 6.5vh)}.pa .known h1{width:100%;font-size:min(62px,calc(var(--w)*.14))}
 .pa .known .btn{max-width:330px;padding:7px 12px}.pa .known .two{max-width:330px}.pa .known .two .btn{padding:6px 4px}
 .pa .fest{font-size:16px;margin-top:8px}.pa .fest b{display:block;font-size:19px;font-weight:inherit}
-.pa .top b{white-space:nowrap}.pa .goal .week{flex:none;display:flex;gap:4px;align-items:center}.pa .week i{width:9px;height:9px;border-radius:50%;background:var(--soft)}
+.pa .top b{white-space:nowrap}.pa .goal.top{gap:8px}.pa .goal .week{flex:none;display:flex;gap:3px;align-items:center}.pa .week i{width:8px;height:8px;border-radius:50%;background:var(--soft)}
 .pa .week .on{background:var(--accent)}.pa .week .skip{background:none;box-shadow:inset 0 0 0 2px var(--accent);opacity:.55}.pa .week .now{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
 .pa .soon{font:600 14px/1.35 ui-rounded,system-ui,sans-serif;margin-top:10px;text-wrap:balance}.pa .keep{color:var(--good);padding-bottom:4px;text-wrap:balance}
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
@@ -229,8 +229,8 @@ const CSS = `
 .pa .flock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border-radius:14px;background:var(--card);padding:5px 2px 6px;font:700 12px/1.15 ui-rounded,system-ui,sans-serif}
 .pa .flock canvas{position:static;width:64px;height:52px}.pa .flock span{display:grid;place-items:center;min-height:2.3em}.pa .flock .no canvas{filter:brightness(0) opacity(.26)}.pa .flock .no span{opacity:.6}
 .pa .page .tag.two-lines{min-height:2.6em}
-@media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
-@media (max-height:620px),(max-width:340px){.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
+@media (max-height:700px){.pa .full .top~.goal~.goal{display:none}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .home.known h1{font-size:calc(var(--w)*.12)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
+@media (max-height:620px),(max-width:340px){.pa .week{display:none!important}.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
  .pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
  .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,calc(var(--w)*.11))}}
@@ -503,8 +503,9 @@ export function mount(game, { onExit } = {}) {
     $('.back').hidden = !onExit;
     $('.mute').hidden = false;
     const p = $('.home');
-    const knows = played() > 0, fest = knows && game.weekend?.(dayNumber());
-    p.classList.toggle('known', knows); p.replaceChildren(text('', game.name, 'h1'));
+    const knows = played() > 0 || !!waiting(), fest = knows && game.weekend?.(dayNumber());
+    p.classList.toggle('known', knows); p.classList.toggle('full', !!fest || (streak().missed && streak().days > 1)); // full: more to say than usual, so a small screen shows fewer goals
+    p.replaceChildren(text('', game.name, 'h1'));
     if (!knows) p.append(text('tag', game.tag), gap(), button(modes[0].label, () => play(modes[0].id))); // somebody new sees only the game and one big button
     else {
       if (fest) { const line = text('tag fest', ''); line.append(text('', `${fest.name}${new Date().getDay() ? ', until Sunday' : ''}`, 'b'), fest.how); p.append(line); }
