@@ -115,7 +115,7 @@ await Promise.all([
     check('then it ends the round', (await state()) === 'over', await state()); await page.evaluate(() => history.back()); await page.waitForTimeout(300);
     check('then it leads to the first screen', (await state()) === 'front', await state());
     await press('#go'); await page.waitForTimeout(200); check('from there it goes on', (await state()) === 'play', await state()); await press('.back'); await page.waitForTimeout(300); check('left at once: the game’s own menu', (await state()) === 'home', await state());
-    check('no ads in the menu, and an honest text about privacy', !/\(ad\)|remind/i.test(await page.innerText('.home'))); await page.screenshot({ path: 'shots/web-menu.png' }); await page.click('.small button:text("Privacy")');
+    check('no ads in the menu, and an honest text about privacy', !/\(ad\)|remind/i.test(await page.innerText('.home'))); await page.screenshot({ path: 'shots/web-menu.png' }); await page.waitForTimeout(1000); /* right after leaving a round the engine ignores taps for 0.9 s, so that a double tap presses nothing */ await page.click('.small button:text("Privacy")');
     check('privacy', (await page.innerText('.page')).includes('no ads') && !(await page.innerText('.page')).includes('Unity')); await page.screenshot({ path: 'shots/web-privacy.png' });
     await page.click('.page .btn:text("Done")'); await press('.back'); await page.waitForTimeout(300); check('and out of the menu to the first screen', (await state()) === 'front', await state()); await v.context.close();
   },
