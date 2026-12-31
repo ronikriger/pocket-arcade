@@ -16,6 +16,7 @@ mkdirSync(`${root}/www`, { recursive: true });
 let html = readFileSync(`dist/${id}/index.html`, 'utf8');
 if (app.ads) html = html.replace('<body>', () => `<body><script>globalThis.PA_ADS=${JSON.stringify({ key: app.ads.key, interstitial: app.ads.interstitial, rewarded: app.ads.rewarded, test: false })}</script>`);
 if (app.appleId) html = html.replace('<body>', () => `<body><script>globalThis.PA_STORE=${JSON.stringify(app.appleId)}</script>`);
+if (app.web) html = html.replace('<body>', () => `<body><script>globalThis.PA_WEB=${JSON.stringify(app.web)}</script>`); // where friends play what somebody shares
 if (europe) html = html.replace('<body>', () => '<body><script>globalThis.PA_EEA=1</script>');
 if (process.env.PA_DEBUG) html = html.replace('<body>', () => '<body><script>globalThis.PA_DEBUG=1</script>'); // shows on the screen what the ads are doing
 if (process.env.PA_SEED) html = html.replace('<body>', () => `<body><script>if (!sessionStorage.seeded) { sessionStorage.seeded = 1; for (const [k, v] of Object.entries(${process.env.PA_SEED})) localStorage.setItem(k, JSON.stringify(v)); }</script>`); // starts as somebody who has played before

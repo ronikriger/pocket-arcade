@@ -109,9 +109,10 @@ export default {
   id: 'cleancut', name: 'Clean Cut', tag: 'One swipe. Two perfect halves.', hint: 'Swipe across the shape',
   font: { name: 'Bricolage', url: font },
   theme: { bg: '#14694f', ink: '#ffffff', accent: '#ffd23f', accentInk: '#123c2f', edge: '#c99a10', r: '8px', veil: 'rgba(8,58,43,.88)' },
-  modes: [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's five", daily: true }], news: 'five new shapes are ready',
+  modes: [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's five", daily: true, of: 500 }], news: 'five new shapes are ready',
   par: 45,
   unit: 'stage',
+  icon: '✂️', surprises: TWISTS,
   preview: (dice) => listed(five(dice('twists')), TWISTS, 1),
   goals: [
     { stat: 'cuts', total: true, text: 'Good cuts: {n}', steps: [15, 50, 120, 250, 500] },
@@ -201,7 +202,7 @@ export default {
       rest = null;
       if (tries > 0 && k.mode !== 'daily') { tries--; streak = 0; st = 'cut'; t = 0; k.sfx.thud(); k.buzz('medium'); k.pop(W / 2, cy() - 170, 'Free miss used', '#ffd23f', 22); k.pop(W / 2, cy() - 204, text, '#fff', 28); return; }
       dead = true; why = text; streak = 0; st = 'cut'; t = 0; k.sfx.fail(); k.buzz('error'); k.shake(8); k.pop(W / 2, cy() - 190, text, '#fff', 32); }
-    const mark = (v) => { marks.push(v); k.store.set('five', { day: dayNumber(), marks }); };
+    const mark = (v) => { marks.push(v); k.store.set('five', { day: k.day, marks }); };
     function cut(a, b) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
       const done = sheets().map(({ p, plus: twice }) => { const [one, two] = [1, -1].map((s) => side(p, a, b, s)), [dark, dark2] = [1, -1].map((s) => twice && side(twice, a, b, s)), A = area(one) + (dark ? area(dark) : 0), B = area(two) + (dark2 ? area(dark2) : 0), pc = (A / (A + B)) * 100; return { pc, off: Math.min(Math.abs(pc - share), Math.abs(100 - pc - share)), halves: [{ p: one, dark, nx, ny, pc }, { p: two, dark: dark2, nx: -nx, ny: -ny, pc: 100 - pc }] }; });
@@ -251,7 +252,7 @@ export default {
           if (dead) { k.over({ cause: why, note: halves?.length > 1 ? `Wanted ${Math.round(share)} / ${100 - Math.round(share)}, got ${Math.min(halves[0].pc, halves[1].pc).toFixed(1)} / ${Math.max(halves[0].pc, halves[1].pc).toFixed(1)}` : '' }); return; }
           if (k.mode === 'daily' && n >= DAILY) {
             const squares = marks.map((v) => (v >= 97 ? '🟩' : v >= 85 ? '🟨' : v >= 60 ? '🟧' : '🟥')).join('');
-            k.over({ note: `out of 500\n${squares}\nNew shapes tomorrow`, share: `Clean Cut ${dayNumber()}: ${k.score}/500 ${squares}` });
+            k.over({ note: `out of 500\n${squares}\nNew shapes tomorrow`, marks: squares });
           } else fresh();
         }
       },

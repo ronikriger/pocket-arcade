@@ -89,6 +89,7 @@ export default {
   par: 300,
   unit: 'day',
   weekend,
+  icon: '🐑', surprises: TWISTS,
   preview: (dice) => listed(deal(dice('days')), TWISTS),
   startAt: (n) => (bonusDay(n) ? n - 1 : n), // a head start doesn't begin with a present
   goals: [ // new ones only at the end: what people have saved counts them by their place

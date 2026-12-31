@@ -8,6 +8,7 @@
       "version": "2.0.4",
       "build": "13",
       "appleId": "6851389749",
+      "web": "https://pocket-arcade-games.web.app/sheep/",
       "ads": {
         "key": "2b105e9e5",
         "interstitial": "z16gwftmhciv3ae3",

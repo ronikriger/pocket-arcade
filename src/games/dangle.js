@@ -40,6 +40,7 @@ export default {
   theme: { bg: '#1b1440', ink: '#fff4dc', accent: '#ffc44d', accentInk: '#3a1c4a', edge: '#c77d1d', r: '999px', veil: 'rgba(20,12,48,.74)' },
   par: 60,
   unit: 'stage',
+  icon: '🕷️', surprises: PLACES,
   preview: (dice) => listed(journey(dice('places')).map((x) => x.has), PLACES, 1),
   goals: [
     { stat: 'lamps', total: true, text: 'Pass {n} lanterns', steps: [20, 80, 200, 400, 800] },
