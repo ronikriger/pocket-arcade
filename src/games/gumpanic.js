@@ -188,7 +188,7 @@ export default {
       save: () => (lives > 0 && !grow ? {
         lv, lives, air, st, t: fine(t), time: fine(time), big, small, tough: +tough, clean, fill: fine(fill), box: [box.x, box.y, box.w, box.h].map(fine),
         gum: bubbles.map((b) => [fine(b.x), fine(b.y), fine(b.r), b.c, fine(b.full), fine(b.age), fine(b.counts)]), tacks: spikes.map((s) => [s.x, s.y, s.vx, s.vy].map(fine)), stars: stars.map((s) => [fine(s.x), fine(s.y)]),
-        wasps: bugs.map((w) => [...[w.x, w.y, w.vx, w.vy, w.seen || 0, w.r || 0, w.lay || 0, w.dizzy || 0, w.free || 0, w.stuck || 0, w.at || 0].map(fine), w.stuck > 0 ? bubbles.indexOf(w.on) : -1, !!w.angry]), tastes: tastes.slice(lv, lv + 40),
+        wasps: bugs.map((w) => [...[w.x, w.y, w.vx, w.vy, w.seen || 0, w.r || 0, w.lay || 0, w.dizzy || 0, w.free || 0, ...(w.stuck > 0 ? [w.stuck, w.at] : [0, 0])].map(fine), w.stuck > 0 ? bubbles.indexOf(w.on) : -1, !!w.angry]), tastes: tastes.slice(lv, lv + 40),
       } : null),
       load(d) {
         const all = (list) => list.map((v) => must(v)), color = (c) => { if (!/^#[0-9a-f]{3,6}$/i.test(c)) throw new Error('no such gum'); return c; };
