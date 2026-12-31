@@ -235,7 +235,8 @@ const CSS = `
 .pa .flock canvas{position:static;width:64px;height:52px}.pa .flock span{display:grid;place-items:center;min-height:2.3em}.pa .flock .no canvas{filter:brightness(0) opacity(.26)}.pa .flock .no span{opacity:.6}
 .pa .page .tag.two-lines{min-height:2.6em}.pa .page h2{font-size:27px;line-height:1;font-weight:inherit;margin-top:26px}
 .pa .flock button{scroll-margin-bottom:110px}.pa .foot{--under:calc(env(safe-area-inset-bottom,0px) + 20px);flex:none;position:sticky;bottom:calc(-1*var(--under));z-index:1;display:flex;justify-content:center;width:100%;margin-bottom:calc(-1*var(--under));padding-bottom:var(--under);background:var(--bg)}
-@media (max-height:700px){.pa .full .top~.goal~.goal{display:none}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .home.known h1{width:calc(100% - 40px);font-size:calc(var(--w)*.12)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
+@media (max-height:900px){.pa .packed .top~.goal~.goal{display:none}}
+@media (max-height:700px){.pa .full .top~.goal~.goal,.pa .packed .goal:not(.top){display:none}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .home.known h1{width:calc(100% - 40px);font-size:calc(var(--w)*.12)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
 @media (max-height:620px),(max-width:340px){.pa .week{display:none!important}.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
  .pa .foot{--under:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
@@ -512,17 +513,17 @@ export function mount(game, { onExit, web } = {}) {
     $('.back').hidden = !onExit;
     $('.mute').hidden = false;
     const p = $('.home');
-    const knows = played() > 0 || !!waiting(), fest = knows && game.weekend?.(dayNumber());
-    p.classList.toggle('known', knows); p.classList.toggle('full', !!fest || (streak().missed && streak().days > 1)); // full: more to say than usual, so a small screen shows fewer goals
+    const knows = played() > 0 || !!waiting(), fest = knows && game.weekend?.(dayNumber()), { days, missed } = streak(), late = missed && days > 1;
+    p.classList.toggle('known', knows); p.classList.toggle('full', !!fest || late); p.classList.toggle('packed', !!fest && late); // more to say than usual: a small screen shows fewer goals, so that the picture keeps its place
     p.replaceChildren(text('', game.name, 'h1'));
     if (!knows) p.append(text('tag', game.tag), gap(), button(modes[0].label, () => play(modes[0].id))); // somebody new sees only the game and one big button
     else {
       if (fest) { const line = text('tag fest', ''); line.append(text('', `${fest.name}${new Date().getDay() ? ', until Sunday' : ''}`, 'b'), fest.how); p.append(line); }
       p.append(gap());
-      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), { days, missed } = streak();
+      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div');
       top.append(text('', `Best ${best()}`, 'b'), text('', '', 'span'), text('', days > 1 ? `${days} day streak` : '', 'b'));
       if (days > 1) { const week = text('week', '', 'span'); week.append(...weekOf(k.store.get('streak', null), dayNumber()).map((how) => text(how, '', 'i'))); top.append(week); }
-      if (missed && days > 1) card.prepend(text('keep', `You missed yesterday. Play today and your ${days} days go on`, 'div'));
+      if (late) card.prepend(text('keep', `You missed yesterday. Play today and your ${days} days go on`, 'div'));
       card.prepend(top);
       p.append(card, ...ways(fest));
     }
