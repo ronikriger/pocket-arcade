@@ -74,6 +74,12 @@ for (const game of games) {
     p.do((a) => { a.play('main', null, true); a.k.add(9); a.k.over({ cause: 'x' }); }); p.run(3); assert.match(p.text(), /Streak saved: 6 days/); p.corner('back'); assert.match(p.text(), /6 day streak/); assert.ok(!/missed/.test(p.text()));
   });
 }
+test('loopsheep: the real weekends stand on the first screen from Friday to Sunday, and only then', () => {
+  const game = games.find((x) => x.id === 'loopsheep'); let n = 0;
+  for (let day = 13; day < 95; day++) { const p = at('loopsheep', FAN, { day }), here = game.weekend(day), date = (day - 13) % 7; assert.equal(!!here, date < 3); n += !!here;
+    if (here) { assert.ok(p.text().includes(`${here.name}${date < 2 ? ', until Sunday' : ''}${here.how}`), p.text()); assert.ok(p.buttons()[1].endsWith(here.name)); assert.ok(!p.buttons()[0].includes(here.name)); } else assert.ok(!/weekend|until Sunday/i.test(p.text()), p.text()); }
+  assert.equal(n, 36);
+});
 test("clean cut: today's five that was left in the middle says where it goes on", () => {
   const p = at('cleancut', FAN), cut = () => { p.run(1.3); p.do((a) => a.g.cutAt(...a.g.aim(0.6))); }; p.tap("Today's"); cut(); cut(); p.corner('back'); assert.ok(p.buttons()[0].startsWith("Today's five: 3 of 5 "), p.buttons()[0]); p.tap("Today's"); assert.ok(p.score > 0);
 });

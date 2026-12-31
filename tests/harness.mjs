@@ -4,16 +4,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const out = await build({
-  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js'; export * as deck from './deck.js';`, resolveDir: 'src' },
+  stdin: { contents: `export * as kit from './kit.js'; export * as native from './native.js'; export {default as games} from './games/index.js'; export * as progress from './progress.js'; export * as cut from './games/cleancut.js'; export * as gum from './games/gumpanic.js'; export * as sheep from './games/loopsheep.js'; export * as pile from './games/cuddlepile.js'; export * as dangle from './games/dangle.js'; export * as art from './games/sheep-art.js'; export * as deck from './deck.js'; export * as weekend from './weekend.js'; export * as web from './web.js';`, resolveDir: 'src' },
   bundle: true, format: 'esm', platform: 'node', loader: { '.woff2': 'empty' }, write: false,
 });
 const dir = mkdtempSync(join(tmpdir(), 'pa-')), file = join(dir, 'games.mjs');
 writeFileSync(file, out.outputFiles[0].text);
-export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art, deck } = await import(file);
+export const { kit, native, games, progress, cut, gum, sheep, pile, dangle, art, deck, weekend: calendar, web } = await import(file);
 rmSync(dir, { recursive: true });
 
 const none = () => {};
-export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 0, saved = {} } = {}) { // saved: what the phone remembers of earlier rounds
+export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 0, saved = {}, weekend } = {}) { // saved: what the phone remembers of earlier rounds, weekend: the number of one, or no weekend at all
   const k = {
     W: 390, H, top: 100, rand: kit.rng(seed), playing: true, home: false, newbie: false, score: 0, ended: null, mode, time: 0, day: kit.dayNumber(),
     store: { get: (n, f) => saved[n] ?? f, set: none }, sfx: new Proxy({}, { get: () => none }),
@@ -21,7 +21,7 @@ export function start(id, seed, { mode = 'main', H = 800, level = 1, upgrades = 
     over(r = {}) { k.ended = r; k.playing = false; },
   };
   const game = games.find((x) => x.id === id);
-  Object.assign(k, { run: {}, stages: [], look: game.looks[0], dice: (what) => kit.rng(kit.seedOf(`${id} ${mode === 'daily' ? 'today' : seed} ${what}`)), boosts: {}, has: (b) => k.boosts[b] || 0, up: () => upgrades,
+  Object.assign(k, { weekend: weekend === undefined || mode === 'daily' ? null : game.weekend(13 + 7 * weekend), run: {}, stages: [], look: game.looks[0], dice: (what) => kit.rng(kit.seedOf(`${id} ${mode === 'daily' ? 'today' : seed} ${what}`)), boosts: {}, has: (b) => k.boosts[b] || 0, up: () => upgrades,
     stage(name, line, pick) {
       k.stages.push([Math.round(k.time), name]);
       const b = pick && k.playing && progress.offer(game.boosts, k.boosts, level, k.rand)[0];

@@ -7,7 +7,7 @@ The ads: `docs/ads.md`. Every click in App Store Connect, step by step: `docs/se
 ## Once for all games (Roni)
 1. The secrets `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8` in this repo (Settings, Secrets and variables, Actions). The same three as for Orbit.
 2. An account at Unity for the ads.
-3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. Ad networks pay less or nothing without it. The site is in `site/`; from there: `npx firebase-tools deploy --only hosting`.
+3. A website with `app-ads.txt`, and its address as `"marketing"` in every `store/<game>/listing.json`, before the first release. Ad networks pay less or nothing without it. How the site is built and put online: "The website" below.
 
 ## Once per game
 1. `GAME=<game>`, `UPLOAD=0`, `STEPS=register`: the bundle ID `com.ronikriger.<game>` with Game Center.
@@ -22,7 +22,7 @@ The ads: `docs/ads.md`. Every click in App Store Connect, step by step: `docs/se
 2. `npm run build && node scripts/icons.mjs && node scripts/store-shots.mjs`, and look at the pictures.
 3. The bots: `people.mjs`, `phone.mjs`, `crowd.mjs` (see `CLAUDE.md`). Then `UPLOAD=dry`, `STEPS=check`. Good when "Check the signed app" is green.
 4. `UPLOAD=1`, `STEPS=listing leaderboards attach` (the first time also `setup` and `testflight`). Look at the page in App Store Connect, and play the build on a real iPhone.
-5. A new game: put it on the website too (`site/public/`, with its App Store link and `app-id` for the banner in Safari), every store page links there.
+5. A new game: put it on the website too (`site/pages/index.html`, with its App Store link and `app-id` for the banner in Safari), every store page links there.
 6. `UPLOAD=0`, `STEPS=submit`. It goes live by itself after Apple's yes.
 
 A better build while the old one still waits for review: raise `build`, `UPLOAD=1` with `STEPS=check`, then `UPLOAD=0` with `STEPS=withdraw listing leaderboards attach check`, look at the page, then `STEPS=submit`. It goes to the end of the queue. `withdraw` does nothing when Apple is already looking at it, or when the new build isn't ready.
@@ -34,6 +34,13 @@ The first plan was one game a week, so that whatever Apple finds in one is repai
 ## What is where
 The table at the top of `CLAUDE.md`. On December 27, 2026 Apple said yes to Loop the Sheep 2.0 after 14 hours, over the holidays, and on December 29 to 2.0.2 after 15.
 Going from 2.0 (TestFlight) to 1.0 (App Store) and back on the same phone loses nothing: best score, rank, coins and album stay (tried on December 26, 2026).
+
+## The website
+https://pocket-arcade-games.web.app has a start page, the browser version of Loop the Sheep at `/sheep/`, facts and pictures at `/press/`, and `app-ads.txt`, which must stay at the root as it is.
+- `site/pages/` are the pages, `site/public/` goes online as it is. `node scripts/site.mjs` puts everything together in `dist/site`. The pictures come from `node scripts/site-pictures.mjs` (after `npm run build`); it needs Playwright, and what it makes is in the repo.
+- Check, then put online: `npm test && node scripts/site.mjs && node scripts/web.mjs`, look at `shots/web-*.png`, then `cd dist && npx firebase-tools deploy --only hosting`. A repaired page reaches everybody within ten minutes, a new picture within a day.
+- A link such as `/sheep/?d=11&s=1240` opens the run of day 11 (day 1 is December 20, 2026) with a score to beat. App and browser must deal the same days: `tests/web-page.test.mjs` compares with the version in the App Store. Whoever changes `deal`, `day` or `start` in `src/games/loopsheep.js` gives people with the old and the new version different runs, and breaks older links.
+- `src/web.js` is what the browser version has of its own: no ads, no reminder, no rankings. In the EU and in mainland China, by the clock's time zone, it shows no way to the App Store. If the game comes to more countries, change `NOT_THERE` there and the sentences in `site/pages/`.
 
 ## What App Review asks about a new app
 On December 24, 2026 Apple answered Loop the Sheep with Guideline 2.1, "Information Needed - New App Submission". No mistake was named; they want to know more before they look. So every new game brings this along from the start:

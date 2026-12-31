@@ -1,6 +1,6 @@
 // An autopilot plays the built games in real time with a real finger, on a real phone's size, and films itself:
 //   node scripts/watch.mjs <game> <stage> [seconds] [height] [what]   ->  shots/watch-<game>-<stage>.png
-// what: which kind of day Loop the Sheep should bring, one or two of them (ufo, or night+fire)
+// what: which kind of day Loop the Sheep should bring, one or two of them (ufo, or night+fire). WEEKEND=1 in front: the date is that of the twin weekend (src/weekend.js)
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +10,7 @@ const [id, stage, seconds = 8, height = 738, what] = process.argv.slice(2);
 await mkdir('shots', { recursive: true });
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 393, height: +height }, hasTouch: true });
 const problems = []; page.on('pageerror', (e) => problems.push(e.message));
+if (process.env.WEEKEND) await page.clock.setFixedTime(new Date(2027, 0, 2 + 7 * process.env.WEEKEND, 12));
 await page.goto(pathToFileURL(`dist/${id}/index.html`).href);
 await page.evaluate((g) => localStorage.setItem(`${g}.games`, '9'), id); await page.reload(); await page.waitForTimeout(400);
 await page.evaluate(([n, what]) => { const a = globalThis.app; a.play('main', null, true); if (n > 1) a.g.jump(n, what?.split('+')); }, [+stage, what]);
@@ -26,6 +27,6 @@ for (let i = 0; i < n; i++) { frames.push((await page.screenshot({ type: 'jpeg',
 const state = await page.evaluate(() => ({ state: globalThis.app.state, score: globalThis.app.k.score }));
 const sheet = await browser.newPage({ viewport: { width: 5 * 306, height: Math.ceil(n / 5) * Math.round((306 * height) / 393) } });
 await sheet.setContent(`<style>*{margin:0}body{display:grid;grid-template-columns:repeat(5,306px)}img{width:300px;display:block;margin-bottom:6px}</style>${frames.map((x) => `<img src="data:image/jpeg;base64,${x}">`).join('')}`); await sheet.waitForTimeout(300);
-await sheet.screenshot({ path: `shots/watch-${id}-${stage}${what ? `-${what}` : ''}.png` });
+await sheet.screenshot({ path: `shots/watch-${id}-${stage}${what ? `-${what}` : ''}${process.env.WEEKEND ? `-weekend${process.env.WEEKEND}` : ''}.png` });
 console.log(id, stage, JSON.stringify(state), problems.join(' | ') || 'no errors');
 await browser.close();

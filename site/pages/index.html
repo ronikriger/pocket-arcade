@@ -3,16 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Arcade: one-finger games for iPhone</title>
-<meta name="description" content="Quick one-finger games for iPhone. Out now: Loop the Sheep, where you draw a loop around sheep and never around a wolf.">
+<title>Pocket Arcade: Loop the Sheep and more one-finger games</title>
+<meta name="description" content="Small games for one finger. Loop the Sheep is out now: draw a loop around the sheep, never around the wolf. Free for iPhone, and in any browser.">
+<link rel="canonical" href="https://pocket-arcade-games.web.app/">
+<meta name="theme-color" content="#a5d64c">
 <!-- Safari on an iPhone shows its own App Store banner for this. -->
 <meta name="apple-itunes-app" content="app-id=6851389749">
-<meta property="og:title" content="Loop the Sheep: a one-finger game for iPhone">
+<meta property="og:title" content="Loop the Sheep: a game for one finger">
 <meta property="og:description" content="Draw a loop. Every sheep inside is yours. Never loop the wolf.">
-<meta property="og:image" content="https://pocket-arcade-games.web.app/loopsheep.png">
+<meta property="og:image" content="https://pocket-arcade-games.web.app/sheep/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta property="og:url" content="https://pocket-arcade-games.web.app/">
 <meta property="og:type" content="website">
-<link rel="icon" href="loopsheep.png">
+<link rel="icon" type="image/png" href="/sheep/icon.png">
+<link rel="apple-touch-icon" href="/sheep/touch.png">
+<script type="application/ld+json">{{store}}</script>
 <style>
   :root { --grass: #a5d64c; --ink: #20340f; --cream: #fffbe9; }
   * { box-sizing: border-box; margin: 0; }
@@ -25,7 +32,8 @@
   .lead { margin-top: 14px; font-size: 21px; max-width: 34em; }
   .get { display: inline-block; margin-top: 20px; padding: 14px 26px; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 20px; font-weight: 700; text-decoration: none; }
   .get:hover { background: #33520f; }
-  .get:focus-visible, footer a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .get:focus-visible, .play:focus-visible, footer a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .play { display: inline-block; margin: 20px 0 0 18px; font-size: 19px; font-weight: 700; }
   .note { margin-top: 10px; font-size: 16px; }
   .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 44px 0; }
   .shots img { width: 100%; height: auto; display: block; border-radius: 18px; }
@@ -39,7 +47,7 @@
   footer { border-top: 2px solid var(--ink); padding-top: 18px; display: flex; gap: 8px 24px; flex-wrap: wrap; font-size: 16px; }
   a { color: inherit; }
   @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
-  @media (max-width: 520px) { .shots { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 36px 0; } .shots img { border-radius: 14px; } }
+  @media (max-width: 520px) { .play { margin-left: 0; } .shots { grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 36px 0; } .shots img { border-radius: 14px; } }
 </style>
 </head>
 <body>
@@ -50,7 +58,8 @@
       <h1>Loop the Sheep</h1>
       <p class="lead">Draw a loop with your finger. Every sheep inside is yours. Wait for one more and it's worth far more, unless the wolf gets there first.</p>
       <a class="get" href="https://apps.apple.com/app/id6851389749">Get it on the App Store</a>
-      <p class="note">Free for iPhone, paid for by ads. No account.</p>
+      <a class="play" href="/sheep/">Play today's run in the browser</a>
+      <p class="note">Free for iPhone, paid for by ads. The browser version has none. No account.</p>
     </div>
   </div>
   <div class="shots">
@@ -74,6 +83,7 @@
   </section>
   <footer>
     <span>Pocket Arcade by Roni Kriger</span>
+    <a href="/press/">Press</a>
     <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md">Privacy</a>
     <a href="https://github.com/ronikriger/pocket-arcade/blob/HEAD/SUPPORT.md">Help</a>
   </footer>
