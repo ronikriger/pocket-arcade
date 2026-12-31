@@ -68,7 +68,7 @@ test('loop the sheep: each weekend does what its line says', () => {
   assert.equal(five(at.party, 5)[1], true); assert.equal(five(at.party, 4)[1], false); assert.ok(five(at.party, 5)[0] >= five(undefined, 5)[0] + 10, `${five(at.party, 5)} and ${five(undefined, 5)}`);
 });
 test('loop the sheep: fireworks never come faster than three a second, and small for whoever wants it calm', () => {
-  const watch = (calm) => { const { k, g, step } = start('loopsheep', 2, { weekend: 0 }), at = []; k.calm = calm; k.burst = (x, y, c, n) => Array.isArray(c) && at.push([k.time, n]);
+  const watch = (calm) => { const { k, g, step } = start('loopsheep', 2, { weekend: 0 }), at = []; k.calm = calm; k.burst = (x, y, c, n, speed) => speed === 270 && at.push([k.time, n]);
     for (let i = 0; i < 480; i++) { step(); if (i % 70 === 69) { g.info.herd.slice(0, 5).forEach((o, j) => Object.assign(o, { kind: 'white', x: 185 + j * 5, y: 450 })); g.down(265, 450); for (let j = 1; j <= 20; j++) g.move(195 + Math.cos(j * 0.32) * 70, 450 + Math.sin(j * 0.32) * 70); g.up(265, 450); } } return at; };
   const at = watch(false).map((x) => x[0]), most = (list) => Math.max(...list.map((x) => x[1]));
   assert.ok(at.length >= 6, `${at.length} rockets`); assert.ok(most(watch(true)) < most(watch(false)) / 2);
