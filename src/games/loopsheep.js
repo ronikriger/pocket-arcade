@@ -30,7 +30,7 @@ const NOT = { black: ['exact', 'fake', 'run'], storm: ['night', 'black', 'run', 
 export const fits = (a, b) => a !== b && !NOT[a]?.includes(b) && !NOT[b]?.includes(a);
 // The rule of a weekend (src/weekend.js) holds on top of what a day brings. On these days it can't, so it rests.
 export const RESTS = { party: ['exact'], twins: ['exact'], tiny: ['exact', 'pay'], cloud: ['run'], sleep: ['run'] };
-const BUNCH = { party: 5, twins: 4, tiny: 5 }; // how many graze together then
+const BUNCH = { party: 5, twins: 4 }; // how many graze together then
 export const bonusDay = (n) => n % 5 === 4;
 export const payday = (n) => n % 10 === 0;
 
@@ -193,7 +193,7 @@ export default {
     let flocks = [];
     const grazes = (o) => o.kind === 'white' || o.kind === 'black' || o.kind === 'fake' || (o.kind === 'gold' && on('gold'));
     function flockOf(o) {
-      const kind = o.kind === 'fake' ? 'white' : o.kind;
+      const kind = (o.kind === 'fake' ? 'white' : o.kind) + (is('sleep') && o.nap ? ' asleep' : ''); // who sleeps, sleeps next to the others
       if (o.flock && o.flock.kind === kind) return o.flock;
       const size = (q) => herd.reduce((s, x) => s + (x.flock === q), 0), most = BUNCH[fest] || (k.has('dog') ? 5 : 3);
       let q = (is('twins') && flocks.find((x) => x.kind === kind && size(x) % 2)) || flocks.find((x) => x.kind === kind && size(x) < most);
@@ -219,7 +219,7 @@ export default {
     }
     function graze(dt) {
       flocks = flocks.filter((q) => herd.some((o) => o.flock === q));
-      for (const q of flocks) if ((q.turn -= dt) <= 0 || !q.to) { // the emptiest of a few places
+      for (const q of flocks) if (!q.to || ((q.turn -= dt) <= 0 && !herd.some((o) => o.asleep && o.flock === q))) { // the emptiest of a few places
         let best = null, room = -1;
         for (let i = 0; i < 7; i++) { const p = spot(), e = Math.min(400, ...flocks.filter((x) => x !== q && x.to).map((x) => Math.hypot(x.to.x - p.x, x.to.y - p.y))); if (e > room) { room = e; best = p; } }
         q.to = best; q.turn = 4 + k.rand() * 5;
@@ -236,7 +236,7 @@ export default {
       d = day(n, days[n] || []); d.rope *= 1 + k.has('rope') * 0.18 + k.up('rope') * 0.05; d.pace *= 1 - k.has('calm') * 0.15; if (k.has('calm')) d.shy = 0;
       fest = k.weekend && RESTS[k.weekend.id] && !RESTS[k.weekend.id].some(on) ? k.weekend.id : null;
       if (is('twins')) d.sheep += d.sheep % 2;
-      if (is('tiny')) { d.sheep = Math.round(d.sheep * 1.5); d.need = Math.round(d.need * 1.25); }
+      if (is('tiny')) { d.sheep = Math.round(d.sheep * 1.4); d.need = Math.round(d.need * 1.25); }
       if (is('cloud')) d.shy = 0;
       full = d.gift ? d.secs + k.has('over') * 4 : d.secs * (1 + k.has('clock') * 0.25 + k.up('clock') * 0.06);
     }
