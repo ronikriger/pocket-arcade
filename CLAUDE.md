@@ -3,11 +3,11 @@
 Loop the Sheep, Cuddle Pile, Gum Panic, Dangle and Clean Cut: small one-finger games for iPhone, each its own app, paid for by ads. What counts is people who come back, not downloads.
 
 ## Where everything stands
-Evening of December 30, 2026. Update this with every release.
+Noon of December 31, 2026. Update this with every release.
 
 | Game (Apple's number) | People have | Waits for Apple's review | Ready: uploaded, not submitted |
 |---|---|---|---|
-| Loop the Sheep (6851389749) | [2.0.3, build 12](https://apps.apple.com/app/id6851389749), since December 30 | 2.0.4, build 13, with store pages in eight languages, since December 30 | nothing |
+| Loop the Sheep (6851389749) | [2.0.4, build 13](https://apps.apple.com/app/id6851389749), with store pages in eight languages, since December 31 | nothing | nothing |
 | Dangle (6851418035) | nothing yet | 1.0, build 4, since December 26 | 1.0.1, build 10 |
 | Gum Panic (6851417726) | nothing yet | 1.0, build 5, since December 26 | 1.0.1, build 10 |
 | Cuddle Pile (6851417794) | nothing yet | not submitted; build 4 is on its page | 1.0, build 8 |
@@ -18,6 +18,7 @@ Evening of December 30, 2026. Update this with every release.
 - **Ads come from Unity LevelPlay since December 28, 2026 (`docs/ads.md`).** Google's AdMob declined the account on December 27. All older builds ask AdMob, get nothing and earn nothing: Loop the Sheep up to 2.0.1, Dangle and Gum Panic 1.0 and build 6, build 4 of the other two. **Never submit one of those again:** the notes for Apple and the privacy text already speak of LevelPlay. Loop the Sheep 2.0.2 and the versions under "Ready" have it.
 - The newest builds were uploaded in the night to December 30 and are in Roni's TestFlight, where every new build arrives by itself. New in them: a much longer break after a long ad. Apple's question for stars must never meet an ad or a running round (`docs/ads.md`); builds before 12 (Loop the Sheep), 9 (Dangle, Gum Panic) and 7 (the other two) still have that mistake, so don't submit those. In GitHub run 52662516531 the bot on the iPhone called that wrong for the newest build, but there the question never came at all, so that run says nothing about it; on the iPad it was right. The ready versions also have the pause button, second chances that last, a gentler moon in Dangle, and room on small screens and in iPad windows. Loop the Sheep has store pages in English, Japanese, Brazilian Portuguese, Latin American Spanish, Korean, traditional Chinese, Vietnamese and Hebrew (`tests/languages.test.mjs` checks them all; what 2.1 adds to six of them waits in `store/loopsheep/v21.json`). No native speaker has read any of the seven translations yet.
 - The suggestion to Apple's editors for the Year of the Sheep (`store/loopsheep/nomination.json`) was sent on December 30, with Roni's yes. It promises version 2.2 with lanterns at App Review by January 19, an event from January 23, and weekends with rules of their own in 2.1. The step `nominate` can still change its texts, but only with Roni's yes.
+- Friends can play today's run of Loop the Sheep in the browser since December 31: https://pocket-arcade-games.web.app/sheep/ (`?d=<day>&s=<score>` is a friend's run). It was built and put online from the branch `next/web-page`; that code is in `v2/next` now, but the page is only renewed from there once 2.1 is in the App Store, so that both deal the same run and look alike. The press page is `/press/`.
 - A new branch whose `.github/ship.env` differs starts that step at Apple with its first push. Leave the file at rest (`docs/release.md`).
 - Releases come from the branch `v2/sheep`, the next version grows on `v2/next`. `launch/loopsheep` is 1.0, which nobody gets any more: leave it alone. The privacy text that the games and the store link to is `PRIVACY.md` on the default branch `claude/magical-keller-vn2wlq`: after a change put it there, too.
 - The US search finds "loop the sheep" in first place, "lasso game" in fifth (December 27). New games take a day or two to appear in every country's search.
