@@ -1,7 +1,7 @@
 // Gum Panic: hold to blow a gum bubble, let go before a wasp reaches it. Fill enough of the box to move on.
 // Tacks, hornets, tight boxes, jackpot levels and nine flavours of gum keep changing how greedy you can be.
 import font from '@fontsource/chango/files/chango-latin-400-normal.woff2';
-import { TAU, W, clamp, lookScale, turnRound } from '../kit.js';
+import { TAU, W, clamp, lookScale, turnRound, fine, must } from '../kit.js';
 import { deck, listed } from '../deck.js';
 
 export const queen = (lv) => lv % 10 === 0;
@@ -183,7 +183,25 @@ export default {
       air = 4; label(); k.pop(W / 2, box.y + box.h / 2, 'Out of breath!', '#ff3d8b', 30);
     }
     return {
-      reset() { lives = 3; time = 0; big = 0; const met = k.met(ORDER), daily = k.mode === 'daily'; tastes = k.home ? [] : menu(k.dice('flavors'), daily ? ORDER : met, !daily && met.length < 3); level(1); if (!k.playing) { [[-105, -70, 54, 0], [62, -30, 82, 3], [-70, 78, 62, 2], [118, 98, 42, 4]].forEach(([x, y, r, i]) => bubbles.push({ x: W / 2 + x, y: k.slot.y + y * (box.h / 330), r: r * (box.h / 330), c: k.look.gum[i % k.look.gum.length], squash: 0 })); } },
+      reset() { lives = 3; time = t = 0; big = 0; const met = k.met(ORDER), daily = k.mode === 'daily'; tastes = k.home ? [] : menu(k.dice('flavors'), daily ? ORDER : met, !daily && met.length < 3); level(1); if (!k.playing) { [[-105, -70, 54, 0], [62, -30, 82, 3], [-70, 78, 62, 2], [118, 98, 42, 4]].forEach(([x, y, r, i]) => bubbles.push({ x: W / 2 + x, y: k.slot.y + y * (box.h / 330), r: r * (box.h / 330), c: k.look.gum[i % k.look.gum.length], squash: 0 })); } },
+      // Only with nothing in the making: whoever lets go has finished the bubble. null: no life left.
+      save: () => (lives > 0 && !grow ? {
+        lv, lives, air, st, t: fine(t), time: fine(time), big, small, tough: +tough, clean, fill: fine(fill), box: [box.x, box.y, box.w, box.h].map(fine),
+        gum: bubbles.map((b) => [fine(b.x), fine(b.y), fine(b.r), b.c, fine(b.full), fine(b.age), fine(b.counts)]), tacks: spikes.map((s) => [s.x, s.y, s.vx, s.vy].map(fine)), stars: stars.map((s) => [fine(s.x), fine(s.y)]),
+        wasps: bugs.map((w) => [...[w.x, w.y, w.vx, w.vy, w.seen || 0, w.r || 0, w.lay || 0, w.dizzy || 0, w.free || 0, ...(w.stuck > 0 ? [w.stuck, w.at] : [0, 0])].map(fine), w.stuck > 0 ? bubbles.indexOf(w.on) : -1, !!w.angry]), tastes: tastes.slice(lv, lv + 40),
+      } : null),
+      load(d) {
+        const all = (list) => list.map((v) => must(v)), color = (c) => { if (!/^#[0-9a-f]{3,6}$/i.test(c)) throw new Error('no such gum'); return c; };
+        lv = Math.max(1, Math.floor(must(d.lv))); d.tastes.forEach((x, i) => { tastes[lv + i] = x.filter((q) => FLAVORS[q]); });
+        lives = must(d.lives); air = must(d.air); st = d.st === 'clear' ? 'clear' : 'play'; t = must(d.t); time = must(d.time); big = must(d.big); small = must(d.small); tough = must(d.tough); clean = !!d.clean; shown = fill = must(d.fill); grow = twin = null; if (lives <= 0) throw new Error('lost already');
+        bubbles = d.gum.map(([x, y, r, c, full, age, counts]) => ({ x: must(x), y: must(y), r: Math.max(1, must(r)), c: color(c), full: Math.max(1, must(full)), age: must(age), counts: must(counts), squash: 0 }));
+        spikes = d.tacks.map((s) => { const [x, y, vx, vy] = all(s); return { x: must(x), y: must(y), vx: must(vx), vy: must(vy) }; }); stars = d.stars.map(([x, y]) => ({ x: must(x), y: must(y) }));
+        bugs = d.wasps.map((w) => {
+          const [x, y, vx, vy, seen, r, lay, dizzy, free, stuck, at, on] = all(w.slice(0, 12)); if (stuck > 0 && !bubbles[on]) throw new Error('stuck on nothing');
+          return { x, y, vx, vy, seen, dizzy, free, angry: !!w[12], ...(must(r) ? { r, lay } : {}), ...(must(stuck) > 0 ? { stuck, at, on: bubbles[on] } : {}) };
+        });
+        [box.x, box.y, box.w, box.h] = all(d.box); this.resize(); label(); // the screen may have another shape by now
+      },
       resize() { // the browser's bars come and go: everything moves along with the box
         const was = { ...box }; measure(); if (!bubbles || !was.h || (was.h === box.h && was.y === box.y)) return;
         const fx = box.w / was.w, fy = box.h / was.h; for (const o of [...bubbles, ...bugs, ...spikes, ...stars, ...(grow ? [grow] : []), ...(twin ? [twin] : [])]) { o.x = box.x + (o.x - was.x) * fx; o.y = box.y + (o.y - was.y) * fy; } bubbles.forEach(hold);

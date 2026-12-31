@@ -151,7 +151,7 @@ export default {
     { id: 'exact', name: 'Count Baacula', hint: 'Counts sheep with you' },
     ...WEEKENDS.map(({ id, sheep }) => ({ id, name: sheep, when: (day) => visit(id, day) })), // only from Friday to Sunday, a part of its own in the album
   ],
-  portrait: (c, id) => paint(c, { kind: 'rare', id, hop: 0.6, look: 1, face: 1 }, { time: 0.45 }),
+  portrait: (c, id) => paint(c, { kind: 'rare', id, hop: 0.6, look: 1, face: 1 }, { time: 0.45, framed: true }),
   create(k) {
     const meadow = backdrop((c, h) => { // no flowers among the numbers: one looked like a heart that had come off
       const L = k.look, r = rng(11); c.fillStyle = L.bg; c.fillRect(0, 0, W, h);
@@ -448,7 +448,7 @@ export default {
             let near = null, q = 1e9; for (const s of herd) if (s.kind !== 'wolf' && s.kind !== 'bull') { const e = Math.hypot(s.x - o.x, s.y - o.y); if (e < q) { q = e; near = s; } }
             if (k.has('call') && tip && time - moved < 0.3) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (e < 150) { ax -= ((o.x - tip[0]) / e) * 1.2; ay -= ((o.y - tip[1]) / e) * 1.2; } }
             o.bold += dt; const hunts = o.bold % 7 < 3.5; // prowls, then backs off, so that there are moments to strike
-            const shy = near?.asleep ? 34 : 0; // he doesn't dare to come as close to those who can't step aside
+            const shy = near?.asleep ? 34 : is('tiny') || is('cloud') ? 16 : 0; // he doesn't dare to come as close to those who can't step aside or stand close together
             if (near && q < 58 + shy) { ax -= ((near.x - o.x) / q) * 1.3; ay -= ((near.y - o.y) / q) * 1.3; }
             if (near && hunts && q > 70 + shy) { ax += ((near.x - o.x) / q) * 0.9; ay += ((near.y - o.y) / q) * 0.9; }
           } else if (o.kind !== 'bull' && tip && (d.shy || k.has('call'))) { const e = Math.hypot(o.x - tip[0], o.y - tip[1]) || 1; if (k.has('call') && time - moved < 0.3 && e < 125 && e > 24) { ax -= ((o.x - tip[0]) / e) * 1.5; ay -= ((o.y - tip[1]) / e) * 1.5; } else if (e < 62) { ax += ((o.x - tip[0]) / e) * 1.6; ay += ((o.y - tip[1]) / e) * 1.6; v += d.shy; } }
