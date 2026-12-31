@@ -191,4 +191,5 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           STEPS: ${{ needs.plan.outputs.steps }}
           GAME: ${{ needs.plan.outputs.game }}
+          UPLOAD: ${{ needs.plan.outputs.upload }}
         run: python3 -u scripts/ship/store.py $STEPS

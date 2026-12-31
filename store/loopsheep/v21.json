@@ -1,0 +1,56 @@
+{
+  "pt-BR": {
+    "whatsNew": "• O desafio do dia (Today’s run) agora fica lá em cima e já mostra o que vem por aí\n• Precisou sair? A partida espera você voltar\n• Faltar um dia não quebra mais a sua sequência\n• Fim de semana especial: de sexta a domingo aparece uma ovelha que só vem nesses dias\n• Mande seu resultado pros amigos: eles jogam o mesmo desafio no navegador, sem instalar nada\n• Se você quiser, um lembrete avisa o que vai rolar",
+    "promotionalText": "De sexta a domingo, uma ovelha que só vem no fim de semana. E dá pra chamar os amigos pro mesmo desafio: eles jogam no navegador, sem instalar nada.",
+    "adds": [
+      "• Fim de semana especial: de sexta a domingo vem uma ovelha que não aparece em nenhum outro dia",
+      "• Mande seu resultado pros amigos: eles jogam o mesmo desafio no navegador, sem instalar nada",
+      "• Precisou sair? A partida espera. E faltar um dia não quebra a sua sequência"
+    ]
+  },
+  "es-MX": {
+    "whatsNew": "• El desafío del día (Today’s run) ahora aparece primero y te adelanta qué hay hoy\n• ¿Te tienes que ir? Tu partida te espera\n• Faltar un día ya no rompe tu racha\n• Fin de semana especial, de viernes a domingo, con una oveja que solo viene esos días\n• Manda tu resultado en una línea: tus amigos juegan la misma partida en el navegador, sin instalar nada\n• Y si quieres, un recordatorio te avisa qué viene",
+    "promotionalText": "De viernes a domingo viene una oveja que no verás ningún otro día. Manda tu resultado y tus amigos juegan la misma partida en el navegador, sin instalar nada.",
+    "adds": [
+      "• Fin de semana especial: de viernes a domingo viene una oveja que no verás ningún otro día",
+      "• Manda tu resultado y tus amigos juegan la misma partida en el navegador, sin instalar nada",
+      "• Si te tienes que ir, la partida te espera. Y faltar un día no rompe tu racha"
+    ]
+  },
+  "ko": {
+    "whatsNew": "• 오늘의 도전(Today’s run)이 맨 위로 올라왔어요. 오늘은 무엇이 기다리는지도 알려 줘요.\n• 급한 일이 생기면 그냥 나가도 돼요. 하던 판이 그대로 기다려요.\n• 하루쯤 빠져도 연속 기록이 끊기지 않아요.\n• 금요일부터 일요일까지는 특별한 주말이에요. 이때만 나타나는 양도 있어요.\n• 결과 한 줄을 친구에게 보내 보세요. 친구도 설치 없이 브라우저에서 똑같은 판에 도전할 수 있어요.\n• 원하면 알림도 켤 수 있어요. 무엇이 기다리는지 콕 집어 알려 줘요.",
+    "promotionalText": "금·토·일은 특별한 주말! 그때만 나타나는 양이 찾아와요. 결과 한 줄을 친구에게 보내면, 친구도 설치 없이 브라우저에서 똑같은 판에 도전할 수 있어요. 2027년은 양의 해, 새해 양 많이 받으세요!",
+    "adds": [
+      "• 금요일부터 일요일까지는 특별한 주말. 이때만 나타나는 양이 있어요",
+      "• 결과 한 줄이면 친구도 설치 없이 브라우저에서 똑같은 판에 도전할 수 있어요",
+      "• 하던 판은 돌아올 때까지 기다려 주고, 하루쯤 빠져도 연속 기록이 끊기지 않아요"
+    ]
+  },
+  "zh-Hant": {
+    "whatsNew": "• Today's run（每日挑戰）移到最上面，先預告今天有什麼在等你\n• 臨時有事？先去忙，這一局會等你回來\n• 漏玩一天，連續紀錄也不會中斷：亡羊補牢，還來得及\n• 每週五到週日是特別週末，有一隻羊只在這時候出現\n• 把成績傳給朋友，對方用瀏覽器就能玩一模一樣的一局，什麼都不用安裝\n• 想要的話，可以開啟提醒，先告訴你接下來會遇到什麼",
+    "promotionalText": "週末限定：有一隻羊只在週五到週日出沒。臨時有事，這一局會等你回來；想一較高下，就把成績傳給朋友，對方用瀏覽器就能玩同一局，不用安裝。2027 是羊年！一次圈住三隻，就是三羊開泰。",
+    "adds": [
+      "• 特別週末：有一隻羊只在週五到週日出沒",
+      "• 臨時有事就先去忙，這一局會等你；漏玩一天，連續紀錄也不會中斷",
+      "• 把成績傳給朋友，對方用瀏覽器就能玩一模一樣的一局，不用安裝"
+    ]
+  },
+  "vi": {
+    "whatsNew": "• Today’s run nằm ngay trên cùng và cho biết hôm nay có gì chờ bạn\n• Đang chơi mà có việc? Ván chơi đợi bạn quay lại\n• Lỡ một ngày cũng không bị mất chuỗi nữa\n• Từ thứ Sáu đến Chủ nhật là cuối tuần đặc biệt, có một chú cừu chỉ ghé vào dịp này\n• Gửi dòng kết quả cho bạn bè: họ chơi đúng thử thách đó ngay trên trình duyệt, khỏi cài gì cả\n• Nếu thích, bật lời nhắc để biết sắp có gì",
+    "promotionalText": "Cuối tuần có khách: một chú cừu chỉ ghé từ thứ Sáu đến Chủ nhật. Gửi kết quả rủ bạn bè so tài: họ chơi đúng thử thách của bạn trên trình duyệt, khỏi cài gì cả.",
+    "adds": [
+      "• Cuối tuần đặc biệt: từ thứ Sáu đến Chủ nhật có một chú cừu mà ngày khác không gặp được",
+      "• Gửi kết quả cho bạn bè, họ chơi đúng thử thách của bạn ngay trên trình duyệt, khỏi cài gì cả",
+      "• Có việc phải đi? Ván chơi chờ bạn. Lỡ một ngày cũng không mất chuỗi"
+    ]
+  },
+  "he": {
+    "whatsNew": "• הסיבוב היומי עבר לראש המסך, והוא מספר מה מחכה לכם\n• צריכים ללכת באמצע? הסיבוב מחכה\n• פספסתם יום אחד? הרצף לא נשבר\n• סופ״ש מיוחד משישי עד ראשון, עם כבשה שמגיעה רק אז. כן, גם ראשון נחשב\n• שורת תוצאה לשליחה: חברים משחקים בדפדפן בדיוק את אותו סיבוב, בלי להתקין כלום\n• רוצים תזכורת? היא גם תגיד מה צפוי",
+    "promotionalText": "שלחו לחברים את שורת התוצאה, והם ישחקו בדפדפן בדיוק את אותו סיבוב, בלי להתקין כלום. בסופ״ש מגיעה כבשה מיוחדת, ואצלנו גם יום ראשון הוא סופ״ש.",
+    "adds": [
+      "• סופ״ש מיוחד משישי עד ראשון, עם כבשה שמגיעה רק אז. כן, גם ראשון נחשב",
+      "• שורת תוצאה לשליחה: חברים משחקים בדפדפן בדיוק את אותו סיבוב, בלי להתקין כלום",
+      "• צריכים ללכת? הסיבוב מחכה. פספסתם יום אחד? הרצף לא נשבר"
+    ]
+  }
+}

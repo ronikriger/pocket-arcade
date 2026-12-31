@@ -1,0 +1,15 @@
+{
+ "name": "Loop the Sheep: a lantern meadow for the Year of the Sheep",
+ "type": "NEW_CONTENT",
+ "description": "2027 is the Year of the Sheep, the first since 2015. Loop the Sheep is a small game for one finger: you draw a rope around the flock. One sheep is worth 1 point, six in one loop are worth 36. So you wait for one more, but the wolf has to stay outside.\n\nFrom Lunar New Year on February 6 (February 7 in Korea) to the Lantern Festival on February 20, the meadow celebrates. Version 2.2 will hang paper lanterns over it and bring Lucky, a sheep with a red lantern on its horn. Whoever loops it by February 20 keeps it in the album. The update goes to App Review by January 19, and an In-App Event is planned from January 23.\n\nIn January, version 2.1 will give every weekend a rule of its own and a rare sheep that only comes then. At the Sleepover, half of the flock is asleep.\n\nIn the game today: every round is dealt anew, and each day has one run that is the same for everybody.\n\nThe aim: two friendly minutes for the new year, whether yours begins on January 1 or in February.",
+ "publishStartDate": "2027-01-23T12:00:00Z",
+ "publishEndDate": "2027-02-20T12:00:00Z",
+ "deviceFamilies": ["IPHONE"],
+ "territories": ["JPN", "KOR", "TWN", "HKG", "MAC", "SGP", "MYS", "USA", "CAN", "GBR", "AUS", "NZL", "BRA"],
+ "locales": ["en-US", "ja"],
+ "hasInAppEvents": true,
+ "launchInSelectMarketsFirst": false,
+ "preOrderEnabled": false,
+ "supplementalMaterialsUris": ["https://pocket-arcade-games.web.app"],
+ "notes": "Priority: high. The next Year of the Sheep is 2039. Made by one independent developer. Every sheep is drawn in code, from Count Baacula to Ninjaa, who only comes when the lights are out. One finger is enough, it works offline and respects Reduce Motion. No account, nothing to buy, scores stay on the phone. Ads pay for it: none in the first five rounds, never one in the middle of a round. The game's few words are English; the store page is also in Japanese, more languages follow in January."
+}
