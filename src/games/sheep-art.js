@@ -59,7 +59,7 @@ export const TINTS = { red: '#e8274f', yellow: '#fbf57a', blue: '#2f86f0' };
 
 // Draws one animal around 0,0. The body stays round; the head (and the tail) wander over to the other side when it turns (o.look).
 // o: { kind, hop, look, face, id, bold }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice) }
-// Any sheep may also be o.asleep, a o.lamb or o.big (twice as wide, the feet stay where they are), and a white one can have a o.tint for its wool.
+// Any sheep may also be o.asleep, a o.lamb or o.big (twice as wide, the feet stay where they are), wear a o.bow (its colour), and a white one can have a o.tint for its wool.
 export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) {
   const look = o.look ?? 1, side = o.face || 1, step = slides ? 0 : Math.sin(o.hop);
   const part = (x, draw) => { c.save(); c.translate(x * look, 0); c.scale(side * Math.max(0.6, Math.abs(look)), 1); c.translate(-x, 0); draw(); c.restore(); };
@@ -107,7 +107,7 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
     if (asleep || rare?.shut) line(c, o.kind === 'black' ? '#3a3548' : fake ? '#ffe14a' : '#fff', 1.7, [13.4, -5.6], [16, -2.6, 18.6, -5.4]);
     else if (lamb) { dot(c, 16, -5.6, 2.9, fake ? '#ffe14a' : '#fff'); dot(c, 16.7, -5.3, 1.8, '#111'); dot(c, 17.3, -6.1, 0.7, '#fff'); }
     else if (o.id !== 'night') eye(c, 2.1, fake ? '#ffe14a' : '#fff');
-    rare?.head?.(c, time);
+    rare?.head?.(c, time); if (o.bow) bow(c, 10, -16, o.bow, 'rgba(0,0,0,.3)');
   });
   if (o.kind === 'gold' || o.id === 'gold') { const was = c.globalAlpha; c.globalAlpha = was * (0.5 + Math.sin(time * 10) * 0.4); dot(c, -8, -10, 2.4, '#fff'); dot(c, 4, 2, 1.8, '#fff'); c.globalAlpha = was; }
   c.restore();

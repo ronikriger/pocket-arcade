@@ -25,7 +25,7 @@ export function visit(id, day) {
   if (n < 0) return { tag: 'One day', line: 'Comes back one day' };
   if (n === weekendOf(day)) return { tag: 'This weekend', line: 'Here this weekend' };
   const [a, b] = [0, 2].map((i) => new Date(Date.UTC(2026, 11, 19 + FIRST + n * 7 + i))), now = new Date(Date.UTC(2026, 11, 19 + day));
-  const span = (style) => { const [from, to] = [a, b].map((d) => d.toLocaleDateString('en-US', { month: style, timeZone: 'UTC' })); return `${from} ${a.getUTCDate()} to ${from === to ? '' : `${to} `}${b.getUTCDate()}`; };
+  const span = (style) => { const [from, to] = [a, b].map((d) => d.toLocaleDateString('en-US', { month: style, timeZone: 'UTC' })); return `${from} ${a.getUTCDate()}${from !== to && style === 'short' ? ' – ' : style === 'short' ? '–' : ' to '}${from === to ? '' : `${to} `}${b.getUTCDate()}`; };
   const far = b.getUTCFullYear() > now.getUTCFullYear() && n > next + 4 ? `, ${b.getUTCFullYear()}` : ''; // the year only where it could be mistaken
   return { tag: span('short'), line: `Comes ${n > PLAN.findIndex((w) => w.id === id) ? 'again ' : ''}${span('long')}${far}` };
 }

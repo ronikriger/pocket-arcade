@@ -1,4 +1,4 @@
-// How long does a round last, and what does it score? node scripts/balance.mjs [game] [rounds]
+// How long does a round last, and what does it score? node scripts/balance.mjs [game] [rounds]. WEEKEND=1 in front: on the twin weekend (src/weekend.js)
 // Every game and skill runs in its own process, a few at a time.
 import { execFile } from 'node:child_process';
 import { cpus } from 'node:os';
@@ -14,7 +14,7 @@ if (skill === undefined) {
 } else {
   const { bots, start } = await import('../tests/harness.mjs');
   const id = ids[0], t = [], s = [], more = [];
-  for (let i = 0; i < +rounds; i++) { const run = start(id, i * 77 + 5, career ? { level: 20, upgrades: 5 } : {}); bots[id](run, +skill, 420); t.push(run.k.time); s.push(run.k.score); more.push(run.k.run.day || run.k.run.night || run.k.run.level || run.k.run.stage || 1); }
+  for (let i = 0; i < +rounds; i++) { const run = start(id, i * 77 + 5, { ...(career && { level: 20, upgrades: 5 }), ...(process.env.WEEKEND && { weekend: +process.env.WEEKEND }) }); bots[id](run, +skill, 420); t.push(run.k.time); s.push(run.k.score); more.push(run.k.run.day || run.k.run.night || run.k.run.level || run.k.run.stage || 1); }
   const q = (a, p) => a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)].toFixed(0);
   console.log(id.padEnd(11), `skill ${skill}`.padEnd(10), `seconds ${q(t, 0.1)} / ${q(t, 0.5)} / ${q(t, 0.9)}`.padEnd(26), `score ${q(s, 0.1)} / ${q(s, 0.5)} / ${q(s, 0.9)}`, `stage ${q(more, 0.1)} / ${q(more, 0.5)} / ${q(more, 0.9)}`);
 }
