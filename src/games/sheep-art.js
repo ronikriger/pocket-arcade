@@ -49,6 +49,9 @@ export const RARE = {
     const s = Math.sin(t * 1.6) * 1.2; form(c, '#2f6fd6', [21, -10.6], [22, -23, 11, -25], [-6, -26, -15 + s, -10], [-10.6 + s, -9], [-4, -18, 3.6, -10.6]); // the cap hangs down behind
     line(c, '#fff', 3.8, [4.2, -10.6], [12, -14, 21, -11.2]); for (const [x, y] of [[9.6, -17], [16, -17], [10.4, -22.6], [3.4, -19.4], [-3.4, -19.8]]) dot(c, x, y, 1.2, '#ffd23f'); dot(c, -13 + s, -8.6, 4, '#ffd23f');
   } },
+  lucky: { body(c) { form(c, '#d90f2f', [2, -3], [8, 1], [2.6, 12], [-5.4, 9]); line(c, '#ffc21f', 2.2, [-5.4, 9], [2.6, 12]); line(c, '#ffc21f', 7, [3.4, -5], [6, 6, 17, 5.6]); line(c, '#d90f2f', 4.8, [4, -6], [7, 4.4, 17, 4.2]); }, head(c, t) {
+    form(c, '#fff3d6', [4.6, -9], [4, -21, 14, -23], [21, -23.6, 27, -19.4], [19, -20, 14.6, -18], [10.4, -16, 11, -9]); for (const [x, y, u, v] of [[5, -13.6, 10.4, -13], [8, -19, 12, -16.4], [14.4, -22.6, 15.6, -18.6]]) line(c, '#d9ad66', 1.4, [x, y], [u, v]); lantern(c, 25.4, -20, 12, t); // hangs from the horn
+  } },
 };
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
@@ -137,4 +140,14 @@ export function umbrella(c, col) {
   line(c, '#5b3a1e', 2, [0, -12], [0, -46]);
   c.fillStyle = col; c.beginPath(); c.arc(0, -40, 25, Math.PI, 0); c.quadraticCurveTo(20.8, -46, 16.6, -40); c.quadraticCurveTo(12.5, -46, 8.3, -40); c.quadraticCurveTo(4, -46, 0, -40); c.quadraticCurveTo(-4, -46, -8.3, -40); c.quadraticCurveTo(-12.5, -46, -16.6, -40); c.quadraticCurveTo(-20.8, -46, -25, -40); c.fill();
   c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(0, -65); c.quadraticCurveTo(-12, -56, -8.3, -40); c.quadraticCurveTo(-4, -46, 0, -40); c.fill();
+}
+
+// A paper lantern. x,y: where it hangs, size: how wide it is.
+export function lantern(c, x, y, size, time) {
+  const sway = Math.sin(time * 1.3 + x) * 0.09; c.save(); c.translate(x, y); c.scale(size / 20, size / 20); c.rotate(sway);
+  line(c, '#8a4b08', 1.4, [0, 0], [0, 5]);
+  c.save(); c.translate(0, 22); c.rotate(Math.sin(time * 1.3 + x - 0.7) * 0.16); for (const [u, col] of [[-3.6, '#b86a00'], [3.6, '#b86a00'], [-1.8, '#ffc21f'], [1.8, '#ffc21f'], [0, '#b86a00']]) line(c, col, 1.7, [u, 0], [u * 1.2, 11 - Math.abs(u) * 0.5]); c.restore(); // the fringe follows a little later
+  oval(c, 0, 14, 10, 8.6, '#d90f2f'); oval(c, 0, 14, 6.4, 8.6, '#f0293f'); oval(c, 0, 14, 2.6, 8.6, '#ff5a4d'); // lit from inside
+  for (const y of [4, 20.6]) for (const [h, col] of [[3.8, '#b86a00'], [2.6, '#ffc21f']]) { c.fillStyle = col; c.beginPath(); c.roundRect(-5, y, 10, h, 1.2); c.fill(); }
+  c.restore();
 }
