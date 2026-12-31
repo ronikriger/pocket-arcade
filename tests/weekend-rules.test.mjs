@@ -148,7 +148,7 @@ test('loop the sheep: the sheep of the weekend comes in every round and an ordin
         const pts = byHand(R, { x: o.x + o.vx * 0.25, y: o.y + o.vy * 0.25, r: 45 + R() * 25, speed: 8 + R() * 6, wobble: 0.08 }).map(([x, y]) => [Math.max(4, Math.min(386, x)), Math.max(4, Math.min(796, y))]);
         g.down(...pts[0]); for (const p of pts.slice(1)) { g.move(...p); step(); if (k.ended || here) break; } g.up(...pts.at(-1)); step();
       }
-      if (on) { came++; assert.ok(on <= 4, `${id}: only on day ${on}`); } got += !!here; soon += here === 1 || here === 2;
+      if (on || here) { came++; assert.ok(on <= 4, `${id}: only on day ${on}`); } got += !!here; soon += here === 1 || here === 2;
     }
     if (process.env.TELL) console.log(id, { came, got, soon, N });
     assert.ok(came >= N * 0.9, `${id} came in ${came} of ${N}`); assert.ok(got >= came * 0.85, `${id}: caught ${got} of ${came}`); assert.ok(soon >= came * 0.65, `${id}: ${soon} of ${came} in the first or second try`);
