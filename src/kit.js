@@ -221,6 +221,7 @@ const CSS = `
 .pa .fest{font-size:16px;margin-top:8px}.pa .fest b{display:block;font-size:19px;font-weight:inherit}
 .pa .top b{white-space:nowrap}.pa .goal.top{gap:8px}.pa .goal .week{flex:none;display:flex;gap:3px;align-items:center}.pa .week i{width:8px;height:8px;border-radius:50%;background:var(--soft)}
 .pa .week .on{background:var(--accent)}.pa .week .skip{background:none;box-shadow:inset 0 0 0 2px var(--accent);opacity:.55}.pa .week .now{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.pa .icon{font-style:normal;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))} /* a yellow moon on a yellow button */
 .pa .soon{font:600 14px/1.35 ui-rounded,system-ui,sans-serif;margin-top:10px;text-wrap:balance}.pa .keep{color:var(--good);padding-bottom:4px;text-wrap:balance}
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
 .pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
@@ -229,7 +230,7 @@ const CSS = `
 .pa .flock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border-radius:14px;background:var(--card);padding:5px 2px 6px;font:700 12px/1.15 ui-rounded,system-ui,sans-serif}
 .pa .flock canvas{position:static;width:64px;height:52px}.pa .flock span{display:grid;place-items:center;min-height:2.3em}.pa .flock .no canvas{filter:brightness(0) opacity(.26)}.pa .flock .no span{opacity:.6}
 .pa .page .tag.two-lines{min-height:2.6em}
-@media (max-height:700px){.pa .full .top~.goal~.goal{display:none}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .home.known h1{font-size:calc(var(--w)*.12)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
+@media (max-height:700px){.pa .full .top~.goal~.goal{display:none}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .home.known h1{width:calc(100% - 40px);font-size:calc(var(--w)*.12)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
 @media (max-height:620px),(max-width:340px){.pa .week{display:none!important}.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
  .pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
@@ -472,19 +473,20 @@ export function mount(game, { onExit } = {}) {
 
   // The ways into a round, the best one first: a round that waits, today's run, a new game. Whoever is still learning plays normal rounds first, and a run that is over moves to the end.
   function ways(fest) {
-    const saved = waiting(), [normal, special] = modes, half = !!saved, from = headStart();
-    const names = (list) => list.map((x) => `${x.icon} ${x.name}`).join(' and '), say = (b, ...lines) => { b.append(...lines.filter(Boolean).map((t) => text('', ` ${t}`, 'small'))); return b; }; // the space is for those who have it read to them
+    const saved = waiting(), [normal, special] = modes, from = headStart();
+    const icon = (x) => text('icon', x.icon, 'i'), names = (list) => list.flatMap((x, i) => [i ? ' and ' : '', icon(x), ` ${x.name}`]);
+    const say = (b, ...lines) => { for (const l of lines) if (l) { const t = text('', ' ', 'small'); t.append(...[l].flat()); b.append(t); } return b; }; // the space is for those who have it read to them
     const done = special.daily && today('daily'), mine = special.seeded && today('today'), left = triesLeft(), over = !!done || (!!special.seeded && !left), on = special.daily && g.halfway?.(), two = brings(game, dayNumber());
     const first = !k.newbie && !over && !saved;
-    const tries = !special.seeded ? 'one try' : `${left} ${left === 1 ? 'try' : 'tries'}${left < TRIES ? ' left' : ''}`, about = mine ? `Best today ${mine.score}, ${tries}` : on ? '' : `The same for everyone, ${tries}`;
+    const tries = !special.seeded ? 'one try' : `${left} ${left === 1 ? 'try' : 'tries'}${left < TRIES ? ' left' : ''}`, about = mine?.score ? `Best today ${mine.score}, ${tries}` : on ? '' : `The same for everyone, ${tries}`;
     const result = done || (mine?.score ? mine : null), send = (b) => share(resultLine(game, done ? { ...done, of: special.of } : mine), b);
     const daily = over ? (result ? say(button(`Today: ${result.score}`, send, true), 'Share it') : button(`${special.label}: back tomorrow`, () => toast('All three tries are used. A new run comes tomorrow'), true))
-      : say(button(on ? `${special.label}: ${on}` : special.label, () => play(special.id), !first), half ? `${two.map((x) => x.icon).join(' ')} ${on ? '' : tries}` : names(two), !half && first && about);
+      : say(button(on ? `${special.label}: ${on}` : special.label, () => play(special.id), !first), saved ? [...two.flatMap((x) => [icon(x), ' ']), on ? '' : tries] : names(two), first && about);
     const fresh = saved ? say(button('New game', () => play(normal.id), true), fest ? fest.name : `From ${game.unit} ${from}`)
       : say(button(from > 1 ? `Play from ${game.unit} ${from}` : normal.label, () => play(normal.id), first), fest && fest.name);
     const list = !saved ? (first ? [daily, fresh] : [fresh, daily]) : [say(button('Continue', () => play(normal.id, true)), `From ${game.unit} ${saved.stageNo}, with ${saved.score} points`), text('two', '', 'div')];
     if (saved) list[1].append(...(over ? [fresh, daily] : [daily, fresh]));
-    if (over && two.length) list.push(text('soon', `Tomorrow: ${names(brings(game, dayNumber() + 1))}`));
+    if (over && two.length) { const soon = text('soon', 'Tomorrow: '); soon.append(...names(brings(game, dayNumber() + 1))); list.push(soon); }
     return list;
   }
 
