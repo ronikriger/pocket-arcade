@@ -60,6 +60,9 @@ export function rng(seed) { // mulberry32: the same seed gives everyone the same
 }
 
 export const seedOf = (words) => [...words].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+export const diceOf = (game, day) => (what) => rng(seedOf(`${game.id} ${day} ${what}`)); // the dice of a day's run, the same for everyone
+// The first two surprises a day's run brings, for one line on the first screen: [{ icon, name }, …].
+export const brings = (game, day) => (game.preview?.(diceOf(game, day)) || []).slice(0, 2);
 
 // Days in the player's own time zone, counted from 20 December 2026 = 1.
 export function dayNumber(d = new Date()) {
@@ -108,6 +111,12 @@ const days = (s) => ({ last: Number.isFinite(s?.last) ? s.last : -1e9, count: Nu
 export function streakOf(was, today) {
   const { last, count } = days(was), next = nextStreak(was, today), played = last === today, missed = !played && next.saved === today;
   return { days: last >= today - 1 || missed ? count : 0, played, missed, saved: played && next.saved === today };
+}
+// The last seven days as dots, today at the end. on: played. skip: missed, but forgiven. now: today, still open. Empty: before the streak.
+export function weekOf(was, today) {
+  const { days: row, played, missed } = streakOf(was, today), { saved } = days(was), gap = missed ? today - 1 : saved === null ? null : saved - 1, week = [];
+  for (let d = today, left = row; d > today - 7; d--) week.unshift(d === today && !played ? 'now' : left > 0 && d === gap ? 'skip' : left-- > 0 ? 'on' : '');
+  return week;
 }
 
 let ac;
@@ -206,6 +215,13 @@ const CSS = `
 .pa .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--edge)}
 .pa .btn.go{background:var(--ink);color:var(--bg);box-shadow:none;font-size:20px;min-height:52px;margin-top:10px}.pa .btn.go::before{content:'';display:inline-block;border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor;margin-right:.5em}
 .pa .btn.alt{background:var(--soft);color:var(--ink);box-shadow:none;font-size:17px;min-height:46px;margin-top:9px}
+.pa .btn small{display:block;font:600 14px/1.35 ui-rounded,system-ui,sans-serif;white-space:normal;text-wrap:balance;margin-top:2px}.pa .btn.alt small{font-size:13px;margin-top:0;opacity:.85}
+.pa .known{padding-top:calc(env(safe-area-inset-top,0px) + 6.5vh)}.pa .known h1{width:100%;font-size:min(62px,calc(var(--w)*.14))}
+.pa .known .btn{max-width:330px;padding:7px 12px}.pa .known .two{max-width:330px}.pa .known .two .btn{padding:6px 4px}
+.pa .fest{font-size:16px;margin-top:8px}.pa .fest b{display:block;font-size:19px;font-weight:inherit}
+.pa .top b{white-space:nowrap}.pa .goal .week{flex:none;display:flex;gap:4px;align-items:center}.pa .week i{width:9px;height:9px;border-radius:50%;background:var(--soft)}
+.pa .week .on{background:var(--accent)}.pa .week .skip{background:none;box-shadow:inset 0 0 0 2px var(--accent);opacity:.55}.pa .week .now{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.pa .soon{font:600 14px/1.35 ui-rounded,system-ui,sans-serif;margin-top:10px;text-wrap:balance}.pa .keep{color:var(--good);padding-bottom:4px;text-wrap:balance}
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
 .pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .pa [hidden]{display:none!important}
@@ -270,7 +286,7 @@ export function mount(game, { onExit } = {}) {
   const k = {
     W, H: 780, top: 100, rand: Math.random, store: { get: (n, f) => store.get(key(n), f), set: (n, v) => store.set(key(n), v) },
     // In today's run everyone gets the same, in every other round it's new. One die for each thing: what a player does with one never changes another.
-    dice: (what) => (fixed() ? rng(seedOf(`${game.id} ${day} ${what}`)) : Math.random),
+    dice: (what) => (fixed() ? diceOf(game, day)(what) : Math.random),
     sfx, calm, get newbie() { return number(store.get(key('games'), 0)) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; },
     // On the home screen: the free space between the title and the buttons, for the picture.
     get slot() {
@@ -449,9 +465,27 @@ export function mount(game, { onExit } = {}) {
     $('.halt').hidden = state !== 'play' || !!name;
     if (!name || name === 'paused') $('.mute').hidden = !name; // the sound can be switched off in the pause, too
     if (!page) return;
-    page.querySelectorAll('.btn').forEach(snug);
+    page.querySelectorAll('.btn,.known h1').forEach(snug);
     if (fresh) page.scrollTop = 0;
     page.classList.remove('tight'); if (name === 'over' && page.scrollHeight > page.clientHeight + 1) page.classList.add('tight'); // too little room for everything: only the goals that are done
+  }
+
+  // The ways into a round, the best one first: a round that waits, today's run, a new game. Whoever is still learning plays normal rounds first, and a run that is over moves to the end.
+  function ways(fest) {
+    const saved = waiting(), [normal, special] = modes, half = !!saved, from = headStart();
+    const names = (list) => list.map((x) => `${x.icon} ${x.name}`).join(' and '), say = (b, ...lines) => { b.append(...lines.filter(Boolean).map((t) => text('', ` ${t}`, 'small'))); return b; }; // the space is for those who have it read to them
+    const done = special.daily && today('daily'), mine = special.seeded && today('today'), left = triesLeft(), over = !!done || (!!special.seeded && !left), on = special.daily && g.halfway?.(), two = brings(game, dayNumber());
+    const first = !k.newbie && !over && !saved;
+    const tries = !special.seeded ? 'one try' : `${left} ${left === 1 ? 'try' : 'tries'}${left < TRIES ? ' left' : ''}`, about = mine ? `Best today ${mine.score}, ${tries}` : on ? '' : `The same for everyone, ${tries}`;
+    const result = done || (mine?.score ? mine : null), send = (b) => share(resultLine(game, done ? { ...done, of: special.of } : mine), b);
+    const daily = over ? (result ? say(button(`Today: ${result.score}`, send, true), 'Share it') : button(`${special.label}: back tomorrow`, () => toast('All three tries are used. A new run comes tomorrow'), true))
+      : say(button(on ? `${special.label}: ${on}` : special.label, () => play(special.id), !first), half ? `${two.map((x) => x.icon).join(' ')} ${on ? '' : tries}` : names(two), !half && first && about);
+    const fresh = saved ? say(button('New game', () => play(normal.id), true), fest ? fest.name : `From ${game.unit} ${from}`)
+      : say(button(from > 1 ? `Play from ${game.unit} ${from}` : normal.label, () => play(normal.id), first), fest && fest.name);
+    const list = !saved ? (first ? [daily, fresh] : [fresh, daily]) : [say(button('Continue', () => play(normal.id, true)), `From ${game.unit} ${saved.stageNo}, with ${saved.score} points`), text('two', '', 'div')];
+    if (saved) list[1].append(...(over ? [fresh, daily] : [daily, fresh]));
+    if (over && two.length) list.push(text('soon', `Tomorrow: ${names(brings(game, dayNumber() + 1))}`));
+    return list;
   }
 
   let shownDay = 0, ranking = null;
@@ -469,24 +503,19 @@ export function mount(game, { onExit } = {}) {
     $('.back').hidden = !onExit;
     $('.mute').hidden = false;
     const p = $('.home');
-    p.replaceChildren(text('', game.name, 'h1'));
-    if (!played()) p.append(text('tag', game.tag), gap());
+    const knows = played() > 0, fest = knows && game.weekend?.(dayNumber());
+    p.classList.toggle('known', knows); p.replaceChildren(text('', game.name, 'h1'));
+    if (!knows) p.append(text('tag', game.tag), gap(), button(modes[0].label, () => play(modes[0].id))); // somebody new sees only the game and one big button
     else {
-      p.append(gap()); // somebody new sees only the game and one big button
-      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), { days } = streak();
+      if (fest) { const line = text('tag fest', ''); line.append(text('', `${fest.name}${new Date().getDay() ? ', until Sunday' : ''}`, 'b'), fest.how); p.append(line); }
+      p.append(gap());
+      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), { days, missed } = streak();
       top.append(text('', `Best ${best()}`, 'b'), text('', '', 'span'), text('', days > 1 ? `${days} day streak` : '', 'b'));
+      if (days > 1) { const week = text('week', '', 'span'); week.append(...weekOf(k.store.get('streak', null), dayNumber()).map((how) => text(how, '', 'i'))); top.append(week); }
+      if (missed && days > 1) card.prepend(text('keep', `You missed yesterday. Play today and your ${days} days go on`, 'div'));
       card.prepend(top);
-      p.append(card);
+      p.append(card, ...ways(fest));
     }
-    const saved = waiting();
-    if (saved) p.append(button('Continue', () => play(modes[0].id, true)));
-    modes.forEach((m, i) => {
-      const done = m.daily && today('daily'), mine = m.seeded && today('today'), left = triesLeft(), over = m.seeded && !left, on = m.daily && g.halfway?.();
-      const label = over ? (mine?.score ? `Today: ${mine.score}. Share it` : `${m.label}: back tomorrow`) : m.seeded ? (mine ? `${m.label}: ${mine.score} (${left} ${left === 1 ? 'try' : 'tries'} left)` : m.label)
-        : m.daily ? (on ? `${m.label}: ${on}` : m.label) : saved ? 'New game' : headStart() > 1 ? `Play from ${game.unit} ${headStart()}` : m.label;
-      if (done) p.append(button(`Today: ${done.score}. Share it`, (b) => share(resultLine(game, { ...done, of: m.of }), b), true));
-      else p.append(button(label, (b) => (!over ? play(m.id) : mine?.score ? share(resultLine(game, mine), b) : toast('All three tries are used. A new run comes tomorrow')), i > 0 || !!saved));
-    });
     const row = text('small', '', 'div');
     const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); };
     const tiles = text('tiles', '', 'div');
