@@ -31,7 +31,7 @@ export const fits = (a, b) => a !== b && !NOT[a]?.includes(b) && !NOT[b]?.includ
 // The rule of a weekend (src/weekend.js) holds on top of what a day brings. On these days it can't, so it rests.
 export const RESTS = { party: ['exact'], twins: ['exact'], tiny: ['exact', 'pay'], cloud: ['run'], sleep: ['run'], lucky: ['gold', 'black', 'pay'], love: ['exact', 'pay', ...BONUS], rainbow: ['black', 'gold', 'pay'], giant: ['exact', 'pay'], spring: ['exact'] };
 const BUNCH = { party: 5, twins: 2, love: 2, spring: 2 }; // how many graze together then
-const GROW = { party: 0.03, twins: 0.02, tiny: 0.02, love: 0.035, rainbow: 0.025, giant: 0.015, spring: 0.015 }; // where loops are bigger than usual, points grow slower from day to day. Or nobody could beat the best of such a weekend for a long time
+const GROW = { party: 0.025, twins: 0.02, tiny: 0.01, rainbow: 0.025, giant: 0.015, spring: 0 }; // where loops are bigger than usual, points grow slower from day to day. Or nobody could beat the best of such a weekend for a long time
 export const bonusDay = (n) => n % 5 === 4;
 export const payday = (n) => n % 10 === 0;
 
