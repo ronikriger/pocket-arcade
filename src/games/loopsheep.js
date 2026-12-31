@@ -3,7 +3,7 @@ import font from '@fontsource/chewy/files/chewy-latin-400-normal.woff2';
 import { TAU, W, backdrop, clamp, dayNumber, lookScale, rng, turnRound } from '../kit.js';
 import { deck, listed, mix } from '../deck.js';
 import { WEEKENDS, visit, weekend } from '../weekend.js';
-import { animal as paint, ufo as paintUfo, umbrella } from './sheep-art.js';
+import { TINTS, animal as paint, ufo as paintUfo, umbrella } from './sheep-art.js';
 
 export const DAY = 30; // seconds, on the first days
 // What a day can bring. how: the one line that explains it, label: what counts, when it isn't simply sheep, less: so many fewer to catch, time: so much more of it.
@@ -29,8 +29,8 @@ export const BONUS = ['flash', 'rain', 'gold']; // ten seconds in which nothing 
 const NOT = { black: ['exact', 'fake', 'run'], storm: ['night', 'black', 'run', 'ice', 'exact'], run: ['ice', 'ufo', 'exact'], exact: ['ufo', 'fake'] }; // two that contradict each other, or that not even an expert can win together
 export const fits = (a, b) => a !== b && !NOT[a]?.includes(b) && !NOT[b]?.includes(a);
 // The rule of a weekend (src/weekend.js) holds on top of what a day brings. On these days it can't, so it rests.
-export const RESTS = { party: ['exact'], twins: ['exact'], tiny: ['exact', 'pay'], cloud: ['run'], sleep: ['run'] };
-const BUNCH = { party: 5, twins: 4 }; // how many graze together then
+export const RESTS = { party: ['exact'], twins: ['exact'], tiny: ['exact', 'pay'], cloud: ['run'], sleep: ['run'], lucky: ['gold', 'black', 'pay'], love: ['exact', 'pay', ...BONUS], rainbow: ['black', 'gold', 'pay'], giant: ['exact', 'pay'], spring: ['exact'] };
+const BUNCH = { party: 5, twins: 4, love: 2, spring: 4 }; // how many graze together then
 export const bonusDay = (n) => n % 5 === 4;
 export const payday = (n) => n % 10 === 0;
 
@@ -73,6 +73,7 @@ export function inside(p, x, y) {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) hit = !hit;
   return hit;
 }
+const heart = (c, x, y, q = 1) => { c.beginPath(); c.moveTo(x, y + 15 * q); c.bezierCurveTo(x - 14 * q, y + 4 * q, x - 7 * q, y - 4 * q, x, y + 3 * q); c.bezierCurveTo(x + 7 * q, y - 4 * q, x + 14 * q, y + 4 * q, x, y + 15 * q); c.fill(); };
 const twice = (p) => { let s = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) s += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return Math.abs(s); }; // twice the area
 const TINY = 1800; // smaller than this it's no loop, only a hand that isn't quite steady
 export function crossing(a, b, c, d) { // where a-b meets c-d
@@ -170,8 +171,9 @@ export default {
     const SCRATCHES = (() => { const r = rng(5); return Array.from({ length: 18 }, () => [r() * W, r(), r() * TAU, 24 + r() * 70]); })(), RAIN = (() => { const r = rng(8); return Array.from({ length: 48 }, () => [r(), r(), 820 + r() * 260]); })(), HUES = ['#ff5fa2', '#ffd23f', '#ff6b1a', '#7a5cff', '#1fb58f'];
     let days = usual, area = null, late = 0, away = [], guest = null, saucer = null, bolt = {}, drip = 0, beat = 0, dog = null, dusk = 0;
     // fest: the weekend's rule, as long as this day lets it hold. called: the day from which on the sheep of the weekend looks in. hello: its title is still to come.
-    let fest = null, called = 0, hello = false, rockets = [], drowsy = 0;
+    let fest = null, called = 0, hello = false, rockets = [], drowsy = 0, healed = false;
     const is = (x) => fest === x, special = (o) => o.kind === 'rare' && o.id === k.weekend?.id, woolly = (o) => ['white', 'black', 'gold', 'fake'].includes(o.kind);
+    const pairs = () => is('twins') || is('spring'), little = (o) => o.lamb || o.id === 'tiny' || (woolly(o) && (is('tiny') || (is('spring') && o.slot % 2 === 1))), huge = (o) => o.big || o.id === 'giant', heft = (o) => (o.big ? 3 : 1); // of a pair in spring the second one is the lamb
     const met = () => k.met(Object.keys(TWISTS)); // what this player has seen already
     const mood = Object.fromEntries(Object.keys(TWISTS).map((x) => [x, 0])); // how much of a kind of day can be seen, 0 to 1
     const on = (x) => d.rules.includes(x), dark = () => Math.max(mood.night, mood.storm), hurry = () => Math.min(d.gift ? 4 : 6, full * 0.4); // when the clock gets loud
@@ -194,23 +196,26 @@ export default {
     let flocks = [];
     const grazes = (o) => o.kind === 'white' || o.kind === 'black' || o.kind === 'fake' || (o.kind === 'gold' && on('gold'));
     function flockOf(o) {
-      const kind = (o.kind === 'fake' ? 'white' : o.kind) + (is('sleep') && o.nap ? ' asleep' : ''); // who sleeps, sleeps next to the others
+      const kind = (o.kind === 'fake' ? 'white' : o.kind) + (is('sleep') && o.nap ? ' asleep' : '') + (o.big ? ' big' : ''); // who sleeps, sleeps next to the others
       if (o.flock && o.flock.kind === kind) return o.flock;
-      const size = (q) => herd.reduce((s, x) => s + (x.flock === q), 0), most = BUNCH[fest] || (k.has('dog') ? 5 : 3);
-      let q = (is('twins') && flocks.find((x) => x.kind === kind && size(x) % 2)) || flocks.find((x) => x.kind === kind && size(x) < most);
-      if (!q) flocks.push(q = { kind, turn: 0, to: null, lean: is('twins') ? k.rand() * TAU : 0 });
-      if (is('twins')) { // places side by side: 0 and 1, 2 and 3
+      const size = (q) => herd.reduce((s, x) => s + (x.flock === q), 0), most = (x) => (o.big ? 1 : x.most || (k.has('dog') ? 5 : 3));
+      let q = (pairs() && flocks.find((x) => x.kind === kind && size(x) % 2)) || flocks.find((x) => x.kind === kind && size(x) < most(x));
+      if (!q) flocks.push(q = { kind, most: pairs() && k.rand() < 0.7 ? 2 : is('party') && k.rand() < 0.6 ? 3 : BUNCH[fest], turn: 0, to: null, lean: pairs() ? k.rand() * TAU : 0, tint: is('rainbow') && k.rand() < 0.5 ? hue() : null });
+      if (is('rainbow')) o.tint = q.tint || hue(); // about every second group is of one color
+      if (pairs()) { // places side by side: 0 and 1, 2 and 3
         const mine = herd.filter((x) => x !== o && x.flock === q), lone = mine.find((x) => !mine.some((y) => y.slot === (x.slot ^ 1)));
         o.slot = lone ? lone.slot ^ 1 : [0, 2].find((i) => !mine.some((x) => x.slot === i)); o.near = q.lean + (o.slot >> 1) * Math.PI + (o.slot & 1) * 0.85;
       }
       return (o.flock = q);
     }
-    const twinOf = (o) => (is('twins') && o.flock ? herd.find((x) => x.flock === o.flock && x.slot === (o.slot ^ 1)) : undefined);
-    const wide = () => (is('twins') ? 30 : k.has('dog') || is('tiny') ? 17 : 24); // how far they stand from the middle of their group
-    // What the weekend wants from somebody new: to come in next to its twin, or to be one of the sleepy half.
+    const hue = () => Object.keys(TINTS)[Math.floor(k.rand() * 3)];
+    const twinOf = (o) => (pairs() && o.flock ? herd.find((x) => x.flock === o.flock && x.slot === (o.slot ^ 1)) : undefined);
+    const wide = () => (pairs() ? 30 : k.has('dog') || is('tiny') ? 17 : 24); // how far they stand from the middle of their group
+    // What the weekend wants from somebody new: to come in next to its twin, to be one of the sleepy half, or a big one.
     function greet(o) {
       if (!grazes(o)) return;
-      if (is('twins')) { const f = field(), off = (x) => x.air || x.x < f.x0 || x.x > f.x1 || x.y > f.y1; flockOf(o); const t = twinOf(o); if (t && off(t) && off(o)) Object.assign(o, { x: t.x + (t.air ? 30 : 0), y: t.y + (t.air ? 0 : 28), air: t.air }); }
+      if (is('giant') && o.kind !== 'fake') { const all = herd.filter((x) => grazes(x) && x.kind === o.kind); o.big ||= all.filter((x) => x.big).length * 6 < all.length && (hello || k.rand() < 0.4); } // a new one doesn't come at once
+      if (pairs()) { const f = field(), off = (x) => x.air || x.x < f.x0 || x.x > f.x1 || x.y > f.y1; flockOf(o); const t = twinOf(o); if (t && off(t) && off(o)) Object.assign(o, { x: t.x + (t.air ? 30 : 0), y: t.y + (t.air ? 0 : 28), air: t.air }); }
       if (is('sleep') && o.kind !== 'fake' && !o.nap) { const all = herd.filter((x) => grazes(x) && x.kind !== 'fake'); o.nap = all.filter((x) => x.nap).length * 2 < all.length - 1; }
     }
     const join = (o) => { herd.push(o); greet(o); };
@@ -234,10 +239,10 @@ export default {
         q.to = best; q.turn = 4 + k.rand() * 5;
       }
     }
-    const wool = (r) => (on('gold') ? 'gold' : on('black') ? (r() < 0.55 ? 'black' : 'white') : r() < 0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012 ? 'gold' : 'white');
+    const wool = (r) => (on('gold') ? 'gold' : on('black') ? (r() < 0.55 ? 'black' : 'white') : r() < (0.045 + k.has('gold') * 0.06 + k.up('gold') * 0.012) * (is('lucky') ? 2 : 1) ? 'gold' : 'white');
     const wanted = (o) => o.kind === 'rare' || (on('pay') ? o.kind === 'wolf' : o.kind === 'gold' || o.kind === (on('black') ? 'black' : 'white'));
     // On a black-sheep day there are always a few to catch: chance alone left the meadow without any, and the day couldn't be won.
-    const newcomer = () => { const kind = wool(wave), lone = is('twins') && herd.find((o) => (o.kind === 'white' || o.kind === 'black') && !twinOf(o)); return animal(on('pay') ? 'wolf' : on('black') && herd.filter(wanted).length < 4 ? 'black' : lone ? lone.kind : kind, true); };
+    const newcomer = () => { const kind = wool(wave), lone = pairs() && herd.find((o) => (o.kind === 'white' || o.kind === 'black') && !twinOf(o)); return animal(on('pay') ? 'wolf' : on('black') && herd.filter(wanted).length < 4 ? 'black' : lone ? lone.kind : kind, true); };
     const leave = (o) => away.push(Object.assign(o, { vx: (o.x < W / 2 ? -1 : 1) * 270, lift: 0, air: 0, asleep: false })); // off to the nearest edge
     const ink = () => (dark() > 0.5 ? '#fff3c9' : '#21340c');
     const label = () => { const what = d.rules.map((x) => TWISTS[x].label).find(Boolean); k.sub(what ? `Day ${n}: ${what}` : n === 1 && k.newbie ? 'Draw a loop around the sheep' : `Day ${n}`); };
@@ -245,16 +250,19 @@ export default {
       d = day(n, days[n] || []); d.rope *= 1 + k.has('rope') * 0.18 + k.up('rope') * 0.05; d.pace *= 1 - k.has('calm') * 0.15; if (k.has('calm')) d.shy = 0;
       fest = k.weekend && RESTS[k.weekend.id] && !RESTS[k.weekend.id].some(on) ? k.weekend.id : null;
       if (is('twins')) d.sheep += d.sheep % 2;
-      if (is('tiny')) { d.sheep = Math.round(d.sheep * 1.4); d.need = Math.round(d.need * 1.25); }
+      if (is('tiny')) { d.sheep = Math.round(d.sheep * 1.35); d.need = Math.round(d.need * 1.1); }
       if (is('cloud')) d.shy = 0;
+      if (is('spring')) { d.sheep = 2 * Math.round(d.sheep * 0.8); d.need = Math.round(d.need * 1.25); }
+      if (is('giant')) d.need = Math.round(d.need * 1.15);
       full = d.gift ? d.secs + k.has('over') * 4 : d.secs * (1 + k.has('clock') * 0.25 + k.up('clock') * 0.06);
     }
     function start(m) {
-      const rule = fest; n = m; area = field(); late = 0; tune(); if (fest !== rule) { flocks = []; for (const o of herd) Object.assign(o, { flock: null, near: undefined, asleep: false }); } // other groups
-      left = full; t = 0; forgiven = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; die = k.dice(`day ${m}`); wave = k.dice(`newcomers ${m}`); wayX = luck() < 0.5 ? -1 : 1; hedges = []; bolt = { at: 1.2, light: 0, boom: 0 }; drip = 0;
+      const rule = fest; n = m; area = field(); late = 0; tune(); if (fest !== rule) { flocks = []; for (const o of herd) Object.assign(o, { flock: null, near: undefined, asleep: false, big: false }); } // other groups
+      left = full; t = 0; forgiven = healed = false; got = 0; st = 'play'; path = []; gone = []; warned = 9; die = k.dice(`day ${m}`); wave = k.dice(`newcomers ${m}`); wayX = luck() < 0.5 ? -1 : 1; hedges = []; bolt = { at: 1.2, light: 0, boom: 0 }; drip = 0;
       const f0 = field(); for (let go = 0; go < 200 && hedges.length < d.hedges; go++) { const h = { x: f0.x0 + 45 + luck() * (f0.x1 - f0.x0 - 90), y: f0.y0 + 60 + luck() * (f0.y1 - f0.y0 - 120) }; if (hedges.every((q) => Math.hypot(q.x - h.x, q.y - h.y) > 135)) hedges.push(h); }
       const kinds = Array.from({ length: d.sheep }, () => wool(die)), old = herd.map((o) => Object.assign(o, { lift: 0, air: 0 })), take = (...who) => { const i = old.findIndex((o) => who.includes(o.kind)); return i < 0 ? null : old.splice(i, 1)[0]; };
-      if (is('twins')) for (let i = 1; i < kinds.length; i += 2) kinds[i] = kinds[i - 1];
+      if (pairs()) for (let i = 1; i < kinds.length; i += 2) kinds[i] = kinds[i - 1];
+      if (is('lucky') && hello) kinds[0] = kinds[1] = 'gold'; // so that it is seen at once
       if (on('black')) for (let i = 0; i < kinds.length && kinds.filter((x) => x === 'black').length < 5; i++) kinds[i] = 'black';
       // Whoever is here stays, the rest walk in, and who isn't needed today runs off.
       herd = [...kinds.map((kind) => { const o = (kind !== 'gold' || on('gold')) && take('white', 'black'); return o ? Object.assign(o, { kind }) : animal(kind, n > 1); }),
@@ -294,16 +302,17 @@ export default {
       }
       if (bad.some((o) => o.kind === 'bull')) { chain = 0; k.pop(cx, cy, 'Too strong!', ink(), 28); k.sfx.thud(); return; }
       if (bad.length) { chain = 0; left -= 1; k.pop(cx, cy, on('pay') ? 'Not the sheep! -1 s' : 'Wrong wool! -1 s', ink(), 28); k.sfx.tick(); k.buzz('medium'); return; }
-      const m = all.length;
+      const m = all.reduce((s, o) => s + heft(o), 0), same = is('rainbow') && Object.keys(TINTS).map((x) => [all.filter((o) => o.kind === 'white' && o.tint === x).length, x]).find(([i]) => i > 2);
       if (d.exact && m !== d.exact) { path = []; chain = 0; k.pop(cx, cy, m > d.exact ? `${m}! Too many` : `Only ${m}!`, ink(), 28); k.sfx.tick(); k.buzz('medium'); return; }
       if (!d.gift) { chain++; chainT = 4; } fed = true; // a present neither feeds the chain nor breaks it
       const gold = all.filter((o) => o.kind === 'gold').length, rare = all.filter((o) => o.kind === 'rare'), saved = all.filter((o) => o.lift > 0).length;
-      const times = on('gold') ? 3 : d.gift || d.exact ? 2 : on('pay') ? 8 : 1 + gold, pts = (worth(m) * (d.gift ? 1 : 1 + Math.min(chain - 1, 9) * 0.25) * times * (m >= 5 ? (1 + k.has('big') * 0.5) * (is('party') ? 1.5 : 1) : 1) + saved * 10 + rare.length * 25) * (1 + n * 0.05) | 0; // the further, the more it's worth
+      const times = on('gold') ? 3 : d.gift || d.exact ? 2 : on('pay') ? 8 : 1 + gold, pts = (worth(m) * (d.gift ? 1 : 1 + Math.min(chain - 1, 9) * 0.25) * times * (m >= 5 ? (1 + k.has('big') * 0.5) * (is('party') ? 1.5 : 1) : 1) + saved * 10 + rare.length * 25) * (1 + n * 0.05) * (same ? 2 : 1) | 0; // the further, the more it's worth
       k.add(pts); k.peak('chain', chain); if (gold) k.count('gold', gold); if (saved) k.count('saved', saved);
       if (on('pay')) k.count('wolves', m - rare.length); else { k.count('sheep', m); k.peak('one', m); }
       got += m; if (d.gift) k.peak('bonus', got); else left = Math.min(full, left + gold * 3);
-      k.pop(cx, cy - 10, on('pay') ? `Ha! +${pts}` : saved ? `Saved! +${pts}` : is('party') && m >= 5 ? `Fireworks! +${pts}` : m >= 5 ? `${m} sheep! +${pts}` : `+${pts}`, ink(), 24 + Math.min(m, 9) * 3);
+      k.pop(cx, cy - 10, on('pay') ? `Ha! +${pts}` : saved ? `Saved! +${pts}` : is('party') && m >= 5 ? `Fireworks! +${pts}` : same ? `${same[0]} ${same[1]}s! +${pts}` : m >= 5 ? `${m} sheep! +${pts}` : `+${pts}`, ink(), 24 + Math.min(m, 9) * 3);
       if (is('party') && m >= 5) fireworks();
+      if (is('love') && m === 2 && hearts < 3 && !healed) { healed = true; hearts++; k.pop(cx, cy + 26, 'Heart back!', '#c9184a', 26); } // once a day, and never more than three. Hearts from boosts stay
       if (chain > 2 && !d.gift) k.pop(cx, cy + 24, `${chain} in a row`, (dark() > 0.5 ? '#ffb86b' : '#b84100'), 20);
       for (let i = 0; i < Math.min(m, 6); i++) setTimeout(() => k.sfx.note(i + Math.min(d.gift ? m : chain, 6)), i * 55);
       k.buzz(m > 3 ? 'heavy' : 'medium'); if (m > 3) { k.shake(Math.min(m, 10) * 1.4); k.freeze(0.04); }
@@ -313,7 +322,7 @@ export default {
       if (!d.gift && got >= d.need) {
         st = 'clear'; t = 0; path = []; const bonus = Math.ceil((left / full) * DAY * (1 + n * 0.2)); k.add(bonus);
         k.pop(W / 2, k.H * 0.5, `Day done! +${bonus}`, ink(), 38); k.sfx.win(); k.buzz('success');
-      } else if (!on('rain')) for (let i = rare.length; i < m; i++) join(newcomer());
+      } else if (!on('rain')) for (let i = rare.length; i < all.length; i++) join(newcomer());
     }
     function fireworks() { const from = Math.max(time + 0.15, (rockets.at(-1)?.at ?? 0) + 0.45); if (rockets.length < 3) for (let i = 0; i < 3; i++) rockets.push({ at: from + i * 0.45, x: 70 + k.rand() * (W - 140), y: k.top + 90 + k.rand() * 130 }); }
     function trim() { let len = 0; for (let i = path.length - 1; i > 0; i--) { len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]); if (len > d.rope) { path = path.slice(i); cutOff = true; break; } } }
@@ -354,13 +363,13 @@ export default {
       if (bolt.boom > 0 && (bolt.boom -= dt) <= 0) { k.sfx.thunder(); k.shake(5); k.buzz('light'); for (const o of herd) if (o.kind !== 'bull' && o.kind !== 'wolf') { o.scare = 0.35; o.a += (k.rand() - 0.5) * 2; } } // everybody jumps
     }
     function aside(o, h, dt) { const e = Math.hypot(o.x - h.x, o.y - h.y) || 1; if (e < 38) { const p = Math.min(38 - e, 200 * dt); o.x += ((o.x - h.x) / e) * p; o.y += ((o.y - h.y) / e) * p; } } // nobody stands in a hedge
-    const apart = (a, b) => (a.kind === 'wolf' && b.kind === 'wolf' ? 70 : is('tiny') && woolly(a) && woolly(b) ? 25 : is('twins') && a.flock && a.flock === b.flock && a.slot === (b.slot ^ 1) ? 25 : 36); // how close two may stand
+    const apart = (a, b) => (a.kind === 'wolf' && b.kind === 'wolf' ? 70 : is('tiny') && woolly(a) && woolly(b) ? 25 : huge(a) || huge(b) ? 52 : pairs() && a.flock && a.flock === b.flock && a.slot === (b.slot ^ 1) ? 25 : 36); // how close two may stand
     function glide(o, dt, f) { // on the ice: straight on, and back from the edge
       const v = d.pace * (special(o) ? 1 : o.kind === 'wolf' ? 1.3 : o.kind === 'gold' || o.kind === 'rare' ? 1.6 : Math.min(0.9 + n * 0.02, 1.25)) + (o.scare && !is('cloud') ? 110 : 0);
-      if (o.slid !== n) { const p = spot(), e = Math.hypot(p.x - o.x, p.y - o.y) || 1; o.slid = n; o.vx = ((p.x - o.x) / e) * v; o.vy = ((p.y - o.y) / e) * v; const t = twinOf(o); if (t?.slid === n) { o.vx = t.vx; o.vy = t.vy; } }
+      if (o.slid !== n) { const p = spot(), e = Math.hypot(p.x - o.x, p.y - o.y) || 1; o.slid = n; o.vx = ((p.x - o.x) / e) * v; o.vy = ((p.y - o.y) / e) * v; const t = twinOf(o); if (t?.slid === n && Math.hypot(t.x - o.x, t.y - o.y) < 60) { o.vx = t.vx; o.vy = t.vy; } } // side by side, but whoever comes in from outside finds the way alone
       const q = 1 + (v / (Math.hypot(o.vx, o.vy) || 1) - 1) * Math.min(1, dt * 4); o.vx *= q; o.vy *= q; o.x += o.vx * dt; o.y += o.vy * dt;
-      if (o.x < f.x0 + 34 ? o.vx < 0 : o.x > f.x1 - 34 && o.vx > 0) o.vx = -o.vx;
-      if (o.y < f.y0 + 34 ? o.vy < 0 : o.y > f.y1 - 34 && o.vy > 0) o.vy = -o.vy;
+      const side = huge(o) ? 48 : 34; if (o.x < f.x0 + side ? o.vx < 0 : o.x > f.x1 - side && o.vx > 0) o.vx = -o.vx;
+      if (o.y < f.y0 + side ? o.vy < 0 : o.y > f.y1 - side && o.vy > 0) o.vy = -o.vy;
       turnRound(o, o.vx, dt);
     }
     return {
@@ -395,7 +404,7 @@ export default {
         if (how === true) days = deal(k.dice('days'), met(), m); else if (how) { days = [...days]; days[m] = how; }
         herd = []; start(m); const f = field(); for (const o of herd) if (o.kind !== 'bull') { o.x = 60 + k.rand() * 270; o.y = f.y0 + 54 + k.rand() * (f.y1 - f.y0 - 140); } settle(); // on the meadow, which doesn't fill the tall window of an iPad
       },
-      get info() { return { hedges, herd, d, n, left, full, hearts, got, st, field: field(), wanted, light: on('storm') ? bolt.light : 1, saucer, fest, special, twinOf }; },
+      get info() { return { hedges, herd, d, n, left, full, hearts, got, st, field: field(), wanted, light: on('storm') ? bolt.light : 1, saucer, fest, special, twinOf, heft, little, healed }; },
       invite(id) { guest = { in: 0, id }; }, // for pictures and tests
       update(dt, state) {
         time += dt; t += dt; for (const x in mood) mood[x] += ((!k.home && on(x) ? 1 : 0) - mood[x]) * Math.min(1, dt * 2.5);
@@ -424,7 +433,7 @@ export default {
         if (guest && st === 'play' && (guest.in -= dt) <= 0) { const o = { ...animal('rare', true), id: guest.id }; herd.push(o); if (special(o)) { called = n + 1; o.life = 15; } guest = null; k.sfx.zap(); }
         if (on('rain') && st === 'play' && (drip -= dt) <= 0 && herd.length < (is('tiny') ? 32 : 24)) { // not one on top of the other
           const near = (p) => Math.min(...herd.filter((o) => o.air).map((o) => Math.hypot(o.x - p.x, o.y - p.y)), 999), p = [spot(), spot(), spot()].sort((a, b) => near(b) - near(a))[0];
-          drip = is('tiny') ? 0.19 : 0.26; const drop = (kind) => join({ ...animal(kind), ...p, air: 420, hue: Math.floor(k.rand() * 5) }), kind = wool(wave); drop(kind); if (is('twins')) drop(kind);
+          drip = is('tiny') ? 0.19 : 0.26; const drop = (kind) => join({ ...animal(kind), ...p, air: 420, hue: Math.floor(k.rand() * 5) }), kind = wool(wave); drop(kind); if (pairs()) drop(kind);
         }
         for (const o of herd) {
           o.turn -= dt; o.life -= dt; o.scare = Math.max(0, o.scare - dt);
@@ -435,7 +444,7 @@ export default {
           if (k.home) { if (o.turn <= 0) { o.turn = 0.7 + k.rand() * 2; o.a += (k.rand() - 0.5) * 2.4; } }
           else if (grazes(o)) { // stays with its group
             const q = flockOf(o); if (!q.to) q.to = spot(); if (o.near === undefined) o.near = k.rand() * TAU;
-            const r = wide(), tx = q.to.x + Math.cos(o.near) * r, ty = q.to.y + Math.sin(o.near) * r, e = Math.hypot(tx - o.x, ty - o.y);
+            const r = wide(), mum = is('spring') && little(o) && twinOf(o), tx = mum ? mum.x - mum.face * 24 : q.to.x + Math.cos(o.near) * r, ty = mum ? mum.y + 3 : q.to.y + Math.sin(o.near) * r, e = Math.hypot(tx - o.x, ty - o.y);
             o.a = Math.atan2(ty - o.y, tx - o.x) + Math.sin(time * 1.3 + o.near) * 0.5; o.calm = Math.min(1, 0.25 + e / 45); if (o.nap && is('sleep') && e < 36) o.asleep = true;
           } else { // goes from place to place
             if (!o.to || o.turn <= 0 || Math.hypot(o.to.x - o.x, o.to.y - o.y) < 16) { o.to = spot(); o.turn = 3 + k.rand() * 4; o.sway = k.rand() * 6; }
@@ -458,7 +467,7 @@ export default {
           if (run) { ax = wayX + Math.cos(o.a) * 0.25; ay = Math.sin(o.a) * 0.45; v *= Math.min(1.1 + n * 0.02, 1.4); if (wayX > 0 ? o.x > f.x1 + 34 : o.x < f.x0 - 34) { o.x = wayX > 0 ? f.x0 - 34 : f.x1 + 34; const t = twinOf(o); o.y = t && Math.abs(t.x - o.x) < 90 ? t.y + 28 : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40); } }
           for (const h of hedges) aside(o, h, dt);
           { // the closer to the edge, the stronger the way back
-            const wall = (gap) => Math.max(0, 1 - gap / ROOM) * 3.2;
+            const room = huge(o) && !k.home ? ROOM + 18 : ROOM, wall = (gap) => Math.max(0, 1 - gap / room) * 3.2;
             if (!run) ax += wall(o.x - f.x0) - wall(f.x1 - o.x);
             ay += wall(o.y - f.y0) - wall(f.y1 - o.y);
           }
@@ -490,21 +499,22 @@ export default {
         const how = { time, afraid: on('pay'), slides: false }, ice = on('ice') && !k.home;
         const hover = (o) => 9 + Math.sin(time * 1.7 + o.bold) * (k.calm ? 0 : 3);
         const one = (o, grow = 1, fade = 1) => {
-          const slides = ice && o.kind !== 'bull' && o.kind !== 'dog', air = o.air || 0, lift = o.lift || 0, size = grow * (1 - lift * 0.4), wool = woolly(o), floats = is('cloud') && wool, small = is('tiny') && wool, ribbon = is('twins') && wool && o.slot !== undefined && ['#ff3d8b', '#2f86f0'][o.slot >> 1], width = o.big ? 32 : o.lamb || small || o.id === 'tiny' ? 12 : floats ? 14 : 17;
-          const up = floats ? hover(o) : slides || o.asleep ? 0 : Math.abs(Math.sin(o.hop)) * 4, now = floats || small || ribbon || o.asleep ? { ...o, bow: ribbon, lamb: o.lamb || small, hop: floats || o.asleep ? 0 : o.hop } : o; // each pair of twins wears bows of its own colour
+          const slides = ice && o.kind !== 'bull' && o.kind !== 'dog', air = o.air || 0, lift = o.lift || 0, size = grow * (1 - lift * 0.4), wool = woolly(o), floats = is('cloud') && wool, small = wool && little(o), ribbon = is('twins') && wool && o.slot !== undefined && ['#ff3d8b', '#2f86f0'][o.slot >> 1], width = huge(o) ? 32 : little(o) ? 12 : floats ? 14 : 17;
+          const up = floats ? hover(o) : slides || o.asleep ? 0 : Math.abs(Math.sin(o.hop)) * (is('spring') && small ? 9 : 4), tint = is('rainbow') && wool && TINTS[o.tint], now = floats || small || ribbon || o.asleep || tint ? { ...o, bow: ribbon, tint, lamb: o.lamb || small, hop: floats || o.asleep ? 0 : o.hop } : o; // each pair of twins wears bows of its own colour
           c.save(); c.globalAlpha = fade * (air ? clamp((o.y - air - k.top - 30) / 60, 0, 1) : 1); c.fillStyle = 'rgba(30,45,10,.2)'; c.beginPath(); c.ellipse(o.x, o.y + 13, width * grow * (1 - air / 700), 5, 0, 0, TAU); c.fill(); // whoever falls appears below the numbers
-          if (o.kind === 'rare') { c.strokeStyle = '#fff'; c.lineWidth = 3; for (const q of [0, 0.5]) { const s = (time * 0.9 + q) % 1; c.globalAlpha = fade * (1 - s) * 0.8; c.beginPath(); c.ellipse(o.x, o.y + 12, 16 + s * 20, 6 + s * 8, 0, 0, TAU); c.stroke(); } c.globalAlpha = fade; } // look, somebody special
+          if (o.kind === 'rare') { c.strokeStyle = '#fff'; c.lineWidth = 3; for (const q of [0, 0.5]) { const s = (time * 0.9 + q) % 1; c.globalAlpha = fade * (1 - s) * 0.8; c.beginPath(); c.ellipse(o.x, o.y + 12, (huge(o) ? 31 : 16) + s * 20, 6 + s * 8, 0, 0, TAU); c.stroke(); } c.globalAlpha = fade; } // look, somebody special
           c.translate(o.x + (air ? Math.sin(time * 3 + o.hop) * Math.min(9, air / 8) : 0), o.y - air - lift * lift * (high(o) - 26) - up); c.scale(size, size);
           if (slides) c.rotate(Math.sin(time * 2.2 + o.bold) * 0.2); if (lift) c.rotate(Math.sin(o.hop) * 0.3); if (air) umbrella(c, HUES[o.hue || 0]);
           how.slides = slides; paint(c, now, how); c.restore();
         };
         [...herd.filter((o) => !o.lift), ...away, ...(dog ? [dog] : [])].sort((a, b) => a.y - b.y).forEach((o) => one(o)); for (const g of gone) one({ ...g, y: g.y - g.t * 60 }, 1 + g.t, 1 - g.t * 2);
+        if (is('love') && !healed) for (const q of flocks) { const [a, b, more] = herd.filter((o) => o.flock === q && !o.lift && !o.air); if (b && !more && wanted(a) && Math.hypot(a.x - b.x, a.y - b.y) < 62) { c.fillStyle = '#ff2f7e'; heart(c, (a.x + b.x) / 2, Math.min(a.y, b.y) - 40, 0.85 + (k.calm ? 0 : Math.sin(time * 2.6 + a.bold) * 0.08)); } } // who belongs together
         const black = Math.max(mood.night, mood.storm * (1 - (bolt.seen || 0)));
         if (black > 0.02) {
           const eyes = (o) => { // where they sit, seen from the middle. Who sleeps has them shut
             if (o.asleep || o.id === 'sleep') return [];
             const y = is('cloud') && woolly(o) ? -hover(o) : 0;
-            return { cloud: [[8, -8], [16, -8]], twins: [[23, -13], [-23, -13]], tiny: [[14, 2]] }[o.id] || [o.big ? [35, y - 20] : o.lamb || (is('tiny') && woolly(o)) ? [11, y] : [15, y - 7]];
+            return { cloud: [[8, -8], [16, -8]], twins: [[23, -13], [-23, -13]], tiny: [[14, 2]] }[o.id] || [huge(o) ? [35, y - 20] : little(o) ? [11, y] : [15, y - 7]];
           };
           const at = path[path.length - 1] || [W / 2, mid], lamp = k.has('lamp') ? 1.45 : 1, storm = mood.storm > mood.night, night = c.createRadialGradient(at[0], at[1], (storm ? 24 : 40) * lamp, at[0], at[1], (storm ? 105 : 175) * lamp);
           night.addColorStop(0, `rgba(12,16,44,${storm ? 0.35 * black : 0})`); night.addColorStop(1, `rgba(12,16,44,${0.93 * black})`); c.fillStyle = night; c.fillRect(-20, k.top + 26, W + 40, k.H);
@@ -534,7 +544,7 @@ export default {
         c.fillStyle = '#21340c'; c.font = '20px Chewy, system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(d.gift ? `${got} sheep` : `${Math.min(got, d.need)}/${d.need}`, 248, y + 8);
         if (d.gift) return; // nothing can go wrong now, so there are no hearts
         if (hearts > 3) { c.fillStyle = '#c9184a'; c.fillText(`x${hearts}`, 342, y + 8); }
-        for (let i = 0; i < (hearts > 3 ? 1 : 3); i++) { c.fillStyle = i < hearts ? '#c9184a' : 'rgba(33,52,12,.22)'; const x = 326 + i * 21; c.beginPath(); c.moveTo(x, y + 15); c.bezierCurveTo(x - 14, y + 4, x - 7, y - 4, x, y + 3); c.bezierCurveTo(x + 7, y - 4, x + 14, y + 4, x, y + 15); c.fill(); }
+        for (let i = 0; i < (hearts > 3 ? 1 : 3); i++) { c.fillStyle = i < hearts ? '#c9184a' : 'rgba(33,52,12,.22)'; heart(c, 326 + i * 21, y); }
       },
     };
   },

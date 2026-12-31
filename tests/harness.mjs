@@ -99,10 +99,10 @@ export const bots = {
       const pay = s.d.rules.includes('pay'), quick = Math.max(4, 8 + skill * 9);
       for (const c of good) for (const r of pay ? [60, 78, 95] : [38, 55, 75, 95]) {
         if (s.d.burn && !k.boosts.iron && (r * 6.5) / quick / 60 > s.d.burn * 0.85) continue; // the rope would be gone
-        const n = good.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r - 6).length, risk = bad.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r + 14 + skill * 22).length;
+        const n = good.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r - 6).reduce((a, q) => a + s.heft(q.o), 0), risk = bad.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < r + 14 + skill * 22).length;
         if (s.hedges.some((h) => Math.abs(Math.hypot(h.x - c.x, h.y - c.y) - r) < 26)) continue;
         if (s.d.exact && (n !== s.d.exact || good.some((o) => Math.abs(Math.hypot(o.x - c.x, o.y - c.y) - r) < 4 + skill * 8))) continue;
-        const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : (n + (good.some((q) => q.o.lift > 0 && Math.hypot(q.x - c.x, q.y - c.y) < r - 6) ? 2 : 0)) / (0.5 + r / 90); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
+        const v = risk && k.rand() < 0.75 + skill * 0.24 ? 0 : (n + (good.some((q) => q.o.lift > 0 && Math.hypot(q.x - c.x, q.y - c.y) < r - 6) ? 2 : 0)) / (0.5 + r / 90) * (s.fest === 'love' && !s.healed && s.hearts < 3 && n === 2 ? 3 : 1); if (v > bv) { bv = v; best = [c.x + c.vx * 0.2, c.y + c.vy * 0.2, r]; }
       }
       if (!best) continue;
       // A finger can't leave the screen.

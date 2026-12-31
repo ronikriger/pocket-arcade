@@ -6,6 +6,11 @@ export const WEEKENDS = [ // sheep: the one that people can only catch then (its
   { id: 'tiny', name: 'Tiny weekend', how: 'Small sheep, and lots of them', sheep: 'Micro Baa' },
   { id: 'cloud', name: 'Cloud weekend', how: 'They float, and never run away', sheep: 'Cloudia' },
   { id: 'sleep', name: 'Sleepover', how: 'Half of the flock is asleep', sheep: 'Snooza' },
+  { id: 'lucky', name: 'Lunar New Year', how: 'Twice as many golden sheep', sheep: 'Lucky' },
+  { id: 'love', name: 'Valentine’s weekend', how: 'A loop of two gives a heart back', sheep: 'Valentwine' },
+  { id: 'rainbow', name: 'Rainbow weekend', how: 'Three of one color count double', sheep: 'Roy G. Baa' },
+  { id: 'giant', name: 'Giant weekend', how: 'One big one counts as three', sheep: 'Baahemoth' },
+  { id: 'spring', name: 'Spring weekend', how: 'Every sheep has a lamb', sheep: 'Little Bo Bleat' },
 ];
 const FIRST = 13, dayOf = (y, m, d) => (Date.UTC(y, m, d) - Date.UTC(2026, 11, 19)) / 864e5;
 const nearest = (...date) => Math.round((dayOf(...date) - FIRST - 1) / 7); // the weekend a feast falls on, or the one closest to it
@@ -19,13 +24,13 @@ for (let n = 0, turn = 0; n < 160; n++) PLAN[n] = known(FEASTS[n]) || known(OPEN
 export const weekendOf = (day) => (day >= FIRST && (day - FIRST) % 7 < 3 && PLAN[Math.floor((day - FIRST) / 7)] ? Math.floor((day - FIRST) / 7) : -1);
 export const weekend = (day) => PLAN[weekendOf(day)] || null;
 
-// When the sheep of a weekend can be met: now, or the next time. tag: short enough for its picture in the album, line: the whole sentence.
+// When the sheep of a weekend can be met: now, or the next time. soon: within ten weeks, tag: short enough for its picture in the album, line: the whole sentence.
 export function visit(id, day) {
   const next = Math.max(0, Math.floor((day - FIRST + 4) / 7)), n = PLAN.findIndex((w, i) => i >= next && w.id === id);
-  if (n < 0) return { tag: 'One day', line: 'Comes back one day' };
-  if (n === weekendOf(day)) return { tag: 'This weekend', line: 'Here this weekend' };
+  if (n < 0) return { soon: false, tag: 'One day', line: 'Comes back one day' };
+  if (n === weekendOf(day)) return { soon: true, tag: 'This weekend', line: 'Here this weekend' };
   const [a, b] = [0, 2].map((i) => new Date(Date.UTC(2026, 11, 19 + FIRST + n * 7 + i))), now = new Date(Date.UTC(2026, 11, 19 + day));
   const span = (style) => { const [from, to] = [a, b].map((d) => d.toLocaleDateString('en-US', { month: style, timeZone: 'UTC' })); return `${from} ${a.getUTCDate()}${from !== to && style === 'short' ? ' – ' : style === 'short' ? '–' : ' to '}${from === to ? '' : `${to} `}${b.getUTCDate()}`; };
   const far = b.getUTCFullYear() > now.getUTCFullYear() && n > next + 4 ? `, ${b.getUTCFullYear()}` : ''; // the year only where it could be mistaken
-  return { tag: span('short'), line: `Comes ${n > PLAN.findIndex((w) => w.id === id) ? 'again ' : ''}${span('long')}${far}` };
+  return { soon: n - next <= 10, tag: span('short'), line: `Comes ${n > PLAN.findIndex((w) => w.id === id) ? 'again ' : ''}${span('long')}${far}` };
 }

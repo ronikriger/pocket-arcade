@@ -74,6 +74,8 @@ export const RARE = {
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
 // The wool of the rainbow weekend. The yellow is a lemon, so that nobody takes it for gold, and the red is deeper than the ground on Mars.
 export const TINTS = { red: '#e8274f', yellow: '#fbf57a', blue: '#2f86f0' };
+// Each colour has a mark of its own, for whoever can't tell them apart: stripes, spots, a zigzag.
+const MARKS = { [TINTS.red]: (c) => { for (const x of [-9, -2, 5]) line(c, '#fff', 2.6, [x, -10], [x - 2, 0, x, 9]); }, [TINTS.yellow]: (c) => { for (const [x, y] of [[-9, -5], [0, -9], [-3, 1], [6, 0], [-9, 6], [2, 8]]) dot(c, x, y, 2.3, '#8a5a00'); }, [TINTS.blue]: (c) => line(c, '#fff', 2.6, [-14, 3], [-9, -4], [-4, 3], [1, -4], [6, 3], [11, -4]) };
 
 // Draws one animal around 0,0. The body stays round; the head (and the tail) wander over to the other side when it turns (o.look).
 // o: { kind, hop, look, face, id, bold }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice), framed (a picture for the album: whoever is too big for it gets smaller) }
@@ -114,6 +116,7 @@ export function animal(c, o, { time = 0, afraid = false, slides = false, framed 
   if (rare?.boots) for (const x of [-7 + w, 7 - w]) { c.fillStyle = rare.boots; c.beginPath(); c.roundRect(x - 2.6, 10, 6.4, 5, 1.8); c.fill(); }
   for (const [x, y, r, col] of rare?.puffs || (big ? HILL : WOOL)) dot(c, x, y, r, col || wool);
   if (!rare?.puffs || big) oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
+  if (o.kind === 'white' || fake) MARKS[o.tint]?.(c);
   if (rare?.rear) part(-14, () => rare.rear(c, time));
   if (rare?.body) part(0, () => rare.body(c, time));
   part(14, () => {

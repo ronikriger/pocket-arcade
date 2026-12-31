@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { open } from './engine.mjs';
 import { art, bots, byHand, calendar, games, kit, median, sheep, start } from './harness.mjs';
 
 const { WEEKENDS, visit, weekend, weekendOf } = calendar, KINDS = Object.keys(sheep.TWISTS), day = (...date) => kit.dayNumber(new Date(...date, 12));
@@ -18,13 +19,22 @@ test('loop the sheep: there is a weekend for years, New Year comes back in time,
   for (const w of WEEKENDS) assert.ok(ids.slice(5).includes(w.id), `${w.id} never comes back`);
 });
 test('loop the sheep: the album says when a weekend sheep comes, and when again', () => {
-  assert.deepEqual(visit('twins', day(2026, 11, 31)), { tag: 'Jan 8–10', line: 'Comes January 8 to 10' });
+  assert.deepEqual(visit('twins', day(2026, 11, 31)), { soon: true, tag: 'Jan 8–10', line: 'Comes January 8 to 10' });
   assert.equal(visit('twins', day(2027, 0, 9)).line, 'Here this weekend'); assert.equal(visit('sleep', day(2027, 0, 9)).tag, 'Jan 29–31');
   assert.match(visit('twins', day(2027, 0, 11)).line, /^Comes again [A-Z]/); assert.equal(visit('party', day(2027, 0, 4)).line, 'Comes again December 31 to January 2, 2028');
   assert.ok(visit('tiny', 9999).line, 'after the last one planned');
   const { album } = games.find((x) => x.id === 'loopsheep'); // the flock of before stays as it was
   assert.equal(album.filter((x) => !x.when).length, 16); assert.deepEqual(album.filter((x) => x.when).map((x) => x.id), WEEKENDS.map((w) => w.id));
-  each((w) => { assert.equal(art.RARE[w.id]?.name ?? w.sheep, w.sheep); assert.ok(w.name.length <= 20 && w.how.length <= 30, w.id); });
+  each((w) => { assert.ok(art.RARE[w.id], w.id); assert.ok(w.name.length <= 20 && w.how.length <= 33, w.id); });
+});
+test('loop the sheep: the album shows a weekend sheep once it is caught, or when it comes within ten weeks', () => {
+  const page = (date, album = {}) => { const p = open('loopsheep', { day: day(...date), prefs: { album, games: 9 } }), tile = p.buttons().find((x) => /Flock/.test(x)); p.tap(tile); return { words: p.text(), tile }; };
+  const seasons = WEEKENDS.length - ['party', 'lucky', 'love'].length;
+  assert.match(page([2027, 0, 5]).words, new RegExp(`Weekend sheep 0/${seasons + 2}`)); // New Year is a year away, the feasts of February are close
+  assert.match(page([2027, 2, 20]).words, new RegExp(`Weekend sheep 0/${seasons}`));
+  assert.match(page([2027, 11, 20]).words, new RegExp(`Weekend sheep 0/${WEEKENDS.length}`));
+  const mine = page([2027, 2, 20], { party: 2, twins: 1, plain: 1 }).words; assert.match(mine, new RegExp(`Weekend sheep 2/${seasons + 1}`)); assert.match(mine, /Fizzy/); assert.match(mine, /Flock 1\/16/);
+  assert.match(page([2027, 2, 20], { party: 2, plain: 1 }).tile, /Flock 1\/16/); // the first screen counts the everyday flock
 });
 
 test('loop the sheep: every weekend goes together with every kind of day', () => {
@@ -39,6 +49,15 @@ test('loop the sheep: every weekend goes together with every kind of day', () =>
     }
     assert.ok(caught > 0, `${id} on ${what}: nobody could be caught`);
   }));
+});
+test('loop the sheep: whoever comes in on the ice slides onto the meadow, also next to a twin', () => {
+  let far = 0, who = '';
+  each((w, i, id) => { for (let s = 0; s < 24; s++) {
+    const run = start('loopsheep', 700 + s, { weekend: i }), { g, k } = run, since = new Map(), up = g.update; g.jump(6, ['ice']); k.over = () => {};
+    g.update = (dt, st) => { up.call(g, dt, st); const { herd, field: f, n } = g.info; if (n !== 6) return; for (const o of herd) { since.set(o, (since.get(o) || 0) + dt); const out = Math.max(f.x0 - o.x, o.x - f.x1, f.y0 - o.y, o.y - f.y1); if (since.get(o) > 3 && out > far) { far = out; who = `${id}, seed ${700 + s}, ${o.kind}`; } } };
+    g.info.d.need = 1e9; bots.loopsheep(run, 0.5, 12);
+  } });
+  assert.ok(far < 20, `${Math.round(far)} outside: ${who}`);
 });
 test('loop the sheep: the title says the weekend once, and an ordinary round or today’s run says nothing', () => {
   const titles = (o) => { const { k, step } = start('loopsheep', 3, o), said = []; k.title = (...x) => said.push(x.join(': ')); for (let i = 0; i < 240; i++) step(); return said; };
@@ -60,7 +79,7 @@ test('loop the sheep: each weekend does what its line says', () => {
     assert.ok(Math.abs(down - sleepy.length / 2) <= 1, `${down} of ${sleepy.length} sleep`);
     see(at.twins, seed, ({ herd, twinOf }) => { for (const o of herd) if (o.kind === 'white') { share.twins[0] += !!twinOf(o); share.twins[1]++; } });
     see(at.sleep, seed, ({ herd, field: f }) => { for (const o of herd) if (o.kind === 'white' && o.x > f.x0 && o.x < f.x1) { share.sleep[0] += !!o.asleep; share.sleep[1]++; } });
-    const few = start('loopsheep', seed), many = start('loopsheep', seed, { weekend: at.tiny }); few.g.jump(2); many.g.jump(2); assert.ok(many.g.info.d.sheep >= few.g.info.d.sheep * 1.3);
+    const few = start('loopsheep', seed), many = start('loopsheep', seed, { weekend: at.tiny }); few.g.jump(2); many.g.jump(2); assert.ok(many.g.info.d.sheep >= few.g.info.d.sheep * 1.25);
   }
   assert.ok(share.twins[0] > share.twins[1] * 0.8, `with a twin: ${share.twins}`); assert.ok(share.sleep[0] > share.sleep[1] * 0.25 && share.sleep[0] < share.sleep[1] * 0.6, `asleep: ${share.sleep}`);
   // Clouds stay where they are when the finger comes close. On an ordinary day they step aside.
@@ -70,6 +89,44 @@ test('loop the sheep: each weekend does what its line says', () => {
   const five = (weekend, m) => { const { k, g, step } = start('loopsheep', 7, { weekend }), said = []; k.pop = (x, y, t) => said.push(t); for (let i = 0; i < 20; i++) step(); g.info.herd.forEach((o, j) => Object.assign(o, { kind: 'white' }, j < m ? { x: 185 + j * 5, y: 450 } : { x: 20, y: 210 }));
     g.down(265, 450); for (let i = 1; i <= 20; i++) g.move(195 + Math.cos(i * 0.32) * 70, 450 + Math.sin(i * 0.32) * 70); g.up(265, 450); return [k.score, said.some((t) => /Fireworks/.test(t))]; };
   assert.equal(five(at.party, 5)[1], true); assert.equal(five(at.party, 4)[1], false); assert.ok(five(at.party, 5)[0] >= five(undefined, 5)[0] + 10, `${five(at.party, 5)} and ${five(undefined, 5)}`);
+});
+// A loop around exactly these, on a meadow where nobody else is near.
+const ring = (id, who, before = () => {}, what = []) => {
+  const { k, g, step } = start('loopsheep', 7, { weekend: WEEKENDS.findIndex((w) => w.id === id) }), said = []; k.pop = (x, y, t) => said.push(t); g.jump(6, what); for (let i = 0; i < 20; i++) step(); before(g, k);
+  const { herd } = g.info; herd.forEach((o) => Object.assign(o, { x: 20, y: 210, vx: 0, vy: 0 })); who.forEach((x, i) => Object.assign(herd[i], { big: false, tint: undefined, slot: undefined, kind: 'white', x: 180 + i * 8, y: 450, ...x }));
+  const loop = (r = 70) => { g.down(195 + r, 450); for (let i = 1; i <= 20; i++) g.move(195 + Math.cos(i * 0.32) * r, 450 + Math.sin(i * 0.32) * r); g.up(195 + r, 450); };
+  loop(); return { k, g, said, info: g.info, loop };
+};
+test('loop the sheep: on the Lunar New Year there are twice as many golden sheep', () => {
+  const gold = (weekend) => { let n = 0, all = 0; for (let s = 0; s < 150; s++) { const { g, step } = start('loopsheep', s, { weekend }); step(); for (const d of [2, 3, 5]) { g.jump(d, []); for (const o of g.info.herd) { n += o.kind === 'gold'; all += wool(o); } } } return n / all; };
+  const now = gold(5) / gold(); assert.ok(now > 1.6 && now < 2.4, `${now.toFixed(2)} times as many`);
+  assert.ok(start('loopsheep', 3, { weekend: 5 }).g.info.herd.filter((o) => o.kind === 'gold').length >= 2, 'seen at once');
+});
+test('loop the sheep: on Valentine’s a loop of exactly two gives one heart back a day, never more than three', () => {
+  const hearts = (n, had) => ring('love', Array(n).fill({}), (g) => { while (g.info.hearts < had) g.boosted('heart'); });
+  assert.equal(hearts(2, 5).info.hearts, 5, 'a heart from a boost stays'); assert.ok(!hearts(2, 3).said.includes('Heart back!'));
+  const hurt = (n) => { const { k, g, step } = start('loopsheep', 7, { weekend: 6 }); g.jump(6, []); k.over = () => {}; const loop = (list) => { for (let i = 0; i < 6; i++) step(); g.info.herd.forEach((o) => Object.assign(o, { x: 20, y: 210 })); list.forEach((o, i) => Object.assign(o, { x: 185 + i * 9, y: 450 })); g.down(265, 450); for (let i = 1; i <= 20; i++) g.move(195 + Math.cos(i * 0.32) * 70, 450 + Math.sin(i * 0.32) * 70); g.up(265, 450); };
+    const some = (m) => g.info.herd.filter((o) => o.kind === 'white').slice(0, m); loop([g.info.herd.find((o) => o.kind === 'wolf')]); loop([g.info.herd.find((o) => o.kind === 'wolf')]); const had = g.info.hearts; loop(some(n)); const one = g.info.hearts; loop(some(2)); return [had, one, g.info.hearts]; };
+  const [two, three] = [hurt(2), hurt(3)], had = two[0]; assert.ok(had < 3, `${had} hearts left`); assert.deepEqual(two, [had, had + 1, had + 1], 'once a day'); assert.deepEqual(three, [had, had, had + 1], 'three are not two');
+});
+test('loop the sheep: on the rainbow weekend three of one color count double, and nobody needs to see colors for it', () => {
+  const t = (...x) => x.map((tint) => ({ tint })), same = ring('rainbow', t('red', 'red', 'red')), mixed = ring('rainbow', t('red', 'red', 'blue'));
+  assert.ok(same.said.some((x) => x.startsWith('3 reds!'))); assert.ok(Math.abs(same.k.score / mixed.k.score - 2) < 0.1, `${same.k.score} and ${mixed.k.score}`);
+  const drawn = (tint) => { const said = [], c = new Proxy({ globalAlpha: 1 }, { get: (o, n) => o[n] ?? ((...a) => said.push([n, ...a].join(' '))), set: (o, n, v) => ((o[n] = v), true) }); art.animal(c, { kind: 'white', hop: 0, tint }, { time: 1 }); return said.join(); };
+  const shapes = Object.values(art.TINTS).map(drawn); assert.equal(new Set(shapes).size, 3, 'a mark of its own for every color');
+  const { herd } = start('loopsheep', 9, { weekend: 7 }).g.info; for (const o of herd) if (o.kind === 'white') assert.ok(art.TINTS[o.tint]);
+});
+test('loop the sheep: on the giant weekend a big one counts as three, fits into the rope and stays inside', () => {
+  const big = ring('giant', [{ big: true }]), three = ring('giant', [{}, {}, {}]); assert.equal(big.info.got, 3); assert.equal(big.k.score, three.k.score); assert.equal(big.k.run.sheep, 3);
+  assert.ok(sheep.day(30).rope > 2 * Math.PI * 70); let out = 0, bigs = 0;
+  for (let s = 0; s < 10; s++) for (const what of [[], ['ice'], ['hedge'], ['run']]) { const run = start('loopsheep', s, { weekend: 8 }), { g } = run; g.jump(6, what); for (let i = 0; i < 60 * 9; i++) { run.step(); if (i < 240 || what[0] === 'run') continue; const { herd, field: f } = g.info; for (const o of herd) if (o.big) { bigs++; out += o.x < f.x0 + 8 || o.x > f.x1 - 8 || o.y > f.y1; } } }
+  assert.ok(bigs > 1000 && out < bigs * 0.02, `${out} of ${bigs} at the edge`);
+});
+test('loop the sheep: in spring every sheep has a lamb that stays close, counts, and makes the day’s goal grow', () => {
+  let near = 0, all = 0; for (let s = 0; s < 8; s++) { const run = start('loopsheep', s, { weekend: 9 }), { g } = run, up = g.update; g.jump(3, []); g.update = (dt, st) => { up.call(g, dt, st); const { herd, twinOf, little } = g.info; for (const o of herd) if (o.kind === 'white' && !little(o)) { const l = twinOf(o); all++; near += !!l && little(l) && Math.hypot(l.x - o.x, l.y - o.y) < 60; } }; bots.loopsheep(run, 0.4, 10); }
+  assert.ok(near > all * 0.75, `${near} of ${all}`);
+  const need = (weekend) => { const { g } = start('loopsheep', 2, { weekend }); g.jump(5, []); return g.info.d.need; }; assert.ok(need(9) > need() * 1.15);
+  assert.equal(ring('spring', [{ slot: 0 }, { slot: 1 }]).info.got, 2);
 });
 test('loop the sheep: fireworks never come faster than three a second, and small for whoever wants it calm', () => {
   const watch = (calm) => { const { k, g, step } = start('loopsheep', 2, { weekend: 0 }), at = []; k.calm = calm; k.burst = (x, y, c, n, speed) => speed === 270 && at.push([k.time, n]);

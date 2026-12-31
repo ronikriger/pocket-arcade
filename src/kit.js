@@ -594,9 +594,10 @@ export function mount(game, { onExit } = {}) {
       }
       return [line, box];
     };
+    const near = guests.filter((a) => album[a.id] || a.when(dayNumber()).soon); // nobody has to look at a gap for a year
     const foot = text('foot', '', 'div'); foot.append(button('Done', home)); // the way out stays in sight
     $('.page').replaceChildren(text('', `Flock ${known()}/${flock.length}`, 'h1'), ...part(flock, known() ? 'Tap one to see where it lives' : 'Rare sheep look in now and then. Who will be your first?'),
-      ...(guests.length ? [text('', `Weekend sheep ${known(guests)}/${guests.length}`, 'h2'), ...part(guests, 'Each one looks in from Friday to Sunday, on its own weekend')] : []), gap(), foot);
+      ...(near.length ? [text('', `Weekend sheep ${known(near)}/${near.length}`, 'h2'), ...part(near, 'Each one looks in from Friday to Sunday, on its own weekend')] : []), gap(), foot);
     $('.back').hidden = true; $('.mute').hidden = true;
     show('page');
   }
