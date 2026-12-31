@@ -11,6 +11,8 @@ const face = (c, wool, skin) => { oval(c, 14, -5, 6.5, 8, skin, 0.3); oval(c, 9,
 const twin = (c, col, knot) => { dot(c, 14, -5, 7.5, '#fff'); c.translate(7, -7); face(c, '#fff', '#3a3548'); eye(c, 2.1); bow(c, 10, -16, col, knot); }; // on a neck of its own, or the two on one body look like a panda
 const eye = (c, r, col = '#fff') => { dot(c, 16, -6, r, col); dot(c, 16 + r * 0.29, -5.8, r * 0.52, '#111'); };
 
+const WOOL = [[-10, 1, 8], [-5, -7, 8], [5, -7, 8], [10, 1, 8], [1, 5, 9], [-6, 5, 8], [0, -1, 11]];
+
 // One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it, rear: what sits at its other end, bare: without the usual head, puffs: another shape of wool, with colours, shut: asleep on its feet.
 // Everything it wears gets the time and may move a little.
 export const RARE = {
@@ -52,10 +54,14 @@ export const RARE = {
   lucky: { body(c) { form(c, '#d90f2f', [2, -3], [8, 1], [2.6, 12], [-5.4, 9]); line(c, '#ffc21f', 2.2, [-5.4, 9], [2.6, 12]); line(c, '#ffc21f', 7, [3.4, -5], [6, 6, 17, 5.6]); line(c, '#d90f2f', 4.8, [4, -6], [7, 4.4, 17, 4.2]); }, head(c, t) {
     form(c, '#fff3d6', [4.6, -9], [4, -21, 14, -23], [21, -23.6, 27, -19.4], [19, -20, 14.6, -18], [10.4, -16, 11, -9]); for (const [x, y, u, v] of [[5, -13.6, 10.4, -13], [8, -19, 12, -16.4], [14.4, -22.6, 15.6, -18.6]]) line(c, '#d9ad66', 1.4, [x, y], [u, v]); lantern(c, 25.4, -20, 12, t); // hangs from the horn
   } },
+  love: { back(c, t) { const s = Math.sin(t * 1.7) * 1.4; line(c, '#ff2f7e', 2.4, [-14, 3], [-28, 9, -23, 0 + s], [-20, -7, -28, -8 + s]); }, body(c) { // tied up like a present, and the same twine makes the heart
+    for (const q of [-1.7, 1.7]) { line(c, '#ff2f7e', 1.6, [-3 + q, -14.4], [-5 + q, 0, -3 + q, 13]); line(c, '#ff2f7e', 1.6, [-17.4, -1 + q], [-4, 4 + q, 14, q]); }
+    c.beginPath(); c.moveTo(-3.5, 8.4); c.bezierCurveTo(-17, -1, -11, -12, -3.5, -5); c.bezierCurveTo(4, -12, 10, -1, -3.5, 8.4); c.closePath(); c.fillStyle = '#ffd0e2'; c.strokeStyle = '#ff2f7e'; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
+  }, head(c) { bow(c, 11, -16, '#ff2f7e', '#b3125a'); } },
+  rainbow: { wool: '#f5304d', puffs: ['#f5304d', '#ff9a2e', '#ffe14a', '#4cc764', '#3f9bff', '#9a6bff'].flatMap((col, i) => WOOL.map(([x, y, r]) => { const q = 1 - i * 0.155; return [x * q, 13 + (y - 13) * q, r * q, col]; })) }, // the same wool six times, always a little smaller
 };
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
-const WOOL = [[-10, 1, 8], [-5, -7, 8], [5, -7, 8], [10, 1, 8], [1, 5, 9], [-6, 5, 8], [0, -1, 11]];
 const HILL = [[-15, 2, 5.5], [-13.5, -6, 5.5], [-8, -12, 5.5], [0, -14.5, 5.5], [8, -12, 5.5], [13.5, -6, 5.5], [15, 2, 5.5], [-11, 7.5, 5], [-4, 8.5, 5], [4, 8.5, 5], [11, 7.5, 5], [-5, -2, 11], [5, -2, 11]]; // many small curls make the giant look big
 // The wool of the rainbow weekend. The yellow is a lemon, so that nobody takes it for gold, and the red is deeper than the ground on Mars.
 export const TINTS = { red: '#e8274f', yellow: '#fbf57a', blue: '#2f86f0' };
