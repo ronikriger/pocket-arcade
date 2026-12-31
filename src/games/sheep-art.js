@@ -60,10 +60,15 @@ export const RARE = {
     c.beginPath(); c.moveTo(-3.5, 8.4); c.bezierCurveTo(-17, -1, -11, -12, -3.5, -5); c.bezierCurveTo(4, -12, 10, -1, -3.5, 8.4); c.closePath(); c.fillStyle = '#ffd0e2'; c.strokeStyle = '#ff2f7e'; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
   }, head(c) { bow(c, 11, -16, '#ff2f7e', '#b3125a'); } },
   rainbow: { wool: '#f5304d', puffs: ['#f5304d', '#ff9a2e', '#ffe14a', '#4cc764', '#3f9bff', '#9a6bff'].flatMap((col, i) => WOOL.map(([x, y, r]) => { const q = 1 - i * 0.155; return [x * q, 13 + (y - 13) * q, r * q, col]; })) }, // the same wool six times, always a little smaller
-  giant: { big: true, frame: 1.08, puffs: HILL.map(([x, y, r]) => [x, y < 0 ? y * 0.75 : y, r]), back(c) { // a mountain on its back, and the trees up there are tiny
+  giant: { big: true, frame: 0.98, puffs: HILL.map(([x, y, r]) => [x, y < 0 ? y * 0.75 : y, r]), back(c) { // a mountain on its back, and the trees up there are tiny
     form(c, '#8c7a94', [4, -8], [10.6, -21], [17, -6]); form(c, '#a08ca6', [-15, -6], [-4, -30.4], [8, -6]); form(c, '#7d6b86', [-4, -30.4], [8, -6], [-1, -6], [-3.4, -18]);
     form(c, '#fff', [-8.8, -20], [-4, -31.4], [1.4, -20], [-1, -21.6], [-3, -18.4], [-5.6, -21.4]); form(c, '#fff', [8.2, -16.6], [10.6, -21.6], [13.4, -15.8], [11, -17]);
   }, body(c) { for (const [x, y] of [[-12, -9.4], [-8.6, -11.6], [7.4, -11.4]]) { line(c, '#5b3a1e', 1, [x, y], [x, y + 2]); form(c, '#2f8a3c', [x - 2.4, y + 0.6], [x, y - 5.4], [x + 2.4, y + 0.6]); } } },
+  spring: { head(c, t) {
+    line(c, '#8a4f1d', 2.8, [27.6, 14], [27.6, -16], [27.6, -23.6, 23.4, -23.6], [19.6, -23.6, 19.8, -19.4]); // the crook
+    form(c, '#ff8dbb', [10, 2.6], [-3, -2, 0, -13], [4, -23, 14, -20], [17, -18, 18, -14], [9.6, -12, 10, 2.6]); line(c, '#ff4f95', 3.8, [21, -15], [8.4, -14, 9.6, 2]); line(c, '#e0407f', 1.8, [9.6, 2.6], [12, 5.4, 15, 4]); const s = Math.sin(t * 1.8) * 0.8; line(c, '#e0407f', 1.8, [9.8, 3], [8, 7, 9 + s, 10.6]);
+    for (const [x, y, col, mid] of [[2.4, -14.4, '#fff', '#ffb000'], [8, -18.6, '#ffe14a', '#e0702a'], [14, -19, '#fff', '#ffb000']]) { for (let i = 0; i < 5; i++) dot(c, x + Math.cos(i * 1.257) * 2.1, y + Math.sin(i * 1.257) * 2.1, 1.7, col); dot(c, x, y, 1.4, mid); }
+  } },
 };
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
