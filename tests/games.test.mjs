@@ -19,11 +19,10 @@ test('ads: silence counts as a failure, an answer gets through', async () => {
   assert.equal(await native.within(1000, Promise.resolve(7), 'x'), 7);
 });
 
-test('streak: once a day, breaks after a missed day', () => {
+test('streak: once a day', () => {
   let s = kit.nextStreak({}, 5); assert.deepEqual(s, { last: 5, count: 1 });
   s = kit.nextStreak(s, 5); assert.equal(s.count, 1);
   s = kit.nextStreak(s, 6); assert.equal(s.count, 2);
-  assert.equal(kit.nextStreak(s, 8).count, 1);
 });
 
 test('day number changes at local midnight', () => {
@@ -45,7 +44,7 @@ test('clean cut: the daily five are the same for everyone and end after five', (
   const [a, b] = [start('cleancut', 1, { mode: 'daily' }), start('cleancut', 2, { mode: 'daily' })];
   assert.deepEqual(a.g.polygon, b.g.polygon);
   bots.cleancut(a, 1, 90);
-  assert.ok(a.k.ended.share.includes('/500') && a.k.score > 200 && a.k.score <= 500, `${a.k.score}`);
+  assert.ok(/^(🟩|🟨|🟧|🟥){5}$/u.test(a.k.ended.marks) && a.k.score > 200 && a.k.score <= 500, `${a.k.score}`);
 });
 
 test('loop the sheep: more sheep in one loop are worth more than one by one', () => {

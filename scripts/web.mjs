@@ -73,7 +73,7 @@ await Promise.all(Object.keys(DEVICES).map(async (name) => {
   await page.screenshot({ path: `shots/web-${name}-3.png` });
   await press('.over .btn:text("Send it back")'); await page.waitForTimeout(200);
   const text = await sent(v, name), link = text?.split('\n').at(-1) || '';
-  check(`${name}: the line to send`, text?.startsWith('Loop the Sheep, ') && link === `${LIVE}/sheep/?d=${today}&s=${over.score}` && text.match(/https:/g).length === 1, text);
+  check(`${name}: the line to send`, text?.startsWith('Loop the Sheep, ') && text.includes(` ${over.score.toLocaleString('en-US')} points`) && text.includes('Same run here:') && link === `${LIVE}/sheep/?d=${today}&s=${over.score}` && text.match(/https:/g).length === 1, text);
   const app = await page.evaluate(() => document.querySelector('.over a.btn')?.href || ''), says = over.words.includes('free app for iPhone');
   check(`${name}: the way to the app`, name.startsWith('iphone') ? app === 'https://apps.apple.com/app/id6851389749' && !says : !app && says, app || over.words);
   if (name === 'iphone-small') { // a link must also answer to a finger
@@ -99,10 +99,11 @@ await Promise.all([
     check('an older run says which day it is', (await page.textContent('#hello')) === 'A friend got 50 in the run of December 22. Can you beat it?', await page.textContent('#hello'));
     await press('#go'); await end(page, 40); await press('.over .btn:text("Again")'); await page.waitForFunction(() => globalThis.app.state === 'play'); await end(page, 60);
     await press('.over .btn:text("Send it back")'); check('the older run is sent as what it is', (await sent(v)).includes('December 22') && (await sent(v)).endsWith('?d=3&s=60'), await sent(v));
-    check('it takes nothing from today’s tries', JSON.stringify(await page.evaluate(() => globalThis.app.today())) === '{"score":0,"left":3}');
+    check('it takes nothing from today’s tries', await page.evaluate(() => { const t = globalThis.app.today(); return t.score === 0 && t.left === 3; }));
     await page.goto(`${HOME}/sheep/`); await page.waitForFunction(() => globalThis.app); await press('#go');
     await end(page, 30); await press('.over .btn:text("Again (2 left today)")'); await end(page, 80); await press('.over .btn:text("Again (1 left today)")'); await end(page, 20);
-    const words = await page.innerText('.over'); check('after three tries: a round of one’s own', words.includes('Play a new round') && words.includes('Challenge a friend'), words);
+    const words = await page.innerText('.over'); check('after three tries: a round of one’s own', words.includes('Play a new round') && words.includes('Challenge with your 80'), words);
+    await press('.over .btn:text("Challenge with your 80")'); check('of today’s run the best try is sent', (await sent(v)).endsWith(`?d=${today}&s=80`), await sent(v));
     await press('.over .btn:text("Play a new round")'); check('and that is a normal one', (await page.evaluate(() => globalThis.app.k.mode)) === 'main'); await end(page, 33);
     await press('.over .btn:text("Challenge a friend")'); check('its line has a link without a day', (await sent(v)).endsWith('/sheep/') && (await sent(v)).includes('33'), await sent(v));
     await page.reload(); await page.waitForFunction(() => globalThis.app); check('the next visit knows today’s best', (await page.textContent('#hello')) === 'Your best today: 80. The next run comes tomorrow.', await page.textContent('#hello'));
@@ -119,9 +120,17 @@ await Promise.all([
     check('privacy', (await page.innerText('.page')).includes('no ads') && !(await page.innerText('.page')).includes('Unity')); await page.screenshot({ path: 'shots/web-privacy.png' });
     await page.click('.page .btn:text("Done")'); await press('.back'); await page.waitForTimeout(300); check('and out of the menu to the first screen', (await state()) === 'front', await state()); await v.context.close();
   },
+  async () => { // the same way back out of a round that waits. The sheep game can't keep one yet, so here it learns to
+    const v = await visit('android'), { page, press } = v, state = () => page.evaluate(() => (document.getElementById('front').hidden ? globalThis.app.state : 'front')), back = async () => { await page.evaluate(() => history.back()); await page.waitForTimeout(400); return state(); };
+    await press('#go'); await page.evaluate(() => { const a = globalThis.app; a.g.save = () => ({ n: 1 }); a.g.load = () => {}; a.play('main'); a.k.setScore(25); }); await page.waitForTimeout(200);
+    const way = [await back(), await back(), await back()]; check('a round that waits: paused, the menu, the first screen', way.join() === 'paused,home,front', way.join());
+    await press('#go'); await page.waitForTimeout(200); check('today’s run leaves it alone', await page.evaluate(() => globalThis.app.k.mode === 'daily' && globalThis.app.today().waits));
+    await end(page, 6); await press('.over .btn:text("Again (1 left today)")'); await end(page, 7); await press('.over .btn:text("Go on with your round")');
+    check('after three tries it goes on', (await page.evaluate(() => `${globalThis.app.k.mode} ${globalThis.app.k.score}`)) === 'main 25'); check('no errors there', !v.seen.problems.length, v.seen.problems.join()); await v.context.close();
+  },
   async () => { // midnight in the middle of a run
     const w = await visit('iphone-small', '/sheep/', { at: '2026-12-31T04:59:30Z' }), p = w.page; /* 23:59:30 in New York */ await w.press('#go'); await p.clock.runFor(60000 * 0.7);
-    await p.evaluate(() => { const a = globalThis.app; a.play('daily', null, false, 11); a.k.setScore(45); a.k.over({ cause: 'Time’s up' }); }); await p.clock.runFor(3000);
+    await p.evaluate(() => { const a = globalThis.app; a.play('daily', false, false, 11); a.k.setScore(45); a.k.over({ cause: 'Time’s up' }); }); await p.clock.runFor(3000);
     await p.evaluate(() => [...document.querySelectorAll('.over .btn')].find((b) => /Challenge/.test(b.textContent)).click()); await p.waitForTimeout(100);
     check('a run from before midnight is sent with its own day', (await sent(w)).endsWith('?d=11&s=45'), await sent(w)); await w.context.close();
   },

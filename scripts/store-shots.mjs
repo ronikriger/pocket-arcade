@@ -1,6 +1,8 @@
 // Store pictures, 1320 x 2868, from the running games: node scripts/store-shots.mjs [game] [language]
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const { chromium } = createRequire('/')('playwright');
 const ring = (n, r, x, y, a0 = 0, turn = 5.6) => Array.from({ length: n }, (_, i) => [x + Math.cos(a0 + (i / n) * turn) * r, y + Math.sin(a0 + (i / n) * turn) * r * 0.86]);
@@ -22,6 +24,7 @@ const swing = (n, wait, ...how) => [`(a) => { if (${n} > 1) { a.g.jump(${n}, ${w
 const cut = (stage, then, ...how) => [`(a) => { a.g.jump(${stage}, ${what(...how)}); setTimeout(() => { const y = a.g.polygon.reduce((s, p) => s + p[1], 0) / a.g.polygon.length; (${then})(a, y); }, 420); }`, 900];
 const aim = '(a, y) => { a.g.down(70, y + 150); a.g.move(325, y - 130); }';
 const best = '(a) => { const [p, q] = a.g.aim(0.6), l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / l, uy = (q[1] - p[1]) / l, at = (195 - p[0]) * ux + (a.k.H * 0.54 - p[1]) * uy, on = (e) => [p[0] + ux * (at + e), p[1] + uy * (at + e)]; a.g.cutAt(on(-190), on(190)); }';
+const BALOO = join(dirname(createRequire(import.meta.url).resolve('@fontsource/baloo-2/package.json')), 'files');
 const SCENES = {
   loopsheep: [['Loop them all', loop(1, 118, 7)], ['Beat the UFO', saucer], ['Lightning round!', loop(4, 125, 9, 'flash')], ['16 rare sheep to find', album], ['The rope is on fire', loop(8, 100, 5, 'fire')], ['Only lightning shows the way', later(12, 2450, 96, 5, 'storm')], ['Payback for the wolves', loop(10, 100, 3, 'pay')]],
   cuddlepile: [['Everyone to the fire', pile(1, [[4, 0, 10], [3, -70, -10], [5, 62, 48], [2, 40, -52], [1, -20, -60], [0, -52, 52], [3, 0, 85]])], ['Two make a bigger one', pile(2, [[6, 0, 20], [5, -88, -20], [4, 60, -58], [2, -20, -70], [1, 88, 20], [-1, 60, 80], [0, -70, 60]])], ['Cuddle under northern lights', pile(4, [[5, 6, 10], [4, -78, 20], [3, 62, -48], [2, 0, -70], [3, 66, 56], [1, -40, 80], [0, 50, -90]], '', 'aurora')], ['Mind the penguin!', pile(5, [[6, 30, 30], [4, -80, -46], [3, 78, -70], [2, -40, 90], [1, 92, 60]], 'const p = a.g.balls.find((b) => b.t === -2) || { t: -2, vx: 0, vy: 0, a: 0, w: 0, age: 9, squash: 0, out: 0 }; Object.assign(p, { x: -62, y: 36, to: [-60, 36] }); a.g.balls.push(p);', 'penguin')], ['Help for cold nights', boost('Night 4', 'Snowballs are coming')]],
@@ -30,7 +33,17 @@ const SCENES = {
   cleancut: [['One swipe, two halves', cut(1, aim)], ['How good is your eye?', [cut(1, half)[0], 640]], ['One cut for both', [cut(3, best, 'pair')[0], 640]], ['There’s a hole in it', cut(3, aim, 'hole')], ['Sharpen your eye', boost('Two at once', 'One cut for both')]],
 };
 // The words above the pictures for other countries. The game itself speaks English, and the pictures show that.
-const WORDS = { ja: { loopsheep: ['ぐるっと囲もう', 'UFOより先に!', 'ボーナスタイム!', 'レアひつじは16匹', 'ロープが燃える!', '稲妻だけが頼り', 'オオカミに仕返し!'] } };
+const WORDS = {
+  ja: { loopsheep: ['ぐるっと囲もう', 'UFOより先に!', 'ボーナスタイム!', 'レアひつじは16匹', 'ロープが燃える!', '稲妻だけが頼り', 'オオカミに仕返し!'] },
+  'pt-BR': { loopsheep: ["Laçou, levou!", "Corre, senão o óvni leva", "Rodada relâmpago!", "16 ovelhas raras à solta", "O laço tá pegando fogo", "Só dá pra ver quando cai raio", "Dê o troco nos lobos"] },
+  'es-MX': { loopsheep: ["¡Todas al lazo!", "Gánale al ovni", "¡Ronda relámpago!", "Llena el álbum: 16 ovejas raras", "El lazo está en llamas", "Tu única luz: los rayos", "Hoy les toca a los lobos"] },
+  'ko': { loopsheep: ["빙 둘러 그리면 다 내 양", "UFO보다 한발 먼저!", "보너스 타임, 쓸어 담자!", "희귀한 양 16마리를 찾아라", "밧줄에 불이 붙었다!", "번개가 쳐야 보인다", "늑대야, 이번엔 네 차례!"] },
+  'zh-Hant': { loopsheep: ["把羊通通圈起來！", "別讓 UFO 順手牽羊", "限時雙倍！", "收集 16 隻稀有羊", "繩子著火了！", "全靠閃電照路", "大野狼，換你了！"] },
+  'vi': { loopsheep: ["Vẽ một vòng, tóm gọn cả đàn", "Cứu cừu khỏi UFO!", "Vòng thưởng: bắt thả ga!", "Săn 16 chú cừu hiếm", "Cháy dây rồi, nhanh tay lên!", "Có chớp mới thấy cừu", "Tới lượt sói bị tóm"] },
+  'he': { loopsheep: ["ציירו לולאה סביב הכבשים", "הקדימו את העב״ם", "סיבוב בזק", "אלבום של 16 כבשים נדירות", "החבל עולה באש", "רואים רק כשיש ברק", "הזאבים, תורכם"] },
+};
+const STYLE = { ko: 'word-break:keep-all;font-family:"Apple SD Gothic Neo";font-weight:800', he: 'direction:rtl;font-family:"Arial Hebrew","Arial";font-weight:800', 'zh-Hant': 'font-family:"PingFang TC";font-weight:600', vi: 'font-family:V;font-weight:800;line-height:1.12;font-size:46px' }; // where the game's own font lacks the letters
+const viet = (part) => readFileSync(`${BALOO}/baloo-2-${part}-800-normal.woff2`).toString('base64');
 const language = process.argv[3], browser = await chromium.launch();
 const ids = process.argv[2] ? [process.argv[2]] : Object.keys(SCENES);
 await Promise.all(ids.map(async (id) => {
@@ -51,8 +64,8 @@ await Promise.all(ids.map(async (id) => {
     const look = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.pa')); return { bg: c.getPropertyValue('--bg'), ink: c.getPropertyValue('--ink'), accent: c.getPropertyValue('--accent'), accentInk: c.getPropertyValue('--accentInk') }; });
     const font = await page.evaluate(() => [...document.fonts][0]?.family);
     const css = await page.evaluate(async () => { const m = document.scripts[0].textContent.match(/data:font\/woff2;base64,[A-Za-z0-9+/=]+/); return m[0]; });
-    await out.setContent(`<style>@font-face{font-family:G;src:url(${css})}*{margin:0;box-sizing:border-box}body{height:956px;overflow:hidden;background:${look.accent};color:${look.accentInk};font-family:G,"Hiragino Maru Gothic ProN",sans-serif;text-align:center${language ? ';-webkit-text-stroke:1.6px' : ''}}
-      h1{height:172px;display:grid;place-items:center;font-size:50px;line-height:1;font-weight:400;padding:14px 24px 0;text-wrap:balance}img{display:block;width:392px;margin:0 auto;border-radius:44px;border:7px solid ${look.ink}}</style><h1>${language ? WORDS[language][id][i] : words}</h1><img src="data:image/png;base64,${shot}">`);
+    await out.setContent(`<style>@font-face{font-family:G;src:url(${css})}${language === 'vi' ? ['vietnamese', 'latin'].map((x) => `@font-face{font-family:V;src:url(data:font/woff2;base64,${viet(x)});unicode-range:${x === 'latin' ? 'U+0000-00FF' : 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0309,U+1EA0-1EF9,U+20AB'}}`).join('') : ''}*{margin:0;box-sizing:border-box}body{height:956px;overflow:hidden;background:${look.accent};color:${look.accentInk};font-family:G,"Hiragino Maru Gothic ProN",sans-serif;text-align:center${language ? ';-webkit-text-stroke:1.6px' : ''}}
+      h1{height:172px;display:grid;place-items:center;font-size:50px;line-height:1;font-weight:400;padding:14px 24px 0;text-wrap:balance;${STYLE[language] || ''}}img{display:block;width:392px;margin:0 auto;border-radius:44px;border:7px solid ${look.ink}}</style><h1>${language ? WORDS[language][id][i] : words}</h1><img src="data:image/png;base64,${shot}">`);
     await out.waitForTimeout(150);
     await out.screenshot({ path: `${dir}/${i + 1}.jpg`, type: 'jpeg', quality: 88 });
   }

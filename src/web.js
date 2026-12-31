@@ -1,6 +1,6 @@
 // Loop the Sheep in the browser: /sheep/ opens today's run, /sheep/?d=11&s=1240 the run a friend had on day 11, with the score to beat.
 // The same game as in the app, without ads, reminders and rankings. Nothing is sent anywhere. scripts/site.mjs builds the page.
-import { dayNumber, mount, rng, seedOf, wakeAudio } from './kit.js';
+import { dayNumber, mount, wakeAudio } from './kit.js';
 
 export const PAGE = 'https://pocket-arcade-games.web.app/sheep/', STORE = 'https://apps.apple.com/app/id6851389749';
 
@@ -13,12 +13,6 @@ export function invited(search, today) {
 export const dateOf = (day) => new Date(Date.UTC(2026, 11, 19 + day)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 const n = (x) => x.toLocaleString('en-US');
 
-// What people send: the score, the surprises this run got to, and the link to the very same run.
-export function line(game, { score, day, stage = 0 }) {
-  if (!day) return `${game.name}\n🐑 ${n(score)}. Can you beat that?\n${PAGE}`;
-  const met = game.preview((what) => rng(seedOf(`${game.id} ${day} ${what}`))).filter((x) => x.stage <= stage).map((x) => x.icon);
-  return `${game.name}, ${dateOf(day)}\n🐑 ${n(score)}${met.length ? `  ${met.slice(0, 12).join('')}${met.length > 12 ? '…' : ''}` : ''}\nSame run for you. Can you beat it?\n${PAGE}?d=${day}&s=${score}`;
-}
 // Against the friend's score. Nothing to say in rounds of one's own.
 export function verdict(friend, { score, day, seeded }) {
   if (!friend.score || !seeded || day !== friend.day) return '';
@@ -32,6 +26,7 @@ export const place = ({ agent = '', fingers = 0, zone = '' }) => (NOT_THERE.test
 
 export function open(game) {
   const $ = (id) => document.getElementById(id), here = place({ agent: navigator.userAgent, fingers: navigator.maxTouchPoints, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  globalThis.PA_WEB = PAGE; // the address under everything people send (resultLine in src/kit.js)
   let friend = invited(location.search, dayNumber()), landing = true;
   const el = (tag, cls, words) => Object.assign(document.createElement(tag), { className: cls, textContent: words });
   const app = mount(game, {
@@ -40,17 +35,18 @@ export function open(game) {
       store: here === 'apple' ? STORE : '',
       hole: () => { const h = $('hole'); return h.offsetHeight ? { y: h.offsetTop, h: h.offsetHeight } : null; }, // where the page leaves room for the sheep
       privacy: ['Your scores, goals and settings stay in this browser. There is no account, there are no ads, and we collect nothing.', 'The page comes from Google’s Firebase Hosting. Like every web host, it sees your IP address.'],
-      line: (what) => line(game, what),
       verdict: (what) => verdict(friend, what),
-      ending(p, { score, seeded, day, left, again, button, send }) {
+      ending(p, { score, seeded, day, sent, left, again, button, send }) { // sent: the score that goes out, of today's run always the best
         const won = seeded && friend.score && day === friend.day && score > friend.score;
-        const more = button(!seeded ? 'Again' : !left ? 'Play a new round' : left < 9 ? `Again (${left} left today)` : 'Again', again, !!won), share = button(won ? 'Send it back' : 'Challenge a friend', send, !won);
+        const more = button(!seeded ? 'Again' : !left ? fresh() : left < 9 ? `Again (${left} left today)` : 'Again', again, !!won), share = button(won ? 'Send it back' : sent > score ? `Challenge with your ${n(sent)}` : 'Challenge a friend', send, !won);
         p.append(...(won ? [share, more] : [more, share]));
         if (here === 'apple') { const get = el('a', 'btn alt', 'Get the free iPhone app'); get.href = STORE; p.append(get); }
         else p.append(el('p', 'web', here === 'other' ? 'Also a free app for iPhone. Here in the browser it stays free, too.' : 'Free to play here, every day a new run.'));
       },
     },
   });
+
+  const fresh = () => (app.today().waits ? 'Go on with your round' : 'Play a new round'); // when today's tries are used
 
   // The page in front of the game: who sent you, one big button, and below it what this is.
   function front() {
@@ -60,14 +56,14 @@ export function open(game) {
   function words() {
     const today = dayNumber(), old = friend.day !== today, { score, left } = app.today();
     $('hello').textContent = friend.score ? `A friend got ${n(friend.score)} ${old ? `in the run of ${dateOf(friend.day)}` : 'in this run'}. Can you beat it?` : old ? `This is the run of ${dateOf(friend.day)}.` : left ? 'Everybody gets the same sheep today. How many can you catch?' : `Your best today: ${n(score)}. The next run comes tomorrow.`;
-    $('go').textContent = old || left ? 'Play' : 'Play a new round';
+    $('go').textContent = old || left ? 'Play' : fresh();
     $('small').textContent = !old && left && left < 3 ? `Your best today: ${n(score)}. ${left === 1 ? 'One try' : 'Two tries'} left.` : 'Free. No sign-up, no ads.';
   }
   $('go').addEventListener('click', () => {
     wakeAudio(); landing = false;
     document.body.classList.remove('front'); $('front').hidden = true;
     if (!history.state?.playing) history.pushState({ playing: true }, '');
-    app.play('daily', null, false, friend.day);
+    app.play('daily', false, false, friend.day);
   });
   // The way back of an Android phone is a swipe from the edge, and that happens while drawing. So it only stops the time, the next one ends the round, and then it leads out.
   addEventListener('popstate', () => {

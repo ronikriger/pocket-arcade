@@ -6,7 +6,13 @@ const oval = (c, x, y, w, h, col, turn = 0) => { c.fillStyle = col; c.beginPath(
 const line = (c, col, width, ...points) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); points.forEach((p, i) => (i ? (p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p)) : c.moveTo(...p))); c.stroke(); };
 const form = (c, col, ...points) => { c.fillStyle = col; c.beginPath(); points.forEach((p, i) => (i ? (p.length > 2 ? c.quadraticCurveTo(...p) : c.lineTo(...p)) : c.moveTo(...p))); c.fill(); };
 
-// One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it.
+const bow = (c, x, y, col, knot) => { oval(c, x - 4, y - 1, 4.4, 3, col, 0.3); oval(c, x + 4, y - 1, 4.4, 3, col, -0.3); dot(c, x, y, 2, knot); };
+const face = (c, wool, skin) => { oval(c, 14, -5, 6.5, 8, skin, 0.3); oval(c, 9, -9, 5, 2.6, skin, 0.5); dot(c, 11, -12, 4.5, wool); };
+const twin = (c, col, knot) => { dot(c, 14, -5, 7.5, '#fff'); c.translate(7, -7); face(c, '#fff', '#3a3548'); eye(c, 2.1); bow(c, 10, -16, col, knot); }; // on a neck of its own, or the two on one body look like a panda
+const eye = (c, r, col = '#fff') => { dot(c, 16, -6, r, col); dot(c, 16 + r * 0.29, -5.8, r * 0.52, '#111'); };
+
+// One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it, rear: what sits at its other end, bare: without the usual head, puffs: another shape of wool, with colours, shut: asleep on its feet.
+// Everything it wears gets the time and may move a little.
 export const RARE = {
   plain: { head(c) { for (const [x, y, col] of [[5, -14, '#ff7eb6'], [11, -17, '#fff'], [17, -14, '#ffb347']]) { for (let i = 0; i < 5; i++) dot(c, x + Math.cos(i * 1.257) * 2.5, y + Math.sin(i * 1.257) * 2.5, 2.1, col); dot(c, x, y, 1.6, '#ffd23f'); } } },
   black: { body(c) { for (const x of [-11, -4, 3]) line(c, '#2b2633', 3.6, [x, -11], [x - 5, 0, x + 1, 10]); }, head(c) { line(c, '#fff', 2, [11, -4], [16, -1]); } },
@@ -24,13 +30,36 @@ export const RARE = {
   exact: { skin: '#cfc6e6', back(c) { form(c, '#15121f', [10, -13], [-14, -14, -20, 13], [-13, 9, -9, 14], [-4, 9, 8, 12]); }, head(c) { form(c, '#c9102e', [4, 2], [1, -12], [8, -7], [9, 2]); form(c, '#15121f', [6, -9], [7, -18, 14, -16], [20, -15, 20, -10], [16, -12], [14.5, -8], [12, -12]); form(c, '#fff', [15.2, 1.4], [16.4, 5.2], [17.4, 1.4]); form(c, '#fff', [18, 0.8], [19.2, 4.6], [20.2, 0.2]); } },
   flash: { back(c) { for (const [x, y, a] of [[-24, -13, 0.2], [-27, 2, -0.2]]) { c.save(); c.translate(x, y); c.rotate(a); dot(c, -1.5, 4, 2.4, '#ff3d8b'); line(c, '#ff3d8b', 1.8, [0.6, 4], [0.6, -4], [4, -3]); c.restore(); } }, head(c) { line(c, '#ff3d8b', 3.4, [8, -8], [8, -22, 17, -18]); oval(c, 8, -7, 4, 5.4, '#ff3d8b'); oval(c, 8, -7, 1.9, 3, '#ffb3d1'); c.fillStyle = '#15121f'; c.beginPath(); c.roundRect(12.5, -9.6, 11, 5.6, 2.4); c.fill(); line(c, '#8fd3ff', 1.5, [15, -8], [17, -6.4]); } },
   gold: { wool: '#ffd23f', body(c) { for (const [x, y] of [[-9, -6], [3, -8], [-2, 4], [9, 4]]) { form(c, '#fff', [x, y - 3], [x + 1, y - 1], [x + 3, y], [x + 1, y + 1], [x, y + 3], [x - 1, y + 1], [x - 3, y], [x - 1, y - 1]); } }, head(c) { form(c, '#ffb000', [4, -11], [2, -23], [8, -17], [12, -26], [16, -17], [23, -22], [20, -11]); for (const [x, y, col] of [[8, -13.6, '#e0123c'], [12.4, -14.2, '#2f6fd6'], [17, -13.6, '#1b9e55']]) dot(c, x, y, 1.7, col); } },
+  // From here on the ones that only come on a certain weekend (src/weekend.js).
+  party: { body(c) { for (const [x, y, a, col] of [[-12, -4, 0.5, '#ff3d8b'], [-5, -10, -0.6, '#2f86f0'], [-6, 0, 1, '#1fb58f'], [2, -5, 0.2, '#ffb000'], [-13, 4, -0.4, '#7a5cff'], [3, 5, 0.8, '#ff3d8b']]) line(c, col, 2.3, [x, y], [x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6]); }, head(c, t) {
+    form(c, '#7a3ff0', [4, -10], [11, -29], [21, -12], [12, -8.6, 4, -10]); line(c, '#ffd23f', 2.8, [6.9, -16], [13, -14.6, 17.6, -17.4]); line(c, '#ffd23f', 2.4, [9.2, -22.2], [12, -21.6, 14.4, -22.6]); dot(c, 11, -28, 3.2, '#ff3d8b');
+    form(c, '#fff', [21, -5], [30.8, -5], [29.2, 9], [22.6, 9]); form(c, '#ffc928', [22.2, -1.4], [29.6, -1.4], [28.4, 7.8], [23.4, 7.8]); line(c, '#ff3d8b', 2, [25.4, 5], [27, -8], [29.6, -10]); for (const q of [0, 0.5]) { const u = (t * 0.7 + q) % 1; dot(c, 24.4 + q * 5, 6.4 - u * 6.4, 1, '#fff'); }
+  } },
+  twins: { bare: true, rear(c) { c.scale(-1, 1); twin(c, '#2f86f0', '#1b57a8'); }, head(c) { twin(c, '#ff3d8b', '#b3125a'); } },
+  tiny: { size: 0.6, head(c) {
+    line(c, '#7d4a1c', 7, [27, 6], [38, 19]); dot(c, 17, -8, 20, '#2f6fd6'); dot(c, 17, -8, 16, '#e4f6ff'); // the glass, and behind it the same face, but three times as big
+    c.save(); c.beginPath(); c.arc(17, -8, 16, 0, TAU); c.clip(); dot(c, 3, -14, 12, '#fff'); oval(c, 18, -4, 13, 16, '#3a3548', 0.3); dot(c, 13, -21, 9, '#fff'); dot(c, 22, -6, 6, '#fff'); dot(c, 23.6, -5.4, 3.3, '#111'); dot(c, 25, -7.2, 1.2, '#fff'); c.restore();
+    line(c, 'rgba(255,255,255,.95)', 2.6, [5, -12], [7, -18, 12, -20]);
+  } },
+  cloud: { bare: true, puffs: [...[-16, -8, 0, 8, 16].map((x) => [x, 2, 5.4, '#8fb8ea']), ...[-15, -5, 5, 15].map((x) => [x, -2, 6.4, '#cfe4ff']), [-9, -9, 9, '#cfe4ff'], [4, -12, 11, '#cfe4ff'], [15, -6, 7.5, '#cfe4ff'], [-9, -10, 7.4], [4, -13.4, 9], [14, -6.6, 6.4], [-15, -3.6, 4.6], [3, -6, 7]],
+    back(c, t) { const y = 3 + ((t * 0.55 + 0.45) % 1) * 4.6; form(c, '#1f7fe0', [0, y], [4, y + 6, 0, 6.6 + y], [-4, y + 6, 0, y]); },
+    head(c) { for (const x of [8.4, 16.4]) { dot(c, x, -8, 2.3, '#2b2f55'); dot(c, x + 0.8, -8.8, 0.8, '#fff'); } line(c, '#2b2f55', 1.6, [10.6, -5], [12.4, -3.2, 14.2, -5]); oval(c, 5.2, -4.4, 2.3, 1.5, '#ff9ec4'); oval(c, 18.8, -4.4, 2, 1.5, '#ff9ec4'); } },
+  sleep: { shut: true, head(c, t) {
+    c.fillStyle = '#ff8dbb'; for (const x of [8.4, 28.4]) for (const y of [1.6, 13]) { c.beginPath(); c.arc(x, y, 2, 0, TAU); c.fill(); } c.beginPath(); c.roundRect(7.8, 1, 21.2, 12.6, 5); c.fill(); for (const x of [13.4, 18.4, 23.4]) line(c, '#ffd9e8', 1.6, [x, 3.6], [x + 1, 7.4, x, 11]); // the pillow under its chin
+    const s = Math.sin(t * 1.6) * 1.2; form(c, '#2f6fd6', [21, -10.6], [22, -23, 11, -25], [-6, -26, -15 + s, -10], [-10.6 + s, -9], [-4, -18, 3.6, -10.6]); // the cap hangs down behind
+    line(c, '#fff', 3.8, [4.2, -10.6], [12, -14, 21, -11.2]); for (const [x, y] of [[9.6, -17], [16, -17], [10.4, -22.6], [3.4, -19.4], [-3.4, -19.8]]) dot(c, x, y, 1.2, '#ffd23f'); dot(c, -13 + s, -8.6, 4, '#ffd23f');
+  } },
 };
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
 const WOOL = [[-10, 1, 8], [-5, -7, 8], [5, -7, 8], [10, 1, 8], [1, 5, 9], [-6, 5, 8], [0, -1, 11]];
+const HILL = [[-15, 2, 5.5], [-13.5, -6, 5.5], [-8, -12, 5.5], [0, -14.5, 5.5], [8, -12, 5.5], [13.5, -6, 5.5], [15, 2, 5.5], [-11, 7.5, 5], [-4, 8.5, 5], [4, 8.5, 5], [11, 7.5, 5], [-5, -2, 11], [5, -2, 11]]; // many small curls make the giant look big
+// The wool of the rainbow weekend. The yellow is a lemon, so that nobody takes it for gold, and the red is deeper than the ground on Mars.
+export const TINTS = { red: '#e8274f', yellow: '#fbf57a', blue: '#2f86f0' };
 
 // Draws one animal around 0,0. The body stays round; the head (and the tail) wander over to the other side when it turns (o.look).
-// o: { kind, hop, look, face, id }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice) }
+// o: { kind, hop, look, face, id, bold }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice) }
+// Any sheep may also be o.asleep, a o.lamb or o.big (twice as wide, the feet stay where they are), and a white one can have a o.tint for its wool.
 export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) {
   const look = o.look ?? 1, side = o.face || 1, step = slides ? 0 : Math.sin(o.hop);
   const part = (x, draw) => { c.save(); c.translate(x * look, 0); c.scale(side * Math.max(0.6, Math.abs(look)), 1); c.translate(-x, 0); draw(); c.restore(); };
@@ -56,22 +85,36 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
     return;
   }
   const rare = o.kind === 'rare' ? RARE[o.id] || RARE.plain : null, fake = o.kind === 'fake', slip = fake && (time * 0.42 + (o.bold || 0)) % 1 < 0.24; // every now and then the wolf looks out
-  const wool = rare?.wool || (o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : '#ffffff'), skin = rare?.skin || (o.kind === 'black' ? '#d9cfe0' : '#3a3548'), w = step * 3;
-  if (rare?.back) part(0, () => rare.back(c));
+  const wool = rare?.wool || (o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : o.tint || '#ffffff'), skin = rare?.skin || (o.kind === 'black' ? '#d9cfe0' : '#3a3548'), w = step * 3;
+  const { asleep, lamb, big } = o, size = lamb ? 0.68 : big ? 1.9 : rare?.size || 1;
+  c.save(); if (size !== 1) { c.translate(0, 14); c.scale(size, size); c.translate(0, -14); }
+  if (asleep) { const deep = Math.sin(time * 1.9 + (o.bold || 0)) * 0.025; c.translate(0, 15); c.scale(1.06 - deep, 0.84 + deep); c.translate(0, -15); } // lies flat and breathes
+  if (rare?.back) part(0, () => rare.back(c, time));
   if (fake) part(-15, () => { line(c, '#4b5068', 7, [-13, 2], [-24, 3, -26, -9]); line(c, '#8b90a8', 3, [-24.6, -4], [-26, -9]); }); // the tail that gives it away
-  if (slides) { legs(c, skin, 0, 12); line(c, skin, 3.4, [-9, 7], [-16, 10]); line(c, skin, 3.4, [9, 7], [16, 10]); } else legs(c, fake ? '#4b5068' : skin, w);
+  if (asleep) part(0, () => { oval(c, 15, 13, 5, 2.4, skin); oval(c, -11, 13.4, 4, 2, skin); }); else if (big) { c.strokeStyle = skin; c.lineWidth = 4.4; c.lineCap = 'round'; c.beginPath(); for (const [x, q] of [[-10, w], [-4, -w], [4, w], [10, -w]]) { c.moveTo(x, 10); c.lineTo(x + q * 0.4, 13); } c.stroke(); }
+  else if (slides) { legs(c, skin, 0, 12); line(c, skin, 3.4, [-9, 7], [-16, 10]); line(c, skin, 3.4, [9, 7], [16, 10]); } else legs(c, fake ? '#4b5068' : skin, w);
   if (rare?.boots) for (const x of [-7 + w, 7 - w]) { c.fillStyle = rare.boots; c.beginPath(); c.roundRect(x - 2.6, 10, 6.4, 5, 1.8); c.fill(); }
-  for (const [x, y, r] of WOOL) dot(c, x, y, r, wool);
-  oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : 'rgba(70,90,150,.15)');
-  if (rare?.body) part(0, () => rare.body(c));
+  for (const [x, y, r, col] of big ? HILL : rare?.puffs || WOOL) dot(c, x, y, r, col || wool);
+  if (!rare?.puffs) oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
+  if (rare?.rear) part(-14, () => rare.rear(c, time));
+  if (rare?.body) part(0, () => rare.body(c, time));
   part(14, () => {
+    if (asleep) { c.translate(16, 5); c.rotate(0.3); c.translate(-14, 5); } // the chin on its feet
+    if (lamb || big) { const q = lamb ? 1.36 : 0.66; c.translate(big ? 17 : 13, big ? -3 : -6); c.scale(q, q); c.translate(-14, 5); }
     if (slip) { wolfHead('#4b5068'); for (const [x, y] of [[6, -11], [9, -2], [5, -6]]) dot(c, x, y, 5, wool); line(c, '#ff6f7d', 2.6, [24, -1], [25, 3]); return; }
-    oval(c, 14, -5, 6.5, 8, skin, 0.3); if (fake) form(c, '#4b5068', [7, -11], [7, -21], [13, -14]); else oval(c, 9, -9, 5, 2.6, skin, 0.5);
-    dot(c, 11, -12, 4.5, wool);
-    if (o.id !== 'night') { dot(c, 16, -6, 2.1, fake ? '#ffe14a' : '#fff'); dot(c, 16.6, -5.8, 1.1, '#111'); }
-    rare?.head?.(c);
+    if (rare?.bare) { rare.head(c, time); return; }
+    if (fake) { oval(c, 14, -5, 6.5, 8, skin, 0.3); form(c, '#4b5068', [7, -11], [7, -21], [13, -14]); dot(c, 11, -12, 4.5, wool); } else face(c, wool, skin);
+    if (asleep || rare?.shut) line(c, o.kind === 'black' ? '#3a3548' : fake ? '#ffe14a' : '#fff', 1.7, [13.4, -5.6], [16, -2.6, 18.6, -5.4]);
+    else if (lamb) { dot(c, 16, -5.6, 2.9, fake ? '#ffe14a' : '#fff'); dot(c, 16.7, -5.3, 1.8, '#111'); dot(c, 17.3, -6.1, 0.7, '#fff'); }
+    else if (o.id !== 'night') eye(c, 2.1, fake ? '#ffe14a' : '#fff');
+    rare?.head?.(c, time);
   });
   if (o.kind === 'gold' || o.id === 'gold') { const was = c.globalAlpha; c.globalAlpha = was * (0.5 + Math.sin(time * 10) * 0.4); dot(c, -8, -10, 2.4, '#fff'); dot(c, 4, 2, 1.8, '#fff'); c.globalAlpha = was; }
+  c.restore();
+  const z = (time * 0.3 + (o.bold || 0)) % 1; if ((asleep || rare?.shut) && z < 0.6) { // a small z rises now and then
+    const was = c.globalAlpha, q = 2 + z * 3.4, x = look * 20 + Math.sin(z * 9) * 2, y = (big ? -20 : rare ? -13 : -6) - z * 26, Z = [[x - q, y - q], [x + q, y - q], [x - q, y + q], [x + q, y + q]];
+    c.globalAlpha = was * Math.min(1, z * 9, (0.6 - z) * 5); line(c, '#fff', 4.4, ...Z); line(c, '#4a2f7d', 2, ...Z); c.globalAlpha = was;
+  }
 }
 
 // The one who takes sheep home. x,y: the saucer, down: how far it is to the ground, beam: 0 to 1.

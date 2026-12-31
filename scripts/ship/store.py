@@ -16,6 +16,8 @@
     store.py withdraw       take back a version that still waits for review, to put a newer build in; it queues again
     store.py event          the App Store event in store/event.json, as a draft
     store.py event_submit   send that event to App Review, once the version that has it is out
+    store.py nominate       the suggestion to Apple's editors in nomination.json, as a draft; once sent, only what can still change
+    store.py nominate-send  send that draft, if it is what the file says. UPLOAD=dry: only these two just say what they would do
     store.py creative       upload the page header and search picture (store/creative) and send them to review
     store.py place          put those pictures on the live page, once approved
 
@@ -23,6 +25,7 @@ Every step can be run again: it only changes what is different. GAME says which 
 live in store/<game>/listing.json and products.json, its pictures in store/<game>/screenshots/<locale>/.
 Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 in the environment. Never prints them.
 """
+import datetime
 import hashlib
 import json
 import os
@@ -37,6 +40,7 @@ import requests
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GAME = os.environ.get("GAME", "")
 STORE = ROOT / "store" / GAME
+DRY = os.environ.get("UPLOAD") == "dry"  # only nominate and nominate-send ask
 API = "https://api.appstoreconnect.apple.com"
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY", "READY_FOR_REVIEW"}
 DRAFT = EDITABLE | {"READY_TO_SUBMIT", "MISSING_METADATA", None}  # the same for things you sell
@@ -44,6 +48,7 @@ LIMITS = {
     "listing.json": {"name": 30, "subtitle": 30, "keywords": 100, "promotionalText": 170},
     "products.json": {"name": 30, "description": 45},
     "event.json": {"name": 30, "shortDescription": 50, "longDescription": 120},
+    "nomination.json": {"name": 60, "description": 1000, "notes": 500},
 }
 
 
@@ -62,7 +67,8 @@ def token(cache={}, fresh=False):
     return cache["jwt"]
 
 
-def call(method, path, body=None, ok_missing=False, **params):
+def call(method, path, body=None, ok_missing=False, once=False, **params):
+    """once: no second try after a 500, because Apple may have done it all the same, and then there would be two."""
     url, refused = path if path.startswith("http") else API + path, 0
     for attempt in range(6):
         r = requests.request(method, url, json=body, params=params or None, timeout=90,
@@ -71,7 +77,7 @@ def call(method, path, body=None, ok_missing=False, **params):
             refused += 1
             time.sleep(5 * refused)
             continue
-        if r.status_code in (429, 500, 502, 503, 504):
+        if r.status_code == 429 or r.status_code in (500, 502, 503, 504) and not once:
             time.sleep(5 * (attempt + 1))
             continue
         break
@@ -157,7 +163,7 @@ def plan_of(name):
             for inner in value:
                 read(where, inner)
         elif isinstance(value, str):
-            most = LIMITS[name].get(where[-1], 4000) if {"locales", "texts", "pages"} & set(where) else 4000
+            most = LIMITS[name].get(where[-1], 4000) if name == "nomination.json" or {"locales", "texts", "pages"} & set(where) else 4000
             if len(value) > most:
                 wrong.append(f"{' > '.join(where)}: {len(value)} characters, Apple takes {most}")
             if re.search(r"\[.+?\]", value):
@@ -783,9 +789,101 @@ def event_submit():
     print("event sent to App Review")
 
 
+# --- the suggestion to Apple's editors -------------------------------------------
+
+LINKS = {"relatedApps": "apps", "supportedTerritories": "territories"}
+WHOLE = {"include": ",".join(LINKS), "limit[relatedApps]": 50, "limit[supportedTerritories]": 200}  # without limits Apple may leave some out
+
+
+def plain(value):
+    """For comparing: Apple may write dates in its own time zone and lists in its own order, and leave out what is false."""
+    if isinstance(value, list):
+        return sorted(str(v).upper() for v in value)  # Apple turns en-US into EN-US
+    if isinstance(value, str) and re.match(r"\d{4}-\d\d-\d\dT", value):
+        return datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return value.replace("\r\n", "\n").strip() if isinstance(value, str) else value or None
+
+
+def differing(have, wanted):
+    return [k for k in wanted if plain(have.get(k)) != plain(wanted[k])]
+
+
+def flat(item):
+    links = item.get("relationships") or {}
+    return {**item["attributes"], "id": item["id"], **{k: [x["id"] for x in (links.get(k) or {}).get("data") or []] for k in LINKS}}
+
+
+def nomination_body(fields, **id):
+    parts = {"attributes": {k: v for k, v in fields.items() if k not in LINKS},
+             "relationships": {k: {"data": [{"type": LINKS[k], "id": i} for i in v]} for k, v in fields.items() if k in LINKS}}
+    return {"data": {"type": "nominations", **id, **{k: v for k, v in parts.items() if v}}}
+
+
+def nomination():
+    """The app, what the file wants, and what Apple has under that name, or None. Stops where a second suggestion could come from."""
+    app, plan = the_app(), plan_of("nomination.json")
+    places = plan.pop("territories")
+    there = [flat(n) for state in ("DRAFT", "SUBMITTED", "ARCHIVED") for n in every("/v1/nominations", **WHOLE, **{"filter[relatedApps]": app["id"], "filter[state]": state})]  # Apple takes one state at a time
+    ours = [n for n in there if plain(n.get("name")) == plain(plan["name"])]
+    have = min(ours, key=lambda n: ["SUBMITTED", "ARCHIVED", "DRAFT"].index(n["state"]), default=None)  # what went out counts before a draft
+    others = [f"{n['state']} for {(n.get('publishStartDate') or 'no date')[:10]}" for n in there if n["state"] != "ARCHIVED"]
+    if have and have["state"] == "ARCHIVED":
+        raise SystemExit("Nothing changed: this suggestion is in the archive at Apple. Bring it back or delete it in App Store Connect first.")
+    if others and not have:
+        raise SystemExit(f"Nothing changed: Apple has a suggestion for this app under another name ({', '.join(others)}). Rename or delete it in App Store Connect first.")
+    return app, {**plan, "relatedApps": [app["id"]], "supportedTerritories": places}, have
+
+
+def nomination_now(app, wanted, id):
+    """Reads back what Apple has. The log is public, so of a text that differs only the field is named: somebody may have typed an address there."""
+    have = flat(call("GET", f"/v1/nominations/{id}", **WHOLE)["data"]) if id else {**wanted, "state": "NOT AT APPLE YET"}
+    apps = [app["attributes"]["name"] if i == app["id"] else i for i in have["relatedApps"]]
+    print(f"nomination {have['state']}, {have['type']}: {have['name']}")
+    print(f"nomination from {have['publishStartDate']} to {have.get('publishEndDate')}, {len(have['supportedTerritories'])} countries, for", *apps)
+    if id:
+        new = differing(have, wanted)
+        if "locales" in new:
+            print("nomination languages at Apple:", *(have.get("locales") or ["none"]))
+        print("nomination", "differs from the file: " + ", ".join(new) if new else "texts and all other fields are the same as in the file")
+    return have["state"]
+
+
+def nominate():
+    app, wanted, have = nomination()
+    if not have:
+        print("nomination", "would become a new draft" if DRY else "is new at Apple, making the draft")
+        return nomination_now(app, wanted, None if DRY else call("POST", "/v1/nominations", nomination_body({**wanted, "submitted": False}), once=True)["data"]["id"])
+    new = differing(have, wanted)
+    if have["state"] == "SUBMITTED":
+        fixed = [k for k in new if k in ("type", "relatedApps")]  # Apple takes everything else also after it was sent
+        new = [k for k in new if k not in fixed]
+        print("nomination was already sent on", have.get("submittedDate"), *(["and keeps its", ", ".join(fixed)] if fixed else []))
+    print("nomination", "would change:" if DRY else "changes:", ", ".join(new) or "nothing")
+    if new and not DRY:
+        call("PATCH", f"/v1/nominations/{have['id']}", nomination_body({**{k: wanted[k] for k in new}, "submitted": have["state"] == "SUBMITTED"}, id=have["id"]))  # Apple wants to hear with every change whether it is sent; this step never sends
+    nomination_now(app, wanted, have["id"])
+
+
+def nominate_send():
+    app, wanted, have = nomination()
+    if have and have["state"] == "SUBMITTED":
+        print("nomination was already sent on", have.get("submittedDate"), "so there is nothing to do")
+        return nomination_now(app, wanted, have["id"])
+    new = differing(have, wanted) if have else []
+    wrong = "there is no draft" if not have else "the draft is not what the file says: " + ", ".join(new) if new else ""
+    if wrong and not DRY:
+        raise SystemExit(f"Nothing sent: {wrong}. The step nominate comes first.")
+    print("nomination", f"would not be sent, {wrong}" if wrong else "would be sent" if DRY else "goes to Apple's editors")
+    if not DRY:
+        call("PATCH", f"/v1/nominations/{have['id']}", nomination_body({"submitted": True}, id=have["id"]))
+    state = nomination_now(app, wanted, have and have["id"])
+    if state != "SUBMITTED" and not DRY:
+        raise SystemExit(f"nomination: Apple took it, but still calls it {state}. Run nominate-send again to see whether it went out.")
+
+
 if __name__ == "__main__":
-    steps = {f.__name__: f for f in (check, overview, register, leaderboards, products, listing, contact, countries, setup, attach, testflight, submit, unlock, withdraw, event, event_submit, creative, place)}
-    chosen = sys.argv[1:] or ["check"]
+    steps = {f.__name__: f for f in (check, overview, register, leaderboards, products, listing, contact, countries, setup, attach, testflight, submit, unlock, withdraw, event, event_submit, nominate, nominate_send, creative, place)}
+    chosen = [s.replace("-", "_") for s in sys.argv[1:]] or ["check"]
     if any(s not in steps for s in chosen):
         raise SystemExit(__doc__)
     for s in chosen:

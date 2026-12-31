@@ -1,6 +1,6 @@
 // Dangle: a spider swings from lantern to lantern. Hold to hang on, let go to fly. Every twelve lanterns a new place with a danger of its own.
 import font from '@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2';
-import { TAU, W, clamp } from '../kit.js';
+import { TAU, W, clamp, fine, must } from '../kit.js';
 import { deck, listed } from '../deck.js';
 
 const G = 1150, REACH = 330;
@@ -26,10 +26,11 @@ export const PLACES = {
 export const ORDER = Object.keys(PLACES).slice(1); // as somebody new meets them
 const NOT = [['bob', 'spin'], ['dark', 'blink'], ['moon', 'wind'], ['blue', 'bob'], ['blue', 'spin'], ['blue', 'blink']]; // together they'd be a matter of luck
 export const fits = (a, b) => a !== b && !NOT.some((x) => x.includes(a) && x.includes(b));
+const place = (has, n) => { const [a, b] = has.map((x) => PLACES[x]); return b ? { name: `Night ${n + 1}`, line: `${a.word[0].toUpperCase()}${a.word.slice(1)} and ${b.word}`, has, sky: a.sky } : { ...(a || PLACES.home), has }; };
 // The way of one round, anew every time. Whoever is new gets to know the rooftops first. It has no end: `to(n)` deals on when somebody gets there.
 export function journey(r, met = ORDER, fromHome = false) {
-  const next = deck(r, ORDER, met, fits), road = fromHome ? [{ ...PLACES.home, has: [] }] : [];
-  road.to = (n) => { while (road.length <= n) { const has = next(), [a, b] = has.map((x) => PLACES[x]); road.push(b ? { name: `Night ${road.length + 1}`, line: `${a.word[0].toUpperCase()}${a.word.slice(1)} and ${b.word}`, has, sky: a.sky } : { ...a, has }); } return road[n]; };
+  const next = deck(r, ORDER, met, fits), road = fromHome ? [place([])] : [];
+  road.to = (n) => { while (road.length <= n) road.push(place(next(), road.length)); return road[n]; };
   road.to(89); return road;
 }
 export const usual = journey(() => 0.5, [], true);
@@ -40,6 +41,7 @@ export default {
   theme: { bg: '#1b1440', ink: '#fff4dc', accent: '#ffc44d', accentInk: '#3a1c4a', edge: '#c77d1d', r: '999px', veil: 'rgba(20,12,48,.74)' },
   par: 60,
   unit: 'stage',
+  icon: '🕷️', surprises: PLACES,
   preview: (dice) => listed(journey(dice('places')).map((x) => x.has), PLACES, 1),
   goals: [
     { stat: 'lamps', total: true, text: 'Pass {n} lanterns', steps: [20, 80, 200, 400, 800] },
@@ -130,6 +132,21 @@ export default {
         l.burn = 0; p = { x: l.x - 125, y: l.y + 150, vx: 160, vy: 0 }; cam = p.x - 110; rope = null; early = 0; waiting = true; trail = []; flight = 0; stun = combo = owed = 0; nets = Math.max(nets, 1); bats = bats.filter((b) => Math.abs(b.x - p.x) > 260); // a second chance has to be one: with a net
       },
       boosted(id) { if (id === 'net') nets++; if (id === 'burn') for (const l of lamps) l.life *= 1.2; waiting = true; },
+      // In the air: whoever leaves has let go. The spider waits there for the next touch, as after a pause.
+      save: () => ({
+        area: area.map(fine), p: [p.x, p.y, p.vx, p.vy].map(fine), cam: fine(cam), passed, flight, time: fine(time), combo, owed, sharp, nets, why, air: [wind, gust, sea, dark, lunar, flip, stun].map(fine),
+        lamps: lamps.map((l) => [...[l.x, l.y, l.x0, l.y0, l.bob, l.spin, l.i, l.lit, l.burn, l.life, l.fly || 0].map(fine), ...[l.blink, l.rise, l.blue, l.off, l.done].map(Boolean)]),
+        flies: flies.map((f) => [fine(f.x), fine(f.y)]), bats: bats.map((b) => [b.x, b.y0, b.y, b.s].map(fine)), road: road.slice(stage, stage + 40).map((q) => q.has),
+      }),
+      load(d) {
+        const all = (list, n) => Array.from({ length: n }, (_, i) => must(list[i]));
+        passed = Math.max(0, Math.floor(must(d.passed))); stage = Math.floor(passed / SPAN); road.to(stage); d.road.forEach((has, i) => { road[stage + i] = place(has.filter((x) => PLACES[x]?.word), stage + i); }); here = road.to(stage).has;
+        const [x, y, vx, vy] = all(d.p, 4); p = { x, y, vx, vy }; cam = must(d.cam); [wind, gust, sea, dark, lunar, flip, stun] = all(d.air, 7); if (Math.abs(x - cam) > 2 * W) throw new Error('nowhere near');
+        flight = must(d.flight); time = must(d.time); combo = must(d.combo); owed = must(d.owed); sharp = must(d.sharp); nets = must(d.nets); why = String(d.why || ''); offered = false; rope = null; early = 0; trail = [];
+        lamps = d.lamps.map((l) => { const [lx, ly, x0, y0, bob, spin, i, lit, burn, life, fly] = all(l, 11), [blink, rise, blue, off, done] = l.slice(11).map(Boolean); return { x: lx, y: ly, x0, y0, bob, spin, i: Math.max(0, i), lit, burn, life, fly, blink, rise, blue, off, done }; }); if (!lamps.length) throw new Error('no lanterns');
+        flies = d.flies.map((f) => { const [fx, fy] = all(f, 2); return { x: fx, y: fy }; }); bats = d.bats.map((b) => { const [bx, y0, by, s] = all(b, 4); return { x: bx, y0, y: by, s }; });
+        area = all(d.area, 2); if (area[1] - area[0] < 100) throw new Error('no room'); api.resize(); waiting = true; where(); // the screen may have another shape by now
+      },
       resumed() { waiting = true; }, // or whoever comes back from a call falls at once
       resize() { // an iPad's window or a folding iPhone changes its shape: everything moves along, and the spider waits
         const was = area; area = [k.top, Math.min(k.H, 850)]; if (!was || !lamps || k.home || (was[0] === area[0] && was[1] === area[1])) return;
