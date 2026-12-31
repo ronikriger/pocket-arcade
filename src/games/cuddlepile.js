@@ -1,7 +1,7 @@
 // Cuddle Pile: cold animals run to the fire in the middle. Two of a kind cuddle up into a bigger one.
 // Every night asks for certain animals. They go home, the ring shrinks, and every night has a surprise of its own.
 import font from '@fontsource/grandstander/files/grandstander-latin-800-normal.woff2';
-import { TAU, W, clamp, rng } from '../kit.js';
+import { TAU, W, clamp, fine, must, rng } from '../kit.js';
 import { deck, listed } from '../deck.js';
 
 export const R = [14, 19, 25, 32, 40, 49, 59, 70, 83], RING = 144, PULL = 950, SNOW = -1, GUEST = -2;
@@ -151,7 +151,6 @@ export default {
       if ((starT -= dt) > 0) return; starT = 4.2; const some = balls.filter((b) => b.t >= 0 && b.t < now.want && b.age > 1); if (!some.length) return;
       star = { to: some[Math.floor(sky() * some.length)], t: 0 }; k.sfx.whoosh();
     }
-    const fine = (v) => Math.round(v * 1000) / 1000;
     const point = (x, y) => { aim = Math.atan2(y - cy(), x - cx); };
     return {
       reset() {
@@ -165,7 +164,7 @@ export default {
       save: () => ({ b: balls.filter((b) => !b.gone).map((b) => [b.t, fine(b.x), fine(b.y), b.ice, fine(b.vx), fine(b.vy), fine(b.a), fine(b.age), fine(b.out), !!b.sent]), held, next, heldIce, nextIce, nightNo, got, shots, calm,
         aim: fine(aim), heat: fine(heat), ring: fine(ring), gustT: fine(gustT), starT: star ? 0 : fine(starT), time: fine(time), fire: [fine(fx), fine(fy)], cool: Math.max(0, fine(cool)), chain, chainT: Math.max(0, fine(chainT)), aimed, tracks: tracks.map(fine), plan: plan.slice(nightNo, nightNo + 40) }),
       load(d) { // versions before 2.1 kept less: what is missing starts afresh
-        const n = (v, otherwise) => { if (v === undefined && otherwise !== undefined) return otherwise; if (!Number.isFinite(v)) throw new Error('not a number'); return v; }, animal = (t) => { if (!KIND[t]) throw new Error('no such animal'); return t; };
+        const n = must, animal = (t) => { if (!KIND[t]) throw new Error('no such animal'); return t; };
         balls = d.b.map(([t, x, y, ice, vx, vy, turn, age, out, sent]) => ({ ...ball(t === SNOW || t === GUEST ? t : animal(t), n(x), n(y), n(vx, 0), n(vy, 0)), ice: !!ice, a: n(turn, 0), age: n(age, 0), out: n(out, 0), ...(sent ? { sent } : {}) }));
         held = animal(d.held); next = animal(d.next); heldIce = !!d.heldIce; nextIce = !!d.nextIce; nightNo = Math.max(1, Math.floor(n(d.nightNo))); got = n(d.got); shots = n(d.shots); star = null;
         if (Array.isArray(d.plan)) d.plan.forEach((x, i) => { plan[nightNo + i] = [].concat(x).filter((q) => NIGHTS[q]); });

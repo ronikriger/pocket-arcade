@@ -21,6 +21,9 @@ import { PRICES, amounts, coinsFor, finish, goalsNow, kept, needed, number, offe
 
 export const W = 390;
 export const TAU = Math.PI * 2;
+// For save() and load(): a thousandth is exact enough, and whatever isn't a sensible number is a reason to say no.
+export const fine = (v) => Math.round(v * 1000) / 1000 + 0;
+export const must = (v, otherwise) => { if (v === undefined && otherwise !== undefined) return otherwise; if (!Number.isFinite(v) || Math.abs(v) > 1e6) throw new Error('not a number to go on with'); return v; };
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // Animals turn round instead of flipping: only when they really mean it, and then in a smooth quarter of a second.

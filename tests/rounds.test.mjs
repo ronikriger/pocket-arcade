@@ -153,11 +153,17 @@ for (const real of games) {
       for (let i = 0; i < 30; i++) other.step(); assert.equal(other.k.ended, null, `seed ${seed}: over at once`);
     }
   });
+  test(`${id}: a round goes on on a screen of another shape`, () => {
+    for (const [H, to] of [[800, 1180], [800, 620], [1180, 667]]) for (const seed of [3, 4]) {
+      const run = start(id, seed, { H }); if (!run.g.save) return; bots[id](run, 1, 40); run.g.up?.(0, 0, true); const data = run.g.save(); if (run.k.ended || !data) continue;
+      const other = start(id, 9, { H: to }); other.k.boosts = { ...run.k.boosts }; other.g.load(JSON.parse(JSON.stringify(data))); const was = other.k.score; for (let i = 0; i < 60; i++) other.step(); assert.equal(other.k.ended, null, `${H} to ${to}, seed ${seed}`); bots[id](other, 1, 60); assert.ok(other.k.score > was, `${H} to ${to}, seed ${seed}: nobody can play on`);
+    }
+  });
   test(`${id}: load says no to broken data, or can live with it`, () => {
     const run = start(id, 7); if (!run.g.save) return; bots[id](run, 1, 30); run.g.up?.(0, 0, true); const data = JSON.parse(JSON.stringify(run.g.save())), roll = kit.rng(5), places = [], walk = (o, path) => { for (const n of Object.keys(o)) { places.push([...path, n]); if (o[n] && typeof o[n] === 'object') walk(o[n], [...path, n]); } }; walk(data, []);
     for (let i = 0; i < 400; i++) {
       const bad = JSON.parse(JSON.stringify(data)), path = places[Math.floor(roll() * places.length)], value = [null, 'x', -5, 1e9, [], {}, undefined][i % 7]; let o = bad; for (const n of path.slice(0, -1)) o = o[n]; if (value === undefined) delete o[path.at(-1)]; else o[path.at(-1)] = value;
-      const other = start(id, i), what = `${path.join('.')} = ${JSON.stringify(value)}`; try { other.g.load(bad); } catch { continue; }
+      const other = start(id, i), what = `${path.join('.')} = ${JSON.stringify(value)}`; try { other.g.load(JSON.parse(JSON.stringify(bad))); } catch { continue; }
       assert.doesNotThrow(() => { for (let n = 0; n < 30; n++) other.step(1 / 30); }, what); assert.ok(Number.isFinite(other.k.score), what); const s = JSON.stringify(other.g.save()); assert.ok(s, what);
     }
   });
