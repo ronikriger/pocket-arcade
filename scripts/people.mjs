@@ -82,7 +82,7 @@ const tests = {
   },
   async 'today’s run is used up'(id) {
     if (id === 'cleancut') return; let p = await open(id, { '.games': 9, '.tries': { day: today, used: 3 } }), b = (await buttons(p))[1]; if (!/tomorrow/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if ((await state(p)) !== 'home' || (await p.evaluate(() => globalThis.SHARED))) return 'with 0 points it wants to share, or starts';
-    p = await open(id, { '.games': 9, '.today': { day: today, score: 88 }, '.tries': { day: today, used: 3 } }); b = (await buttons(p))[1]; if (!/88.*Share/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if (!/^88 in today/.test(await p.evaluate(() => globalThis.SHARED))) return 'does not share the score';
+    p = await open(id, { '.games': 9, '.today': { day: today, score: 88 }, '.tries': { day: today, used: 3 } }); b = (await buttons(p))[1]; if (!/88.*Share/.test(b)) return `the button says "${b}"`; await p.click('.home .btn:nth-of-type(2)'); await wait(80); if (!/ 88 points/.test(await p.evaluate(() => globalThis.SHARED))) return 'does not share the score';
   },
   async 'the screen is folded in the middle of a round'(id) {
     const p = await open(id); await begin(p); await p.setViewportSize({ width: 760, height: 620 }); await wait(200); if ((await state(p)) !== 'paused') return `state ${await state(p)}`; await p.click('.paused .btn'); await wait(900); if (!['play', 'choose'].includes(await state(p))) return `after going on: ${await state(p)}`;
@@ -123,7 +123,7 @@ const tests = {
   async 'today’s five can be left and taken up again'(id) {
     if (id !== 'cleancut') return; const p = await open(id, { '.games': 9 }); await p.click('.home .btn:has-text("Today")'); const cut = async () => { await wait(1300); await p.evaluate(() => { const g = globalThis.app.g; g.cutAt(...g.aim(0.6)); }); }; /* the shapes are others every day: a swipe down the middle can go between two of them */ await cut(); await cut(); await wait(100); const s = await score(p), shape = async () => { await wait(1500); return p.evaluate(() => { const { polygon, share } = globalThis.app.g; return `${polygon.length} ${share} ${document.querySelector('.sub').textContent}`; }); }; const third = await shape();
     await p.click('.back'); await wait(200); const b = (await buttons(p))[1]; if (b !== "Today's five: 3 of 5") return `the button says "${b}"`; await p.click('.home .btn:has-text("Today")'); if ((await score(p)) !== s) return `had ${s} points, now ${await score(p)}`; if ((await shape()) !== third) return 'the third shape is another one now';
-    await cut(); await cut(); await cut(); await wait(2600); if (!(await got(p, id, 'daily'))?.share?.includes('/500')) return `finished, but ${JSON.stringify(await got(p, id, 'daily'))}`;
+    await cut(); await cut(); await cut(); await wait(2600); if (!(await got(p, id, 'daily'))?.marks) return `finished, but ${JSON.stringify(await got(p, id, 'daily'))}`;
   },
   async 'the pause button stops everything, and Continue goes on'(id) {
     const p = await open(id, { '.games': 9 }), look = () => p.evaluate(() => { const { g, k } = globalThis.app, i = g.info || {}, at = (l) => l?.map((o) => [o.x, o.y]); return JSON.stringify([k.score, i.left, at(i.herd), at(i.bugs), g.spider && at([g.spider]), at(g.balls), g.polygon]); }), seen = () => p.locator('.halt').isVisible();

@@ -80,6 +80,7 @@ export default {
   theme: { bg: '#bfe3f2', ink: '#23395b', accent: '#e8432e', accentInk: '#ffffff', edge: '#a32414', soft: 'rgba(255,255,255,.7)', r: '24px', card: 'rgba(255,255,255,.68)', good: '#1b7a2f', veil: 'rgba(191,227,242,.88)' },
   par: 3000,
   unit: 'night',
+  icon: '🐻', surprises: NIGHTS,
   preview: (dice) => listed(forecast(dice('nights')), NIGHTS),
   goals: [
     { stat: 'merges', total: true, text: 'Merge {n} times', steps: [25, 100, 300, 700, 1500] },

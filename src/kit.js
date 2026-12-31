@@ -11,10 +11,11 @@
 //   It changes nothing. null means: this round is already lost, only its ending is still playing. Then it counts and can't be taken up again.
 // - load(data) comes right after reset('main') and brings that moment back. k.has, k.up, k.score, k.look and k.weekend are right by then.
 //   It throws when something doesn't fit (another version, broken data): then the round counts as it was. Right after load(), save() gives the same data again.
-//   While it runs, k.add, count, peak, stage, collect and over do nothing: all that has been counted already.
-// - The engine keeps the rest by itself: score, boosts, stage number, this round's counts, the second chance, what has been paid out, the weekend, an open choice of boosts.
+//   While it runs, k.add, count, peak, stage, meet, collect and over do nothing: all that has been counted already.
+// - The engine keeps the rest by itself: score, boosts, stage number, this round's counts, the surprises met, the second chance, what has been paid out, the weekend, an open choice of boosts.
 //   After load() it calls resumed() or shows "Ready?", as after a pause.
 // Only normal rounds wait. Today's run (seeded, daily) is played in one go, always as the run of the day it began on: k.day.
+// play('daily', false, false, day) plays today's run of another day, for a friend's link: it costs no try and leaves today's score, the ranking and the streak alone.
 import * as native from './native.js';
 import { PRICES, amounts, coinsFor, finish, goalsNow, kept, needed, number, offer, repair, streakCoins } from './progress.js';
 
@@ -59,6 +60,16 @@ export const seedOf = (words) => [...words].reduce((h, c) => Math.imul(h ^ c.cha
 // Days in the player's own time zone, counted from 20 December 2026 = 1.
 export function dayNumber(d = new Date()) {
   return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 20)) / 864e5) + 1;
+}
+
+// What people send to friends: the game and the day, how far it went, a little picture for every surprise on the way. The link comes last: then messengers show the page behind it.
+// The pictures come in rows of eight, so that nobody's messenger breaks them somewhere else and friends can compare. The other lines have at most 28 letters: more don't fit into a bubble on a small iPhone.
+export function resultLine(game, { score, day = 0, stage = 0, seen = [], marks = '', of = 0, best = false, found = [] }, web = globalThis.PA_WEB) {
+  const pics = [].concat(seen).map((id) => game.surprises[id]?.icon).filter(Boolean), more = pics.length - 24, rows = [], n = score.toLocaleString('en-US');
+  for (let i = 0; i < Math.min(pics.length, 24); i += 8) rows.push(pics.slice(i, i + 8).join(''));
+  const date = day && new Date(2026, 11, 19 + day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  return [`${game.name}${date ? `, ${date}` : best ? ', my new best' : ''}`, `${game.icon} ${n}${of ? ` of ${of}` : ''} points${stage ? `, ${game.unit} ${stage}` : ''}`, ...rows, more > 0 && `and ${more} more`, marks,
+    found.length && `New sheep: ${found.join(', ')}`, !web ? 'Beat that.' : day ? 'Beat that. Same run here:' : 'Beat that. No download:', web && (day ? `${web}?d=${day}${score > 0 ? `&s=${score}` : ''}` : web)].filter(Boolean).join('\n');
 }
 
 const memory = {};
@@ -245,10 +256,10 @@ export function mount(game, { onExit } = {}) {
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
   let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
-  let day = dayNumber(), loading = false, returned = false, unsaved = 0; // the day a round began on, and whether it has just been taken up again
+  let day = dayNumber(), guest = false, loading = false, returned = false, unsaved = 0; // day: whose run it is, also after midnight. guest: a friend's run of another day. returned: just taken up again
   let stars = null; // Apple's question for stars, as long as it may still come
   let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
-  let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1, weekend = null;
+  let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1, weekend = null, seen = []; // seen: the surprises this round has met, in order
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
   let prog = repair(store.get(key('progress'), null), game.goals), album = amounts(store.get(key('album'), {}), game.album || [], 99999), found = []; // found: whom this round has brought into the album
 
@@ -308,7 +319,7 @@ export function mount(game, { onExit } = {}) {
     over(result = {}) { if (state === 'play' && !loading) end(result); },
     // What this player has met in earlier rounds, so that something new can come early (src/deck.js).
     met: (all) => [].concat(k.store.get('met', [])).filter((x) => all.includes(x)),
-    meet(...list) { const had = [].concat(k.store.get('met', [])).filter((x) => typeof x === 'string'), now = [...new Set([...had, ...list])]; if (now.length > had.length) k.store.set('met', now); },
+    meet(...list) { if (loading) return; if (state === 'play') seen.push(...list); const had = [].concat(k.store.get('met', [])).filter((x) => typeof x === 'string'), now = [...new Set([...had, ...list])]; if (now.length > had.length) k.store.set('met', now); },
     // Somebody for the album. The first of its kind is a small celebration, and stays whatever happens to the round.
     collect(id) {
       const who = game.album?.find((x) => x.id === id), had = album[id] || 0; if (!who || loading) return;
@@ -411,7 +422,7 @@ export function mount(game, { onExit } = {}) {
   const text = (cls, t, tag = 'p') => Object.assign(document.createElement(tag), { className: cls, textContent: t });
   const gap = () => text('gap', '', 'div');
   const best = (m = mode) => number(k.store.get(`best.${m}`, 0)), played = () => number(k.store.get('games', 0));
-  const today = (name) => { const t = k.store.get(name, null); return t && t.day === dayNumber() ? { ...t, score: number(t.score) } : null; };
+  const today = (name, day = dayNumber()) => { const t = k.store.get(name, null); return t && t.day === day ? { ...t, score: number(t.score) } : null; };
   const streak = () => streakOf(k.store.get('streak', null), dayNumber()); // for the first screen, too: { days, played, missed, saved }
   // Today counts for the streak from the first points on, also in a round that waits. `gift` is the day of the last daily gift: it comes with the first result of a day.
   function markDay(paid = false) {
@@ -469,8 +480,8 @@ export function mount(game, { onExit } = {}) {
       const done = m.daily && today('daily'), mine = m.seeded && today('today'), left = triesLeft(), over = m.seeded && !left, on = m.daily && g.halfway?.();
       const label = over ? (mine?.score ? `Today: ${mine.score}. Share it` : `${m.label}: back tomorrow`) : m.seeded ? (mine ? `${m.label}: ${mine.score} (${left} ${left === 1 ? 'try' : 'tries'} left)` : m.label)
         : m.daily ? (on ? `${m.label}: ${on}` : m.label) : saved ? 'New game' : headStart() > 1 ? `Play from ${game.unit} ${headStart()}` : m.label;
-      if (done) p.append(button(`Today: ${done.score}. Share it`, (b) => share(done.share || `${done.score} in ${game.name}. Beat that.`, b), true));
-      else p.append(button(label, (b) => (!over ? play(m.id) : mine?.score ? share(`${mine.score} in today's ${game.name} run. Beat that.`, b) : toast('All three tries are used. A new run comes tomorrow')), i > 0 || !!saved));
+      if (done) p.append(button(`Today: ${done.score}. Share it`, (b) => share(resultLine(game, { ...done, of: m.of }), b), true));
+      else p.append(button(label, (b) => (!over ? play(m.id) : mine?.score ? share(resultLine(game, mine), b) : toast('All three tries are used. A new run comes tomorrow')), i > 0 || !!saved));
     });
     const row = text('small', '', 'div');
     const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); };
@@ -602,12 +613,13 @@ export function mount(game, { onExit } = {}) {
     });
   }
 
-  function play(m, go, first = false) { // go: on with the round that waits
-    if (modes.find((x) => x.id === m)?.seeded) { if (!triesLeft()) { m = modes[0].id; go = true; } else useTry(1); }
+  function play(m, go, first = false, of = dayNumber()) { // go: on with the round that waits. of: another day's run
+    guest = of !== dayNumber() && !!modes.find((x) => x.id === m)?.seeded;
+    if (!guest && modes.find((x) => x.id === m)?.seeded) { if (!triesLeft()) { m = modes[0].id; go = true; } else useTry(1); }
     $('.toast')?.remove();
     mode = m; picking = null;
     const saved = go && !fixed() ? waiting() : null, old = saved || fixed() ? null : settle();
-    revived = !!saved?.revived; stars = null; day = dayNumber(); returned = !!saved; unsaved = 0;
+    revived = !!saved?.revived; stars = null; day = guest ? of : dayNumber(); seen = []; returned = !!saved; unsaved = 0;
     parts = []; pops = []; bits = []; topped = false; run = saved?.run || {}; told = 0; lasted = 0; blamed = null; freeze = 0; ready = false; found = saved?.found || []; boosts = saved?.boosts || {}; paid = saved?.paid || 0; stageNo = saved?.stageNo || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = k.dice('rest'); weekend = fixed() ? null : saved ? saved.weekend : game.weekend?.(dayNumber()) || null;
@@ -615,11 +627,11 @@ export function mount(game, { onExit } = {}) {
     k.setScore(0);
     k.sub(k.newbie ? game.hint : '');
     g.reset(mode);
-    before = now().seeded ? today('today')?.score || 0 : Math.min(best(m), saved?.before ?? Infinity);
+    before = guest ? 0 : now().seeded ? today('today')?.score || 0 : Math.min(best(m), saved?.before ?? Infinity);
     if (saved) {
       k.setScore(saved.score); loading = true;
       let fits = false; try { g.load(plain(saved.game)); g.draw(ctx); fits = !!plain(g.save()); } catch { /* from another version, or broken */ }
-      loading = false; k.setScore(saved.score); parts = []; pops = []; shake = freeze = 0;
+      loading = false; seen = saved.seen; k.setScore(saved.score); parts = []; pops = []; shake = freeze = 0;
       if (!fits) { toast(settled(settle())); return home(); }
     }
     topped = score > before; // a continued round that already has the record
@@ -630,7 +642,7 @@ export function mount(game, { onExit } = {}) {
     if (saved) return saved.pick ? choose(...saved.pick) || steady() : steady(); // left while choosing: the boost is still theirs
     const from = m === 'main' && !first ? headStart() : 1;
     if (from > 1) { stageNo = from - 1; said = null; g.jump(from, true); if (state === 'play') { stageNo = from - 1; pops = []; k.stage(said?.[0] || `Head start: ${game.unit} ${from}`, said?.[1] || 'Because you know the beginning', true); } } // a head start begins with a boost, and says what is waiting there
-    if (now().seeded) pops.push({ x: W / 2, y: k.H * 0.4, text: "Today's run", color: theme.ink, size: 30, life: 1.6 });
+    if (now().seeded) pops.push({ x: W / 2, y: k.H * 0.4, text: guest ? "A friend's run" : "Today's run", color: theme.ink, size: 30, life: 1.6 });
     if (old) toast(settled(old));
   }
   // The round that waited, when nobody goes on with it: it counts as if it had ended there. Taken away first, so that it can never count twice.
@@ -650,7 +662,7 @@ export function mount(game, { onExit } = {}) {
 
   // From here on the score counts, whatever happens to the app.
   function bank() {
-    if (now().seeded) { const t = k.store.get('today', null); k.store.set('today', { day, score: Math.max(t?.day === day ? number(t.score) : 0, score) }); }
+    if (now().seeded) { if (!guest && !(score < today('today', day)?.score)) k.store.set('today', { day, score, stage: stageNo, seen: [...seen] }); } // the best try, with what it met
     else if (!now().daily) k.store.set(`best.${mode}`, Math.max(best(), score));
   }
   let paid = 0; // the part of the score that has been paid out in coins, when a round goes on after a second chance
@@ -665,22 +677,23 @@ export function mount(game, { onExit } = {}) {
     return r;
   }
   const aired = () => { const a = adBook(), t = Math.round(lasted); lasted -= t; if (t) store.set('ads', { ...a, played: a.played + t }); }; // how long somebody has played, for the ads
-  function end({ note = '', cause = '', canRevive = true, share: shareText, quick = false } = {}) {
+  function end({ note = '', cause = '', canRevive = true, marks, quick = false } = {}) {
     state = 'over'; $('.halt').hidden = true;
     const { daily: isDaily, seeded } = now(), old = before, record = !isDaily && score > old;
     if (!fixed()) k.store.set('saved', null); // a round that waits is another one than today's run
     bank(); aired();
-    if (isDaily) k.store.set('daily', { day, score, share: shareText });
+    if (isDaily) k.store.set('daily', { day, score, marks });
     k.peak('score', score);
     // Paid out at once: whoever leaves before the result screen has earned it too.
-    const firstToday = markDay(true), row = streak(), r = credit({ score, run, revived, stageNo, paid }, { deep: !isDaily, bonus: firstToday ? 20 * Math.min(row.days, 5) : 0, gift: firstToday ? streakCoins(row.days) : 0 });
+    const firstToday = !guest && markDay(true), row = streak(), r = credit({ score, run, revived, stageNo, paid }, { deep: !isDaily, bonus: firstToday ? 20 * Math.min(row.days, 5) : 0, gift: firstToday ? streakCoins(row.days) : 0 });
     r.row = row; paid = score;
-    if (fixed() && day !== dayNumber()) r.late = true; // begun before midnight: it counts for yesterday, and yesterday's ranking is closed
+    if (guest) r.guest = true;
+    else if (fixed() && day !== dayNumber()) r.late = true; // begun before midnight: it counts for yesterday, and yesterday's ranking is closed
     else native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
-    setTimeout(() => { if (state === 'over' && !gone) results({ r, note, cause, canRevive, isDaily, seeded, record, old, shareText }); }, quick ? 250 : blamed || g.linger ? 1500 : 800);
+    setTimeout(() => { if (state === 'over' && !gone) results({ r, note, cause, canRevive, isDaily, seeded, record, old, marks }); }, quick ? 250 : blamed || g.linger ? 1500 : 800);
   }
 
-  function results({ r, note, cause, canRevive, isDaily, seeded, record, old, shareText }) {
+  function results({ r, note, cause, canRevive, isDaily, seeded, record, old, marks }) {
     const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
     const unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
     if (r.levels || (record && old)) setTimeout(() => { if (!gone && state === 'over') { sfx.win(); native.haptic('success'); rain(record && old ? 110 : 50); } }, 600);
@@ -704,7 +717,7 @@ export function mount(game, { onExit } = {}) {
     else if (found.length) card.append(text('next up', `New in your flock: ${found.join(', ')}`, 'div'));
     else if (soon) card.append(text('next', soon, 'div'));
     if (record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
-    const line = isDaily ? '' : r.late ? 'That was yesterday’s run. A new one is ready' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
+    const line = isDaily || r.guest ? '' : r.late ? 'That was yesterday’s run. A new one is ready' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
     p.replaceChildren(big, text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
     if (offer) {
@@ -721,12 +734,14 @@ export function mount(game, { onExit } = {}) {
         freeze = 0.5;
       }, 'go'));
     }
-    if (isDaily) p.append(button('Share', (b) => share(shareText, b)), button('Done', home, true));
+    if (isDaily) p.append(button('Share', (b) => share(resultLine(game, { score, day, marks, of: now().of }), b)), button('Done', home, true));
     else {
-      p.append(button(seeded ? (triesLeft() ? `Again (${triesLeft()} left today)` : waiting() ? 'Continue' : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone && state === 'over') play(mode); }));
-      if (seeded && !triesLeft() && native.isNative && !k.store.get('remind', false)) p.append(button('Remind me tomorrow', async (b) => { b.disabled = true; const ok = await native.remind(true, game.name, news); k.store.set('remind', ok); toast(ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings'); if (ok) b.remove(); else b.disabled = false; }, true));
-      const two = text('two', '', 'div'), can = canBuy();
-      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button('Share', (b) => share(`${score} in ${game.name}. Beat that.`, b), true));
+      p.append(button(seeded && !guest ? (triesLeft() ? `Again (${triesLeft()} left today)` : waiting() ? 'Continue' : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone && state === 'over') play(mode, false, false, guest ? day : undefined); }));
+      if (seeded && !guest && !triesLeft() && native.isNative && !k.store.get('remind', false)) p.append(button('Remind me tomorrow', async (b) => { b.disabled = true; const ok = await native.remind(true, game.name, news); k.store.set('remind', ok); toast(ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings'); if (ok) b.remove(); else b.disabled = false; }, true));
+      // Of today's run people send the best try, and the button says so when that isn't the one on the screen.
+      const two = text('two', '', 'div'), can = canBuy(), mine = seeded && { ...(guest ? { score, day, stage: stageNo, seen } : today('today', day)), found: record ? found : [] };
+      const word = guest ? 'Share' : seeded ? (!triesLeft() ? 'Share today' : record ? 'Share' : `Share ${mine.score}`) : record && old ? 'Share best' : found.length ? 'Share my find' : 'Share'; // short: Gum Panic's letters are wide
+      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button(word, (b) => share(resultLine(game, mine || { score, stage: stageNo, seen, best: record && old > 0, found }), b), true));
       p.append(two);
     }
     $('.back').hidden = false;
@@ -771,10 +786,10 @@ export function mount(game, { onExit } = {}) {
   // From the first points on a round is worth something. Says whether it can be taken up again.
   function save() {
     if (!['play', 'paused', 'choose'].includes(state) || !(score > 0)) return false;
-    unsaved = 0; aired(); markDay();
+    unsaved = 0; aired(); if (!guest) markDay();
     if (fixed() || !g.save || !g.load) { bank(); return false; } // iOS closes apps in the background without asking
     const data = keeps(); // null: already lost. It still counts, at the next start at the latest
-    k.store.set('saved', { game: data, score, before, paid, revived, run, boosts, stageNo, weekend, found, pick: state === 'choose' ? picking : null });
+    k.store.set('saved', { game: data, score, before, paid, revived, run, boosts, stageNo, seen, weekend, found, pick: state === 'choose' ? picking : null });
     return !!data;
   }
   function pause() {
@@ -783,7 +798,7 @@ export function mount(game, { onExit } = {}) {
     if (state !== 'play') return; // letting go can end the round
     state = 'paused'; ready = false;
     const p = $('.paused'), two = text('two', '', 'div'), { seeded, daily } = now(), stays = !(score > 0) || daily || keeps(), ask = score > 0 ? sure : (label, run) => button(label, run, true);
-    if (!daily && (!seeded || triesLeft())) two.append(ask(seeded ? `Again (${triesLeft()} left)` : 'Start over', startOver));
+    if (!daily && (!seeded || guest || triesLeft())) two.append(ask(seeded && !guest ? `Again (${triesLeft()} left)` : 'Start over', startOver));
     two.append(stays ? button('Home', leave, true) : sure('End round', leave));
     p.replaceChildren(gap(), text('', 'Paused', 'h1'), text('tag', score > 0 ? `${score} so far` : game.hint || game.tag), gap());
     if (played()) p.append(goalCard(goalsNow(prog, game.goals, run)));
@@ -806,9 +821,9 @@ export function mount(game, { onExit } = {}) {
   // A new round from the pause. The old one counts, as it does for whoever leaves.
   function startOver() {
     if (state !== 'paused') return;
-    const again = mode;
+    const again = mode, of = guest ? day : undefined;
     if (score > 0) end({ cause: 'You stopped here', canRevive: false, quick: true }); else giveBack();
-    play(again);
+    play(again, false, false, of);
   }
   // What can't be taken back asks once more, on the button itself.
   const sure = (label, run) => {
@@ -823,7 +838,7 @@ export function mount(game, { onExit } = {}) {
     if (document.hidden) away(); else if (state === 'home' && !$('.home').hidden && shownDay !== dayNumber()) home(); // the next morning there is a new run
   };
   const away = () => { pause(); save(); }; // in this order: letting go can still change something, or end the round
-  const giveBack = () => { if (now().seeded && !score && day === dayNumber()) useTry(-1); }; // opened by mistake: that costs nothing
+  const giveBack = () => { if (now().seeded && !guest && !score && day === dayNumber()) useTry(-1); }; // opened by mistake: that costs nothing
   // Leaving in the middle keeps the round where the game can save it, and counts it where it can't. Also from the pause and while choosing a boost.
   const leave = () => {
     if (state === 'home') return onExit?.();

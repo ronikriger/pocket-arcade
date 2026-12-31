@@ -29,6 +29,7 @@ export function kept(saved, { boosts, album = [] }) {
     revived: !!saved.revived, stageNo: whole(saved.stageNo, 1), boosts: amounts(saved.boosts, boosts),
     run: Object.fromEntries(Object.entries(saved.run && typeof saved.run === 'object' ? saved.run : {}).map(([stat, n]) => [stat, whole(n)])),
     weekend: saved.weekend && typeof saved.weekend.id === 'string' ? saved.weekend : null,
+    seen: list(saved.seen).filter((id) => typeof id === 'string'),
     found: list(saved.found).filter((name) => album.some((x) => x.name === name)),
     pick: pick.length > 1 ? [String(pick[0]), String(pick[1]), list(pick[2])] : null,
   };

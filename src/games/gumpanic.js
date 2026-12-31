@@ -68,6 +68,7 @@ export default {
   theme: { bg: '#fff0c9', ink: '#4a1942', accent: '#ff3d8b', accentInk: '#ffffff', edge: '#b81d5f', soft: 'rgba(74,25,66,.12)', r: '31px', card: 'rgba(255,255,255,.72)', good: '#1b7a2f', veil: 'rgba(255,240,201,.9)' },
   par: 1500,
   unit: 'level',
+  icon: '🍬', surprises: FLAVORS,
   preview: (dice) => listed(menu(dice('flavors')), FLAVORS),
   goals: [
     { stat: 'big', total: true, text: 'Blow {n} big bubbles', steps: [10, 40, 100, 250, 500] },

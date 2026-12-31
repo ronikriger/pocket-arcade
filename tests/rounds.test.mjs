@@ -174,3 +174,23 @@ test('clean cut: today’s five begun before midnight never becomes tomorrow’s
   const p = open('cleancut', { prefs: VETERAN }), cut = () => { p.run(1.3); p.do((a) => a.g.cutAt(...a.g.aim(0.6))); }; p.tap('Today’s'.replace('’', "'")); cut(); cut(); assert.equal(p.get('five').marks.length, 2); p.away(); p.sleep(1); p.back(); p.tap('Continue'); cut(); assert.equal(p.get('five').day, 20);
   p.corner('back'); assert.ok(p.buttons().includes("Today's five"), `${p.buttons()}`); p.tap("Today's five"); assert.equal(p.score, 0);
 });
+for (const real of games) {
+  const game = keeping(real), id = real.id, ids = Object.keys(real.surprises).slice(0, 3);
+  test(`${id}: the surprises a round has met wait with it, none twice and none lost`, () => {
+    const p = begin(game); p.do((a) => a.k.meet(...ids)); points(p, 500); p.corner('back'); const was = p.get('saved').seen; assert.deepEqual(was.slice(-3), ids);
+    const q = again(p, game); q.tap('Continue'); q.corner('back'); assert.deepEqual(q.get('saved').seen, was);
+    const old = open(id, { game, prefs: { ...VETERAN, saved: { ...q.get('saved'), seen: undefined } } }); old.tap('Continue'); old.corner('back'); assert.deepEqual(old.get('saved').seen, [], 'a round from before');
+  });
+  if (id === 'cleancut') continue; // its five have no surprises to send, and no link
+  test(`${id}: today’s best try keeps its stage and its surprises, a worse one changes nothing`, () => {
+    const p = open(id, { game, prefs: VETERAN }), go = (n, stage) => p.do((a) => { a.play('daily'); a.k.meet(ids[stage - 1]); for (let i = 1; i < stage; i++) a.k.stage('x'); a.k.setScore(n); a.k.over({}); });
+    go(300, 3); const best = p.get('today'); assert.deepEqual([best.day, best.score, best.stage], [20, 300, 3]); assert.equal(best.seen.at(-1), ids[2]); go(100, 2); assert.deepEqual(p.get('today'), best); go(400, 1); assert.deepEqual([p.get('today').score, p.get('today').stage], [400, 1]);
+  });
+  test(`${id}: a friend’s run of another day costs no try and changes nothing of today`, () => {
+    const p = open(id, { game, prefs: { ...VETERAN, streak: { last: 19, count: 4 } } }), dice = () => p.do((a) => a.k.dice('x')()), look = () => ['today', 'tries', 'streak', 'best.main'].map((n) => p.get(n));
+    p.do((a) => { a.play('daily'); a.k.add(50); }); const today = dice(); lose(p); const was = look();
+    p.do((a) => a.play('daily', false, false, 11)); assert.equal(p.do((a) => a.k.day), 11); assert.notEqual(dice(), today); assert.equal(dice(), kit.rng(kit.seedOf(`${id} 11 x`))(), 'the very run of that day');
+    points(p, 900); p.corner('halt'); p.tap('Start over'); p.run(0.4); p.tap('Really?'); assert.equal(p.do((a) => a.k.day), 11, 'starting over is the same run'); points(p, 900); p.away(); p.back(); p.corner('back'); p.run(2);
+    assert.equal(p.state, 'over'); assert.deepEqual(look(), was); assert.ok(p.buttons().includes('Again') && p.buttons().includes('Share'), `${p.buttons()}`); p.do((a) => a.play('daily')); assert.equal(p.do((a) => a.k.day), 20); assert.equal(p.get('tries').used, 2);
+  });
+}
