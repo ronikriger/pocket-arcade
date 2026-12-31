@@ -30,8 +30,15 @@ function iphone(set) {
     },
     Haptics: { impact: async () => {}, notification: async () => {} },
     Share: { share: async ({ text }) => { P.log.push(`share ${text}`); if (P.share === 'closed') throw new Error('Share canceled'); return {}; } },
-    LocalNotifications: { cancel: async () => {}, requestPermissions: async () => ({ display: P.notifications }), schedule: async ({ notifications }) => { P.log.push(`reminders ${notifications.length} ${notifications[0].body}`); return {}; } },
+    // Like the real plugin: a full date in `on` comes by the clock on the wall, a moment in `at` after so many seconds. What is planned outlives the app. calendar: this phone counts its years in another way.
+    LocalNotifications: {
+      cancel: async ({ notifications }) => { const s = planned(); for (const { id } of notifications) delete s[id]; sessionStorage.setItem('planned', JSON.stringify(s)); }, checkPermissions: async () => ({ display: sessionStorage.getItem('allowed') || P.allowed || 'prompt' }),
+      requestPermissions: async () => { P.log.push(`Apple asks during ${globalThis.app.state}`); if (!sessionStorage.getItem('allowed')) { if (P.answerAfter) { const d = cover('question'); await later(P.answerAfter); if (document.querySelector('.fake-ad, .fake-stars')) P.log.push('Apple’s question met another one'); d.remove(); } sessionStorage.setItem('allowed', P.notifications); } return { display: sessionStorage.getItem('allowed') }; },
+      schedule: async ({ notifications }) => { await later(3); const s = planned(); for (const { id, title, body, foreground, schedule: { on, at } } of notifications) if (at || !P.calendar) s[id] = { title, body, foreground, wall: !!on, at: on ? [on.year, on.month, on.day, on.hour, on.minute] : ((d) => [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()])(new Date(at)) }; sessionStorage.setItem('planned', JSON.stringify(s)); return {}; },
+      getPending: async () => ({ notifications: Object.keys(planned()).map((id) => ({ id: +id })) }),
+    },
   };
+  const planned = () => JSON.parse(sessionStorage.getItem('planned') || '{}');
   let n = 0;
   globalThis.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
   globalThis.Capacitor = {
@@ -46,8 +53,8 @@ function iphone(set) {
 }
 
 const browser = await chromium.launch();
-async function open(id, set = {}, saved = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), page = await context.newPage();
+async function open(id, set = {}, saved = {}, { time, ...more } = {}) { // time: what the clock on the wall says at the start
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...more }), page = await context.newPage(); if ((page.timed = !!time)) await page.clock.install({ time });
   page.setDefaultTimeout(4000);
   page.on('pageerror', (e) => problems.push(`${id}: ${e.message}`));
   await page.addInitScript(iphone, set);
@@ -59,6 +66,10 @@ const VETERAN = { '.games': 20, '.best.main': 900, '.coins': 5, '.progress': { x
 const phone = (p, name) => p.evaluate((n) => globalThis.PHONE[n], name), state = (p) => p.evaluate(() => globalThis.app?.state), score = (p) => p.evaluate(() => globalThis.app.k.score);
 const asks = (p) => p.locator('.page h1:has-text("Ads keep this game free")').isVisible();
 const lose = async (p, points = 50) => { await p.evaluate((n) => { const a = globalThis.app; if (a.state === 'choose' || a.state === 'home') { a.home(); a.play('main', null, true); } a.k.add(n); a.k.over({ cause: 'Test' }); }, points); await wait(2700); };
+
+const reminders = (p) => p.evaluate(() => Object.values(JSON.parse(sessionStorage.getItem('planned') || '{}'))), wonders = (p) => p.locator('.over .letter').isVisible();
+// Today's run from its beginning to its result. With a clock of our own time only goes on when we say so.
+const today = async (p, points) => { await p.evaluate((n) => { const a = globalThis.app; if (a.state !== 'play') a.play('daily'); a.k.add(n); a.k.over({ cause: 'Test' }); }, points); await (p.timed ? p.clock.runFor(2700) : wait(2700)); };
 
 const tests = {
   async 'in Europe people are asked about ads, but never during a round'(id) {
@@ -196,10 +207,51 @@ const tests = {
   async 'without the internet everything but the ads is there'(id) {
     const p = await open(id, { ad: 'none', signIn: false, regionAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
   },
-  async 'reminders and rankings answer'(id) {
-    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.small button:has-text("Remind")'); await wait(150); if (!(await p.locator('.small button:has-text("Reminder on")').count())) return 'the reminder does not switch on';
-    if (!(await phone(p, 'log')).includes(`reminders 7 ${id === 'cleancut' ? 'Five new shapes are' : 'A new run is'} ready, the same for everyone.`)) return 'the reminder says something else';
-    await p.click('.tiles button:has-text("Ranking")'); await wait(80); if (!(await phone(p, 'log')).includes('rankings')) return 'the ranking does not open';
+  async 'the ranking opens'(id) {
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.tiles button:has-text("Ranking")'); await wait(80); if (!(await phone(p, 'log')).includes('rankings')) return 'the ranking does not open';
+  },
+  async 'reminders: seven days, one a day, and what each day really brings, also into the new year'(id) {
+    const p = await open(id, {}, { ...VETERAN, '.times': [[7, 1090], [8, 1090], [10, 1300]], '.streak': { last: 10, count: 4 } }, { time: new Date('2026-12-30T12:00:00-05:00'), timezoneId: 'America/New_York' }); await p.clock.runFor(700);
+    if ((await reminders(p)).length) return 'some come although nobody wants them'; await p.click('.small button:has-text("Remind")'); await p.clock.runFor(300); let l = await reminders(p);
+    if (!(await p.locator('.small button:has-text("Reminder on")').count())) return 'the reminder does not switch on'; if (!/today at 6:10\sPM/.test(await p.locator('.toast').textContent())) return `it says "${await p.locator('.toast').textContent()}"`;
+    const days = (from) => Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.UTC(2026, 11, from + i)); return [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 18, 10].join(); });
+    if (l.map((m) => m.at.join()).join(' ') !== days(30).join(' ')) return `they come at ${l.map((m) => m.at.join('.'))}`; if (!l.every((m) => m.wall && m.foreground === false && m.body.length < 150 && !/undefined|null|NaN|\.\./.test(m.body))) return `one is wrong: ${JSON.stringify(l)}`;
+    if (!/5 days in a row/.test(l[0].body) || l.slice(1).some((m) => /in a row/.test(m.body))) return `the streak: ${l.map((m) => m.body)}`;
+    // Today's run is played: nothing for today any more, and one more at the end.
+    await today(p, 40); l = await reminders(p); if (l.map((m) => m.at.join()).join(' ') !== days(31).join(' ')) return `after today's run they come at ${l.map((m) => m.at.join('.'))}`; if (!/6 days in a row/.test(l[0].body)) return `tomorrow says ${l[0].body}`;
+    await p.evaluate(() => globalThis.app.home()); await p.click('.small button:has-text("Reminder on")'); await p.clock.runFor(200); if ((await reminders(p)).length) return 'switched off, and some still come'; await p.reload(); await p.clock.runFor(700); if ((await reminders(p)).length) return 'switched off, and after the next start they are back';
+  },
+  async 'reminders: never two on one day, and none after a week away'(id) {
+    const p = await open(id, { allowed: 'granted' }, { ...VETERAN, '.remind': true }, { time: new Date('2026-12-31T17:00:00-05:00'), timezoneId: 'America/New_York' }); await p.clock.runFor(700); let l = await reminders(p); // switched on in an earlier version
+    if (l.length !== 7 || l[0].at.join() !== '2026,12,31,18,20') return `from the next start on: ${JSON.stringify(l[0])}`; if ((await phone(p, 'log')).some((x) => /Apple asks/.test(x))) return 'Apple’s question comes at the start';
+    await p.clock.setSystemTime(new Date('2026-12-31T18:40:00-05:00')); await p.evaluate((i) => localStorage.setItem(`${i}.times`, '[[12,1200]]'), id); await p.reload(); await p.clock.runFor(700); l = await reminders(p); // the usual hour is later now
+    if (l[0].at.join() !== '2027,1,1,20,0' || l.length !== 7 || l[6].at.join() !== '2027,1,7,20,0') return `a second one on the same day, or not seven: ${l.map((m) => m.at.join('.'))}`;
+    await p.clock.setSystemTime(new Date('2027-01-20T09:00:00-05:00')); if ((await reminders(p)).some((m) => m.at[0] === 2027 && m.at[2] > 7)) return 'they go on after a week'; await p.reload(); await p.clock.runFor(700); if ((await reminders(p))[0].at.join() !== '2027,1,20,20,0') return 'opened again, and none are planned';
+  },
+  async 'reminders: a phone with another calendar, and one that says no'(id) {
+    const p = await open(id, { calendar: true }, VETERAN); await wait(400); await p.click('.small button:has-text("Remind")'); await wait(300); let l = await reminders(p); if (l.length !== 7 || l.some((m) => m.wall)) return `with years of its own: ${JSON.stringify(l)}`;
+    const q = await open(id, { notifications: 'denied' }, VETERAN); await wait(400); await q.click('.small button:has-text("Remind")'); await wait(300); if (!/Settings/.test(await q.locator('.toast').textContent()) || !(await q.locator('.small button:has-text("Remind me")').count()) || (await reminders(q)).length) return 'refused, and it looks as if they came';
+    const s = await open(id, { allowed: 'denied' }, { ...VETERAN, '.remind': true }); await wait(600); if (!(await s.locator('.small button:has-text("Remind me")').count())) return 'switched off in Settings, and the game says they are on'; if ((await phone(s, 'log')).some((x) => /Apple asks/.test(x))) return 'and Apple’s question comes by itself';
+  },
+  async 'the question about the reminder: once, after the second finished run of a day, with two equal answers'(id) {
+    const p = await open(id, { answerAfter: 500 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400);
+    await today(p, 40); if (await wonders(p)) return 'asked after the first one'; if (id === 'cleancut') await p.evaluate(() => localStorage.setItem('cleancut.daily', 'null')); await p.evaluate(() => globalThis.app.home());
+    await lose(p, 60); if (await wonders(p)) return 'asked after an ordinary round'; await today(p, 2000); if (!(await wonders(p))) return 'never asked';
+    if (!(await p.locator('.over .btn').evaluateAll((l) => l.length === 2 && l[0].className === l[1].className && l[0].offsetHeight === l[1].offsetHeight && l[0].offsetWidth === l[1].offsetWidth && getComputedStyle(l[0]).fontSize === getComputedStyle(l[1]).fontSize))) return 'the two answers don’t look the same';
+    const said = await p.locator('.letter span').textContent(); if ((await phone(p, 'log')).some((x) => /Apple asks|review/.test(x))) return 'Apple’s question is there before anybody has said yes'; if ((await reminders(p)).length) return 'reminders before the answer';
+    await p.click('.over .btn:has-text("Yes")'); await wait(200); const again = () => p.evaluate(() => [...document.querySelectorAll('.over button')].find((x) => /^(Again|Done|Share)/.test(x.textContent)) && document.querySelector('.pa').classList.contains('busy')); if (!(await again())) return 'under Apple’s question the game can be touched, or the result isn’t there';
+    await wait(2600); const log = await phone(p, 'log'), l = await reminders(p); if (log.filter((x) => /Apple asks/.test(x)).join() !== 'Apple asks during over') return `Apple’s question: ${log}`; if (log.some((x) => /met another|review/.test(x))) return `two questions at once: ${log}`;
+    if (l.length !== 7 || l[0].body !== said) return `the picture said "${said}", the message says "${l[0]?.body}"`; if (await p.locator('.pa.busy').count()) return 'the result stays locked';
+    if (id !== 'cleancut') { await p.click('.over .btn:has-text("Again")'); await wait(500); if (await phone(p, 'ads')) return 'an ad right after the question'; }
+  },
+  async 'the question about the reminder: a no is a no'(id) {
+    const p = await open(id, {}, { ...VETERAN, '.runs': 1 }); await wait(400); await today(p, 40); if (!(await wonders(p))) return 'not asked'; await p.click('.over .btn:has-text("No thanks")'); await wait(300); if (await wonders(p) || !(await p.locator('.over .card').isVisible())) return 'the result doesn’t come back';
+    if ((await phone(p, 'log')).some((x) => /Apple asks/.test(x))) return 'a no, and Apple asks all the same'; await p.reload(); await wait(500); if (id === 'cleancut') await p.evaluate(() => localStorage.setItem('cleancut.daily', 'null')); await today(p, 50); if (await wonders(p)) return 'asked a second time'; if ((await reminders(p)).length) return 'a no, and reminders';
+    await p.evaluate(() => globalThis.app.home()); if (!(await p.locator('.small button:has-text("Remind me")').count())) return 'the small link is gone';
+    const q = await open(id, {}, { ...VETERAN, '.runs': 5, '.remind': true }); await wait(400); await today(q, 40); if (await wonders(q)) return 'asked although it is on'; const s = await open(id, {}, { ...VETERAN, '.runs': 1 }); await wait(400); await s.evaluate(() => { globalThis.app.play('daily'); globalThis.app.k.add(5); }); await s.click('.back'); await wait(700); if (await wonders(s)) return 'asked somebody who was leaving';
+  },
+  async 'in Europe the question about ads waits for another break'(id) {
+    const p = await open(id, { country: 'GB', regionAfter: 1200 }, { ...VETERAN, '.runs': 1 }); await wait(400); await p.evaluate(() => { globalThis.app.play('daily'); }); await today(p, 40); if (!(await wonders(p)) || (await asks(p))) return 'two questions at once'; await p.click('.over .btn:has-text("No thanks")'); await wait(900); if (await asks(p)) return 'one question right after the other'; await p.click('.back'); await wait(700); if (!(await asks(p))) return 'the question about ads never comes';
   },
   async 'the privacy page has a link that opens'(id) {
     const p = await open(id, { country: 'GB', regionAfter: 50 }); await wait(700); await p.click('.page .btn:has-text("No, the same")'); await wait(100); await p.evaluate(() => { globalThis.open = (u) => { globalThis.PHONE.log.push(`open ${u}`); return null; }; }); await p.click('.small button:has-text("Privacy")'); await wait(100);
