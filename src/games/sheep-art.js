@@ -12,8 +12,9 @@ const twin = (c, col, knot) => { dot(c, 14, -5, 7.5, '#fff'); c.translate(7, -7)
 const eye = (c, r, col = '#fff') => { dot(c, 16, -6, r, col); dot(c, 16 + r * 0.29, -5.8, r * 0.52, '#111'); };
 
 const WOOL = [[-10, 1, 8], [-5, -7, 8], [5, -7, 8], [10, 1, 8], [1, 5, 9], [-6, 5, 8], [0, -1, 11]];
+const HILL = [[-15, 2, 5.5], [-13.5, -6, 5.5], [-8, -12, 5.5], [0, -14.5, 5.5], [8, -12, 5.5], [13.5, -6, 5.5], [15, 2, 5.5], [-11, 7.5, 5], [-4, 8.5, 5], [4, 8.5, 5], [11, 7.5, 5], [-5, -2, 11], [5, -2, 11]]; // many small curls make the giant look big
 
-// One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it, rear: what sits at its other end, bare: without the usual head, puffs: another shape of wool, with colours, shut: asleep on its feet.
+// One rare sheep for every kind of day. wool and skin: its colours, body and head: what it wears (the head turns round, the body doesn't), back: what hangs behind it, rear: what sits at its other end, bare: without the usual head, puffs: another shape of wool, with colours, shut: asleep on its feet, big: like o.big, and frame is its size in the album.
 // Everything it wears gets the time and may move a little.
 export const RARE = {
   plain: { head(c) { for (const [x, y, col] of [[5, -14, '#ff7eb6'], [11, -17, '#fff'], [17, -14, '#ffb347']]) { for (let i = 0; i < 5; i++) dot(c, x + Math.cos(i * 1.257) * 2.5, y + Math.sin(i * 1.257) * 2.5, 2.1, col); dot(c, x, y, 1.6, '#ffd23f'); } } },
@@ -59,17 +60,20 @@ export const RARE = {
     c.beginPath(); c.moveTo(-3.5, 8.4); c.bezierCurveTo(-17, -1, -11, -12, -3.5, -5); c.bezierCurveTo(4, -12, 10, -1, -3.5, 8.4); c.closePath(); c.fillStyle = '#ffd0e2'; c.strokeStyle = '#ff2f7e'; c.lineWidth = 3; c.lineJoin = 'round'; c.fill(); c.stroke();
   }, head(c) { bow(c, 11, -16, '#ff2f7e', '#b3125a'); } },
   rainbow: { wool: '#f5304d', puffs: ['#f5304d', '#ff9a2e', '#ffe14a', '#4cc764', '#3f9bff', '#9a6bff'].flatMap((col, i) => WOOL.map(([x, y, r]) => { const q = 1 - i * 0.155; return [x * q, 13 + (y - 13) * q, r * q, col]; })) }, // the same wool six times, always a little smaller
+  giant: { big: true, frame: 1.08, puffs: HILL.map(([x, y, r]) => [x, y < 0 ? y * 0.75 : y, r]), back(c) { // a mountain on its back, and the trees up there are tiny
+    form(c, '#8c7a94', [4, -8], [10.6, -21], [17, -6]); form(c, '#a08ca6', [-15, -6], [-4, -30.4], [8, -6]); form(c, '#7d6b86', [-4, -30.4], [8, -6], [-1, -6], [-3.4, -18]);
+    form(c, '#fff', [-8.8, -20], [-4, -31.4], [1.4, -20], [-1, -21.6], [-3, -18.4], [-5.6, -21.4]); form(c, '#fff', [8.2, -16.6], [10.6, -21.6], [13.4, -15.8], [11, -17]);
+  }, body(c) { for (const [x, y] of [[-12, -9.4], [-8.6, -11.6], [7.4, -11.4]]) { line(c, '#5b3a1e', 1, [x, y], [x, y + 2]); form(c, '#2f8a3c', [x - 2.4, y + 0.6], [x, y - 5.4], [x + 2.4, y + 0.6]); } } },
 };
 
 const legs = (c, col, w, y = 14, width = 3.4) => { c.strokeStyle = col; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 7); c.lineTo(-7 + w, y); c.moveTo(6, 7); c.lineTo(7 - w, y); c.stroke(); };
-const HILL = [[-15, 2, 5.5], [-13.5, -6, 5.5], [-8, -12, 5.5], [0, -14.5, 5.5], [8, -12, 5.5], [13.5, -6, 5.5], [15, 2, 5.5], [-11, 7.5, 5], [-4, 8.5, 5], [4, 8.5, 5], [11, 7.5, 5], [-5, -2, 11], [5, -2, 11]]; // many small curls make the giant look big
 // The wool of the rainbow weekend. The yellow is a lemon, so that nobody takes it for gold, and the red is deeper than the ground on Mars.
 export const TINTS = { red: '#e8274f', yellow: '#fbf57a', blue: '#2f86f0' };
 
 // Draws one animal around 0,0. The body stays round; the head (and the tail) wander over to the other side when it turns (o.look).
-// o: { kind, hop, look, face, id, bold }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice) }
+// o: { kind, hop, look, face, id, bold }, mood: { time, afraid (wolves on payback day), slides (nobody moves a leg on the ice), framed (a picture for the album: whoever is too big for it gets smaller) }
 // Any sheep may also be o.asleep, a o.lamb or o.big (twice as wide, the feet stay where they are), and a white one can have a o.tint for its wool.
-export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) {
+export function animal(c, o, { time = 0, afraid = false, slides = false, framed = false } = {}) {
   const look = o.look ?? 1, side = o.face || 1, step = slides ? 0 : Math.sin(o.hop);
   const part = (x, draw) => { c.save(); c.translate(x * look, 0); c.scale(side * Math.max(0.6, Math.abs(look)), 1); c.translate(-x, 0); draw(); c.restore(); };
   const wolfHead = (col) => {
@@ -95,7 +99,7 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
   }
   const rare = o.kind === 'rare' ? RARE[o.id] || RARE.plain : null, fake = o.kind === 'fake', slip = fake && (time * 0.42 + (o.bold || 0)) % 1 < 0.24; // every now and then the wolf looks out
   const wool = rare?.wool || (o.kind === 'black' ? '#3a3548' : o.kind === 'gold' ? '#ffd23f' : o.tint || '#ffffff'), skin = rare?.skin || (o.kind === 'black' ? '#d9cfe0' : '#3a3548'), w = step * 3;
-  const { asleep, lamb, big } = o, size = lamb ? 0.68 : big ? 1.9 : rare?.size || 1;
+  const { asleep, lamb } = o, big = o.big || rare?.big, size = (framed && rare?.frame) || (lamb ? 0.68 : big ? 1.9 : rare?.size || 1);
   c.save(); if (size !== 1) { c.translate(0, 14); c.scale(size, size); c.translate(0, -14); }
   if (asleep) { const deep = Math.sin(time * 1.9 + (o.bold || 0)) * 0.025; c.translate(0, 15); c.scale(1.06 - deep, 0.84 + deep); c.translate(0, -15); } // lies flat and breathes
   if (rare?.back) part(0, () => rare.back(c, time));
@@ -103,8 +107,8 @@ export function animal(c, o, { time = 0, afraid = false, slides = false } = {}) 
   if (asleep) part(0, () => { oval(c, 15, 13, 5, 2.4, skin); oval(c, -11, 13.4, 4, 2, skin); }); else if (big) { c.strokeStyle = skin; c.lineWidth = 4.4; c.lineCap = 'round'; c.beginPath(); for (const [x, q] of [[-10, w], [-4, -w], [4, w], [10, -w]]) { c.moveTo(x, 10); c.lineTo(x + q * 0.4, 13); } c.stroke(); }
   else if (slides) { legs(c, skin, 0, 12); line(c, skin, 3.4, [-9, 7], [-16, 10]); line(c, skin, 3.4, [9, 7], [16, 10]); } else legs(c, fake ? '#4b5068' : skin, w);
   if (rare?.boots) for (const x of [-7 + w, 7 - w]) { c.fillStyle = rare.boots; c.beginPath(); c.roundRect(x - 2.6, 10, 6.4, 5, 1.8); c.fill(); }
-  for (const [x, y, r, col] of big ? HILL : rare?.puffs || WOOL) dot(c, x, y, r, col || wool);
-  if (!rare?.puffs) oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
+  for (const [x, y, r, col] of rare?.puffs || (big ? HILL : WOOL)) dot(c, x, y, r, col || wool);
+  if (!rare?.puffs || big) oval(c, 0, 8.5, 13, 4.6, o.kind === 'black' || o.id === 'night' ? 'rgba(0,0,0,.2)' : wool === '#ffd23f' ? 'rgba(190,100,0,.22)' : wool === '#ffffff' || rare ? 'rgba(70,90,150,.15)' : 'rgba(110,40,0,.14)');
   if (rare?.rear) part(-14, () => rare.rear(c, time));
   if (rare?.body) part(0, () => rare.body(c, time));
   part(14, () => {
