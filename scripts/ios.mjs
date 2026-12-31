@@ -64,11 +64,14 @@ const BUYERS = `su67r6k2v3 22mmun2rn5 238da6jt44 294l99pt4k 2fnua5tdw4 2u9pt9hc8
   gta9lk7p23 vutu7akeur y5ghdn5j9k n38lu8286q 47vhws6wlr kbmxgpxpgc c3frkrj4fj 8c4e2ghe7u 3qcr597p9d`.split(/\s+/);
 const [red, green, blue] = [1, 3, 5].map((i) => parseInt(app.bg.slice(i, i + 2), 16)), bright = red * 0.3 + green * 0.59 + blue * 0.11; // the clock has to be readable, whatever the phone's own mode
 const edit = (file, change) => { const path = `${root}/ios/App/${file}`, was = readFileSync(path, 'utf8'), now = change(was); if (was === now) throw new Error(`${file}: nothing changed, Capacitor's template is different now`); writeFileSync(path, now); };
+// loopsheep:// opens the game: an event card in the App Store needs such an address.
 edit('App/Info.plist', (s) => s
   .replace(/\s*<string>UIInterfaceOrientation(Landscape\w+|PortraitUpsideDown)<\/string>/g, '')
   .replace('<string>armv7</string>', '<string>arm64</string>')
   .replace('<key>LSRequiresIPhoneOS</key>', `<key>SKAdNetworkItems</key>
 	<array>${BUYERS.map((b) => `<dict><key>SKAdNetworkIdentifier</key><string>${b}.skadnetwork</string></dict>`).join('')}</array>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>${bundle}</string><key>CFBundleURLSchemes</key><array><string>${id}</string></array></dict></array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIStatusBarStyle</key>
