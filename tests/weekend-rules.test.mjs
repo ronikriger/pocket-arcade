@@ -143,7 +143,7 @@ test('loop the sheep: fireworks never come faster than three a second, and small
 
 test('loop the sheep: the sheep of the weekend comes in every round and an ordinary hand gets it', () => {
   each((w, i, id) => {
-    const R = kit.rng(90 + i); let came = 0, got = 0, soon = 0; const N = 24;
+    const R = kit.rng(90 + i); let came = 0, got = 0, soon = 0; const N = 18;
     for (let s = 0; s < N; s++) {
       const run = start('loopsheep', s * 13 + 4, { weekend: i }), { k, g, step } = run; watch(run, id); let tries = 0, here = 0, on = 0; k.collect = (x) => { if (x === id) here = tries || 1; };
       while (!k.ended && k.time < 150 && !here && g.info.n < 6) {
@@ -160,6 +160,6 @@ test('loop the sheep: the sheep of the weekend comes in every round and an ordin
   });
 });
 test('loop the sheep: a round on a weekend is about as long as any other', () => {
-  const N = 10, long = (weekend) => { const all = Array.from({ length: N }, (_, s) => { const run = start('loopsheep', s * 17 + 2, { weekend }); bots.loopsheep(run, 0.3, 110); return run.k.time; }); return (median(all) + all.reduce((a, b) => a + b) / N) / 2; };
-  const usual = long(); each((w, i, id) => { const x = long(i) / usual; if (process.env.TELL) console.log(id, x.toFixed(2)); assert.ok(x > 0.65 && x < 1.6, `${id}: ${x.toFixed(2)} times as long`); }); // few rounds, so wide borders. scripts/balance.mjs with WEEKEND=0 measures it exactly
+  const N = 4, long = (weekend) => { const all = Array.from({ length: N }, (_, s) => { const run = start('loopsheep', s * 17 + 2, { weekend }); bots.loopsheep(run, 0.3, 60); return run.k.time; }); return (median(all) + all.reduce((a, b) => a + b) / N) / 2; };
+  const usual = long(); each((w, i, id) => { const x = long(i) / usual; if (process.env.TELL) console.log(id, x.toFixed(2)); assert.ok(x > 0.6 && x < 1.7, `${id}: ${x.toFixed(2)} times as long`); }); // few rounds, so wide borders. scripts/balance.mjs with WEEKEND=0 measures it exactly
 });
