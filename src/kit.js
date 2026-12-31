@@ -545,7 +545,7 @@ export function mount(game, { onExit } = {}) {
       root.classList.add('busy'); try { await remindMe(true); } finally { root.classList.remove('busy'); } // Apple's question lies over the result, and nothing under it reacts
     }, true);
     p.classList.remove('best');
-    p.replaceChildren(big, text('cause', o.cause), gap(), text('tag', 'Shall we tell you what tomorrow brings?'), note, text('fine', 'One message a day at most. After a week without you they stop. You can switch them off on the first screen.'), gap(), answer('Yes, remind me', true), answer('No thanks', false));
+    p.replaceChildren(big, text('cause', o.cause), gap(), text('tag', 'Shall we tell you what tomorrow brings?'), note, text('fine', 'One message a day at most, and none after a week away. You can switch them off on the first screen.'), gap(), answer('Yes, remind me', true), answer('No thanks', false));
     reveal(p);
   }
 

@@ -15,7 +15,7 @@ const dot = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 // What one day brings. preview: what its run deals, weekend: the one that begins on this day, row: how many days in a row it would be.
 export function words(game, { day, preview, weekend, row = 0 }) {
   const run = ((game.modes || []).find((m) => m.id === 'daily')?.label || "Today's run").replace("'", '’'), ours = run[0].toLowerCase() + run.slice(1);
-  const news = game.news || 'a new run is ready', [a, b, c] = preview.map((x) => `${x.icon} ${x.name}`), first = game.surprises[preview[0].id];
+  const news = game.news || 'a new run is ready', [a, b, c] = preview.map((x) => `${x.icon}\u00a0${x.name}`), first = game.surprises[preview[0].id];
   const text = weekend ? `${weekend.name}, until Sunday: ${dot(weekend.how)} ${weekend.sheep} is visiting, too.` : [
     `${run}: ${a}, then ${b}.`,
     `Waiting in ${ours}: ${a}. ${dot(first.how || first.line)}`,

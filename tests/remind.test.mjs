@@ -43,7 +43,7 @@ test('reminder: in all games, for three years, short, complete and different fro
 test('reminder: the surprises it names are the first ones in the real run of that day, in that order', () => {
   for (const g of games) for (let day = 12; day < 24; day++) {
     const p = open(g.id, { day, prefs: { games: 9 } }); p.do((a) => a.play('daily'));
-    const real = p.do((a) => g.preview(a.k.dice)), body = words(g, { day, preview: deals(g)(day) }), named = Object.values(g.surprises).filter((x) => x.icon && body.includes(`${x.icon} `)).map((x) => x.icon).sort((a, b) => body.indexOf(a) - body.indexOf(b));
+    const real = p.do((a) => g.preview(a.k.dice)), body = words(g, { day, preview: deals(g)(day) }), named = Object.values(g.surprises).filter((x) => x.icon && body.includes(`${x.icon}\u00a0`)).map((x) => x.icon).sort((a, b) => body.indexOf(a) - body.indexOf(b));
     assert.ok(named.length > 0 && named.length < 4, body); assert.deepEqual(named, real.slice(0, named.length).map((x) => x.icon), `${g.id} ${day}: ${body}`);
   }
 });
