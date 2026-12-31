@@ -404,7 +404,7 @@ test('loop the sheep: lightning never flickers', () => { // three flashes a seco
 });
 
 test('loop the sheep: the album has one rare sheep for every kind of day, each with a name, a hint and a face, and each really comes', () => {
-  const game = games.find((x) => x.id === 'loopsheep'), kinds = ['plain', ...Object.keys(sheep.TWISTS)]; assert.deepEqual(game.album.map((a) => a.id).sort(), kinds.sort());
+  const all = games.find((x) => x.id === 'loopsheep').album, game = { album: all.filter((a) => !a.when) }, kinds = ['plain', ...Object.keys(sheep.TWISTS)]; assert.deepEqual(game.album.map((a) => a.id).sort(), kinds.sort());
   assert.equal(new Set(game.album.map((a) => a.name)).size, game.album.length); for (const a of game.album) { assert.ok(a.name.length <= 15 && a.hint.length > 5); assert.ok(art.RARE[a.id].head || art.RARE[a.id].body); }
   for (const { id } of game.album) { let came = 0; for (let seed = 1; seed <= 40 && !came; seed++) { const { g, step } = calmly(seed, id === 'plain' ? 2 : 6, id === 'plain' ? [] : [id]); g.revive(); for (let i = 0; i < 60 * 9 && !came; i++) { step(); came = g.info.herd.some((o) => o.kind === 'rare' && o.id === id); } } assert.ok(came, `${id} never comes`); }
 });

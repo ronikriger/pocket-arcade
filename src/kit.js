@@ -212,11 +212,12 @@ const CSS = `
 .pa .flock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:342px;margin-top:12px}
 .pa .flock button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border-radius:14px;background:var(--card);padding:5px 2px 6px;font:700 12px/1.15 ui-rounded,system-ui,sans-serif}
 .pa .flock canvas{position:static;width:64px;height:52px}.pa .flock span{display:grid;place-items:center;min-height:2.3em}.pa .flock .no canvas{filter:brightness(0) opacity(.26)}.pa .flock .no span{opacity:.6}
-.pa .page .tag.two-lines{min-height:2.6em}
+.pa .page .tag.two-lines{min-height:2.6em}.pa .page h2{font-size:27px;line-height:1;font-weight:inherit;margin-top:26px}
+.pa .foot{--under:calc(env(safe-area-inset-bottom,0px) + 20px);flex:none;position:sticky;bottom:calc(-1*var(--under));z-index:1;display:flex;justify-content:center;width:100%;margin-bottom:calc(-1*var(--under));padding-bottom:var(--under);background:var(--bg)}
 @media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
 @media (max-height:620px),(max-width:340px){.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
- .pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
+ .pa .foot{--under:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
  .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,calc(var(--w)*.11))}}
 @media (max-height:560px){.pa .home .goal:not(.top){display:none}}
 .pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 48px)}
@@ -497,7 +498,7 @@ export function mount(game, { onExit, web } = {}) {
       const purse = text('purse', '', 'span'); purse.append(coin(), String(coins)); // the coin stays with its number
       tile('🛠️', coins ? ['Upgrades ', purse] : 'Upgrades', () => upgradesPage(), canBuy());
       tile('🎨', 'Looks', looksPage, newLooks().length > 0);
-      if (game.album) tile('🐑', `Flock ${known()}/${game.album.length}`, flockPage, known() > k.store.get('seenFlock', -1)); // a dot also before the first visit
+      if (game.album) tile('🐑', `Flock ${known()}/${flock.length}`, flockPage, caught() > k.store.get('seenFlock', -1)); // a dot also before the first visit
       ranking = () => { tile('🏆', 'Ranking', () => (native.hasBoards() ? native.showBoards() : toast('Game Center isn’t ready yet'))); ranking = null; }; // Apple says only after a moment who is signed in
       if (native.hasBoards() || store.get('boards', false)) ranking(); // whoever was signed in last time: at once, or the tiles would move under the finger
       p.append(tiles);
@@ -579,19 +580,26 @@ export function mount(game, { onExit, web } = {}) {
     show('page');
   }
 
-  // Who has been caught so far. The others are only shadows, with a hint where to look.
-  const known = () => Object.keys(album).length;
+  // Who has been caught so far. The others are only shadows, with a hint where to look. Who only comes at certain times (when) has a part of the page for itself:
+  // a flock that was full before stays full.
+  const flock = (game.album || []).filter((a) => !a.when), guests = (game.album || []).filter((a) => a.when);
+  const known = (list = flock) => list.filter((a) => album[a.id]).length, caught = () => Object.keys(album).length;
   function flockPage() {
-    k.store.set('seenFlock', known());
-    const list = text('flock', '', 'div'), line = text('tag two-lines', known() ? 'Tap one to see where it lives' : 'Rare sheep look in now and then. Who will be your first?');
-    for (const who of game.album) {
-      const b = document.createElement('button'), pic = document.createElement('canvas'), c = pic.getContext('2d'), n = album[who.id] || 0;
-      pic.width = 192; pic.height = 156; c.translate(97, 96); c.scale(3, 3); game.portrait(c, who.id);
-      b.append(pic, text('', n ? who.name : '?', 'span')); b.className = n ? '' : 'no'; b.setAttribute('aria-label', n ? who.name : `Not found yet. ${who.hint}`);
-      b.onclick = () => { wakeAudio(); sfx.note(n ? 6 : 2); line.textContent = n ? `${who.name}: ${who.hint.toLowerCase()}. Caught ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}` : who.hint; };
-      list.append(b);
-    }
-    $('.page').replaceChildren(text('', `Flock ${known()}/${game.album.length}`, 'h1'), line, list, gap(), button('Done', home));
+    k.store.set('seenFlock', caught());
+    const part = (list, words) => { // the line that answers a tap stays next to its sheep
+      const line = text('tag two-lines', words), box = text('flock', '', 'div');
+      for (const who of list) {
+        const b = document.createElement('button'), pic = document.createElement('canvas'), c = pic.getContext('2d'), n = album[who.id] || 0, when = who.when?.(dayNumber()), hint = when?.line || who.hint;
+        pic.width = 192; pic.height = 156; c.translate(97, 96); c.scale(3, 3); game.portrait(c, who.id);
+        b.append(pic, text('', n ? who.name : when?.tag || '?', 'span')); b.className = n ? '' : 'no'; b.setAttribute('aria-label', n ? who.name : `Not found yet. ${hint}`);
+        b.onclick = () => { wakeAudio(); sfx.note(n ? 6 : 2); line.textContent = n ? `${who.name}: ${hint[0].toLowerCase()}${hint.slice(1)}. Caught ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}` : hint; };
+        box.append(b);
+      }
+      return [line, box];
+    };
+    const foot = text('foot', '', 'div'); foot.append(button('Done', home)); // the way out stays in sight
+    $('.page').replaceChildren(text('', `Flock ${known()}/${flock.length}`, 'h1'), ...part(flock, known() ? 'Tap one to see where it lives' : 'Rare sheep look in now and then. Who will be your first?'),
+      ...(guests.length ? [text('', `Weekend sheep ${known(guests)}/${guests.length}`, 'h2'), ...part(guests, 'Each one looks in from Friday to Sunday, on its own weekend')] : []), gap(), foot);
     $('.back').hidden = true; $('.mute').hidden = true;
     show('page');
   }

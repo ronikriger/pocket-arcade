@@ -174,7 +174,8 @@ export default function world(ID, BOT, HTML, LEVEL, FONT) {
     let ph = null, where = 'start', rounds = 0; const book = { sinceAd: 0, played: 0, at: -1e15, ever: 0, took: 0 };
     const note = (kind, text) => { if (out.bad.length < 25 && !out.bad.some((b) => b.kind === kind && b.text === text)) out.bad.push({ kind, text: String(text).slice(0, 230), where, round: rounds }); if (tell) console.log('BAD', kind, text, where); };
     const say = (...a) => { if (tell) console.log(`${Math.round((ph?.now || 0) / 100) / 10}s`, ...a); };
-    let wall = new RealDate(2026, 11, 28 + (seed % 4), 7 + Math.floor(r() * 14), Math.floor(r() * 60)).getTime(), games = 0;
+    // They begin in eleven different weeks, so that all ten weekends of Loop the Sheep (src/weekend.js) are lived through.
+    let wall = new RealDate(2026, 11, 28 + (seed % 4) + 7 * (Math.floor(seed / 4) % 11), 7 + Math.floor(r() * 14), Math.floor(r() * 60)).getTime(), games = 0;
 
     const checkAds = (more = 0) => { // the promises: none in the first five rounds, one per three rounds and two minutes at most, never in the middle of a round
       for (const a of ph.log.ads.splice(0)) {
