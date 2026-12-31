@@ -18,6 +18,7 @@
 // Only normal rounds wait. Today's run (seeded, daily) is played in one go, always as the run of the day it began on: k.day.
 // play('daily', false, false, day) plays today's run of another day, for a friend's link: it costs no try and leaves today's score, the ranking and the streak alone.
 import * as native from './native.js';
+import { came, messages, noted } from './remind.js';
 import { PRICES, amounts, coinsFor, finish, goalsNow, kept, needed, number, offer, repair, streakCoins } from './progress.js';
 
 export const W = 390;
@@ -196,6 +197,9 @@ const CSS = `
 .pa .looks .pips{display:block;letter-spacing:3px;font:700 12px system-ui;margin-top:3px}.pa .looks em{display:block;font:600 15px/1.3 system-ui}
 .pa .coins{display:flex;align-items:center;gap:8px;padding:6px 0 2px}.pa .coins small{display:block;font:600 13px/1.35 ui-rounded,system-ui,sans-serif;opacity:.85}
 .pa .next{font-size:13px;opacity:.85;padding-top:5px}.pa .next.up{font-size:15px;opacity:1;color:var(--good);animation:pa-pop .5s .9s backwards}.pa .coins span{flex:1}.pa .coins button{background:var(--accent);color:var(--accentInk);border-radius:12px;min-height:42px;padding:0 14px;font:700 13px system-ui}
+.pa .letter{display:flex;gap:11px;align-items:center;width:100%;max-width:340px;margin-top:16px;padding:12px 14px 12px 12px;border-radius:20px;background:#fffffff0;color:#15151a;box-shadow:0 6px 22px rgba(0,0,0,.22);font:400 15px/1.3 system-ui;text-align:left}
+.pa .letter i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--accent);font-style:normal;font-size:25px}.pa .letter div{flex:1;min-width:0}.pa .letter b{display:flex;gap:8px;justify-content:space-between;align-items:baseline;font-weight:650}.pa .letter small{font:400 13px system-ui;opacity:.65;white-space:nowrap}
+.pa .fine{font:500 14px/1.4 ui-rounded,system-ui,sans-serif;max-width:320px;margin-top:14px;text-wrap:balance}
 .pa .two{display:flex;gap:9px;width:100%;max-width:300px}.pa .two .btn{min-width:0}
 .pa .long{font:400 15px/1.5 system-ui;text-align:left;max-width:310px;margin-top:18px}
 .pa.busy .stage{pointer-events:none}.pa.busy .btn,.pa.busy .coins button{opacity:.6}
@@ -238,7 +242,6 @@ const ICON = {
 
 export function mount(game, { onExit } = {}) {
   const key = (name) => `${game.id}.${name}`;
-  const news = game.news || 'a new run is ready'; // what the daily reminder says
   const modes = game.modes || [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's run", seeded: true }];
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const now = () => modes.find((m) => m.id === mode) || modes[0], fixed = () => !!(now().seeded || now().daily);
@@ -263,6 +266,7 @@ export function mount(game, { onExit } = {}) {
   let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
   let day = dayNumber(), guest = false, loading = false, returned = false, unsaved = 0; // day: whose run it is, also after midnight. guest: a friend's run of another day. returned: just taken up again
   let stars = null; // Apple's question for stars, as long as it may still come
+  let asking = false; // the question about the reminder came in this break: no other question and no ad in it
   let said = null, toned = '', bits = [], topped = false; // paper rain over every screen, and whether this round has passed the old best
   let parts = [], pops = [], run = {}, told = 0, slot = null, lasted = 0, before = 0, blamed = null, boosts = {}, stageNo = 1, weekend = null, seen = []; // seen: the surprises this round has met, in order
   let upgrades = amounts(store.get(key('upgrades'), {}), game.upgrades, PRICES.length), coins = number(store.get(key('coins'), 0));
@@ -489,7 +493,7 @@ export function mount(game, { onExit } = {}) {
       else p.append(button(label, (b) => (!over ? play(m.id) : mine?.score ? share(resultLine(game, mine), b) : toast('All three tries are used. A new run comes tomorrow')), i > 0 || !!saved));
     });
     const row = text('small', '', 'div');
-    const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); };
+    const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); return b; };
     const tiles = text('tiles', '', 'div');
     const tile = (icon, label, go, dot) => { const b = document.createElement('button'); b.append(text('pic', icon, 'i'), ...[label].flat()); if (dot) b.className = 'dot'; b.onclick = () => { wakeAudio(); sfx.tick(); native.haptic('light'); go(b); }; tiles.append(b); };
     if (played()) { // nothing to buy or dress up before the first round
@@ -502,17 +506,48 @@ export function mount(game, { onExit } = {}) {
       p.append(tiles);
     }
     if (headStart() > 1) link(`From ${game.unit} 1`, () => play('main', null, true));
-    if (native.isNative) link(k.store.get('remind', false) ? 'Reminder on' : 'Remind me', async (b) => {
-      const on = !k.store.get('remind', false), ok = await native.remind(on, game.name, news);
-      k.store.set('remind', on && ok);
-      b.textContent = on && ok ? 'Reminder on' : 'Remind me';
-      toast(!on ? 'Reminder off' : ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings');
-    });
+    bell = native.isNative ? link('', () => remindMe(!reminding())) : null; paintBell();
     link('Privacy', privacyPage);
     p.append(row);
     show('home');
     g.reset(mode);
-    if (native.isNative && k.store.get('remind', false)) native.remind(true, game.name, news); // moves the next week of reminders along
+    plan();
+  }
+
+  // The daily reminder. The next seven messages are planned anew whenever something in them may have changed; src/remind.js says when they come and what they say.
+  let bell = null, allowed = true; // the small link on the first screen, and whether the phone lets us
+  const reminding = () => !!k.store.get('remind', false) && allowed, paintBell = () => { if (bell) bell.textContent = reminding() ? 'Reminder on' : 'Remind me'; };
+  const clock = () => { const t = new Date(); return { day: dayNumber(t), minute: t.getHours() * 60 + t.getMinutes(), now: t.getTime() }; };
+  const begun = () => triesLeft() < TRIES || !!today('today') || !!today('daily') || !!g.halfway?.(); // today's run is no news any more
+  function letters() {
+    const t = clock(), told = came(k.store.get('told', []), t);
+    const list = messages(game, { ...t, times: k.store.get('times', []), played: begun(), told: told.length > 0, preview: (day) => game.preview((what) => rng(seedOf(`${game.id} ${day} ${what}`))), row: (day) => { const was = k.store.get('streak', null); return was?.last === day ? 0 : nextStreak(was, day).count; } });
+    return { list, told: [...told, ...list.map((m) => [m.day, m.at.getHours() * 60 + m.at.getMinutes(), m.at.getTime()])] };
+  }
+  async function plan() {
+    if (!native.isNative || !k.store.get('remind', false)) return;
+    const { list, told } = letters(); k.store.set('told', told);
+    allowed = await native.remind(list); paintBell();
+  }
+  const hourOf = (m) => `${m.day === dayNumber() ? 'today' : 'tomorrow'} at ${m.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  async function remindMe(on) { // somebody's own decision, here or on the first screen: from then on the game never asks by itself
+    k.store.set('reminded', true);
+    const { list, told } = letters(), ok = await native.remind(on ? list : null, on);
+    k.store.set('remind', on && ok); k.store.set('told', on && ok ? told : came(k.store.get('told', []), clock())); allowed = true; paintBell();
+    toast(!on ? 'Reminder off' : ok ? `Reminder on: ${hourOf(list[0])}` : 'Allow notifications in Settings');
+  }
+  // Asked by itself once, on the result of somebody's second finished today's run (in total) or later. With what it would really say tomorrow, and two answers that are equally easy.
+  function askReminder(o) {
+    asking = true; k.store.set('reminded', true);
+    const p = $('.over'), m = letters().list.find((x) => x.day > dayNumber()), big = text('big', o.score, 'div'), note = text('letter', '', 'div'), words = text('', '', 'div'), top = text('', m.title, 'b');
+    big.style.setProperty('--n', Math.max(3, String(o.score).length)); top.append(text('', hourOf(m).replace('t', 'T').replace(' at', ','), 'small')); words.append(top, text('', m.body, 'span')); note.append(text('', game.icon, 'i'), words);
+    const answer = (label, yes) => button(label, async () => {
+      results(o); if (!yes) return;
+      root.classList.add('busy'); try { await remindMe(true); } finally { root.classList.remove('busy'); } // Apple's question lies over the result, and nothing under it reacts
+    }, true);
+    p.classList.remove('best');
+    p.replaceChildren(big, text('cause', o.cause), gap(), text('tag', 'Shall we tell you what tomorrow brings?'), note, text('fine', 'One message a day at most, and none after a week away. You can switch them off on the first screen.'), gap(), answer('Yes, remind me', true), answer('No thanks', false));
+    reveal(p);
   }
 
   function goalCard(now, xp) {
@@ -631,7 +666,7 @@ export function mount(game, { onExit } = {}) {
     $('.toast')?.remove();
     mode = m; picking = null;
     const saved = go && !fixed() ? waiting() : null, old = saved || fixed() ? null : settle();
-    revived = !!saved?.revived; stars = null; day = guest ? of : dayNumber(); seen = []; returned = !!saved; unsaved = 0;
+    revived = !!saved?.revived; stars = null; asking = false; day = guest ? of : dayNumber(); seen = []; returned = !!saved; unsaved = 0;
     parts = []; pops = []; bits = []; topped = false; run = saved?.run || {}; told = 0; lasted = 0; blamed = null; freeze = 0; ready = false; found = saved?.found || []; boosts = saved?.boosts || {}; paid = saved?.paid || 0; stageNo = saved?.stageNo || 1;
     goalsNow(prog, game.goals, run).forEach((o, i) => { if (o.done) told |= 1 << i; });
     k.rand = k.dice('rest'); weekend = fixed() ? null : saved ? saved.weekend : game.weekend?.(dayNumber()) || null;
@@ -702,10 +737,15 @@ export function mount(game, { onExit } = {}) {
     if (guest) r.guest = true;
     else if (fixed() && day !== dayNumber()) r.late = true; // begun before midnight: it counts for yesterday, and yesterday's ranking is closed
     else native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
-    setTimeout(() => { if (state === 'over' && !gone) results({ r, note, cause, canRevive, isDaily, seeded, record, old, marks }); }, quick ? 250 : blamed || g.linger ? 1500 : 800);
+    const c = clock(); k.store.set('times', noted(k.store.get('times', []), c.day, c.minute));
+    if (fixed() && !guest && !quick && !revived) k.store.set('runs', number(k.store.get('runs', 0)) + 1); // finished, not left
+    plan();
+    setTimeout(() => { if (state === 'over' && !gone) results({ r, note, cause, canRevive, isDaily, seeded, record, old, marks, score, quick }); }, quick ? 250 : blamed || g.linger ? 1500 : 800);
   }
 
-  function results({ r, note, cause, canRevive, isDaily, seeded, record, old, marks }) {
+  function results(o) {
+    if (native.isNative && fixed() && !guest && !o.quick && number(k.store.get('runs', 0)) > 1 && !k.store.get('reminded', false) && !k.store.get('remind', false)) return askReminder(o);
+    const { r, note, cause, canRevive, isDaily, seeded, record, old, marks } = o;
     const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && native.rewardedReady();
     const unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
     if (r.levels || (record && old)) setTimeout(() => { if (!gone && state === 'over') { sfx.win(); native.haptic('success'); rain(record && old ? 110 : 50); } }, 600);
@@ -728,7 +768,7 @@ export function mount(game, { onExit } = {}) {
     if (r.levels) card.append(text('next up', `Rank ${prog.level}!${news.length ? ` New: ${news.join(', ')}` : ''}`, 'div')); // stays there to be read, and covers nothing
     else if (found.length) card.append(text('next up', `New in your flock: ${found.join(', ')}`, 'div'));
     else if (soon) card.append(text('next', soon, 'div'));
-    if (record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
+    if (!asking && record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
     const line = isDaily || r.guest ? '' : r.late ? 'That was yesterday’s run. A new one is ready' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
     p.replaceChildren(big, text('cause', cause), text('note', [line, note].filter(Boolean).join('\n')), gap(), card);
@@ -749,13 +789,15 @@ export function mount(game, { onExit } = {}) {
     if (isDaily) p.append(button('Share', (b) => share(resultLine(game, { score, day, marks, of: now().of }), b)), button('Done', home, true));
     else {
       p.append(button(seeded && !guest ? (triesLeft() ? `Again (${triesLeft()} left today)` : waiting() ? 'Continue' : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone && state === 'over') play(mode, false, false, guest ? day : undefined); }));
-      if (seeded && !guest && !triesLeft() && native.isNative && !k.store.get('remind', false)) p.append(button('Remind me tomorrow', async (b) => { b.disabled = true; const ok = await native.remind(true, game.name, news); k.store.set('remind', ok); toast(ok ? `We'll tell you when ${news}` : 'Allow notifications in Settings'); if (ok) b.remove(); else b.disabled = false; }, true));
       // Of today's run people send the best try, and the button says so when that isn't the one on the screen.
       const two = text('two', '', 'div'), can = canBuy(), mine = seeded && { ...(guest ? { score, day, stage: stageNo, seen } : today('today', day)), found: record ? found : [] };
       const word = guest ? 'Share' : seeded ? (!triesLeft() ? 'Share today' : record ? 'Share' : `Share ${mine.score}`) : record && old ? 'Share best' : found.length ? 'Share my find' : 'Share'; // short: Gum Panic's letters are wide
       two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button(word, (b) => share(resultLine(game, mine || { score, stage: stageNo, seen, best: record && old > 0, found }), b), true));
       p.append(two);
     }
+    reveal(p);
+  }
+  function reveal(p) {
     $('.back').hidden = false;
     $('.hud').hidden = true;
     show('over');
@@ -776,7 +818,7 @@ export function mount(game, { onExit } = {}) {
   const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played), took: number(a?.took) }; }; // what has been played since the last ad, and how long that was
   const noteAd = (what) => store.set('ads', { ...adBook(), at: Date.now(), ...what }); // already when it comes up: whoever quits the game out of a long one isn't met by the next
   async function maybeAd() {
-    if (stars) return; // whoever was just asked for stars gets the ad after the next round
+    if (stars || asking) return; // whoever was just asked something gets the ad after the next round
     const a = adBook(), begin = { games: 0, played: 0 };
     if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played, lastAd: a.took }) && (await during((say) => native.interstitial(say, () => noteAd({ ...begin, took: 0 }))))) noteAd({ ...begin, took: native.adTook() });
   }
@@ -798,7 +840,7 @@ export function mount(game, { onExit } = {}) {
   // From the first points on a round is worth something. Says whether it can be taken up again.
   function save() {
     if (!['play', 'paused', 'choose'].includes(state) || !(score > 0)) return false;
-    unsaved = 0; aired(); if (!guest) markDay();
+    unsaved = 0; aired(); if (!guest && !streak().played) { markDay(); plan(); }
     if (fixed() || !g.save || !g.load) { bank(); return false; } // iOS closes apps in the background without asking
     const data = keeps(); // null: already lost. It still counts, at the next start at the latest
     k.store.set('saved', { game: data, score, before, paid, revived, run, boosts, stageNo, seen, weekend, found, pick: state === 'choose' ? picking : null });
@@ -847,7 +889,7 @@ export function mount(game, { onExit } = {}) {
   };
   const hide = () => {
     restAudio(document.hidden);
-    if (document.hidden) away(); else if (state === 'home' && !$('.home').hidden && shownDay !== dayNumber()) home(); // the next morning there is a new run
+    if (document.hidden) away(); else if (state === 'home' && !$('.home').hidden && shownDay !== dayNumber()) home(); /* the next morning there is a new run */ else plan();
   };
   const away = () => { pause(); save(); }; // in this order: letting go can still change something, or end the round
   const giveBack = () => { if (now().seeded && !guest && !score && day === dayNumber()) useTry(-1); }; // opened by mistake: that costs nothing
@@ -981,7 +1023,7 @@ export function mount(game, { onExit } = {}) {
   native.init({
     signedIn: () => { store.set('boards', true); if (state === 'home') ranking?.(); native.submitScore('best', best(modes[0].id)); },
     cover: away, // something of Apple's or an ad lies over the game
-    quiet: () => (state === 'home' && !$('.home').hidden) || (state === 'over' && !$('.over').hidden),
+    quiet: () => (state === 'home' && !$('.home').hidden) || (state === 'over' && !$('.over').hidden && !asking),
     ask: () => askAboutAds(),
   });
   return {
