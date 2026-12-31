@@ -208,12 +208,13 @@ export default {
     }
     const hue = () => Object.keys(TINTS)[Math.floor(k.rand() * 3)];
     const twinOf = (o) => (pairs() && o.flock ? herd.find((x) => x.flock === o.flock && x.slot === (o.slot ^ 1)) : undefined);
+    const below = (t) => { const f = field(); return t.y + (t.y > (f.y0 + f.y1) / 2 ? -28 : 28); }; // next to its twin, on the side of the meadow: outside it would add up
     const wide = () => (pairs() ? 20 : k.has('dog') ? 17 : 24); // how far they stand from the middle of their group
     // What the weekend wants from somebody new: to come in next to its twin, to be one of the sleepy half, or a big one.
     function greet(o) {
       if (!grazes(o)) return;
       if (is('giant') && o.kind !== 'fake') { const all = herd.filter((x) => grazes(x) && x.kind === o.kind); o.big ||= all.filter((x) => x.big).length * 7 < all.length && (hello || k.rand() < 0.25); } // a new one doesn't come at once
-      if (pairs()) { const f = field(), off = (x) => x.air || x.x < f.x0 || x.x > f.x1 || x.y > f.y1; flockOf(o); const t = twinOf(o); if (t && off(t) && off(o)) Object.assign(o, { x: t.x + (t.air ? 30 : 0), y: t.y + (t.air ? 0 : 28), air: t.air }); }
+      if (pairs()) { const f = field(), off = (x) => x.air || x.x < f.x0 || x.x > f.x1 || x.y > f.y1; flockOf(o); const t = twinOf(o); if (t && off(t) && off(o)) Object.assign(o, { x: t.x + (t.air ? 30 : 0), y: t.air ? t.y : below(t), air: t.air }); }
       if (is('sleep') && o.kind !== 'fake' && !o.nap) { const all = herd.filter((x) => grazes(x) && x.kind !== 'fake'); o.nap = all.filter((x) => x.nap).length * 2 < all.length - 1; }
     }
     const join = (o) => { herd.push(o); greet(o); };
@@ -310,7 +311,7 @@ export default {
       got += m; if (d.gift) k.peak('bonus', got); else left = Math.min(full, left + gold * 3);
       k.pop(cx, cy - 10, on('pay') ? `Ha! +${pts}` : saved ? `Saved! +${pts}` : is('party') && m >= 5 ? `Fireworks! +${pts}` : same ? `${same[0]} ${same[1]}s! +${pts}` : m >= 5 ? `${m} sheep! +${pts}` : `+${pts}`, ink(), 24 + Math.min(m, 9) * 3);
       if (is('party') && m >= 5) fireworks();
-      if (is('love') && m === 2 && hearts < 3 && gifts && !healed) { healed = true; gifts--; hearts++; k.pop(cx, cy + 26, 'Heart back!', '#c9184a', 26); } // at most one a day and two a round, or it never ends, and never more than three. Hearts from boosts stay
+      if (is('love') && m === 2 && hearts < 3 && gifts && !healed) { healed = true; gifts--; hearts++; k.pop(cx, cy + 26, 'Heart back!', '#c9184a', 26); } // once a round, or it never ends, and never more than three. Hearts from boosts stay
       if (chain > 2 && !d.gift) k.pop(cx, cy + 24, `${chain} in a row`, (dark() > 0.5 ? '#ffb86b' : '#b84100'), 20);
       for (let i = 0; i < Math.min(m, 6); i++) setTimeout(() => k.sfx.note(i + Math.min(d.gift ? m : chain, 6)), i * 55);
       k.buzz(m > 3 ? 'heavy' : 'medium'); if (m > 3) { k.shake(Math.min(m, 10) * 1.4); k.freeze(0.04); }
@@ -372,7 +373,7 @@ export default {
     }
     return {
       reset() {
-        started = false; herd = []; flocks = []; away = []; saucer = null; dog = null; hearts = 3; time = 0; chain = chainT = 0; for (const x in mood) mood[x] = 0; dusk = 0; fest = null; rockets = []; drowsy = 0; gifts = 2; hello = !!k.weekend; called = k.weekend ? 2 + (k.rand() < 0.35) : 0;
+        started = false; herd = []; flocks = []; away = []; saucer = null; dog = null; hearts = 3; time = 0; chain = chainT = 0; for (const x in mood) mood[x] = 0; dusk = 0; fest = null; rockets = []; drowsy = 0; gifts = 1; hello = !!k.weekend; called = k.weekend ? 2 + (k.rand() < 0.35) : 0;
         days = k.mode === 'daily' ? deal(k.dice('days')) : deal(k.dice('days'), met()); start(1); settle();
         if (k.home) herd = [[120, -0.1], [180, 0.15], [245, -0.05], [205, -0.25], [325, 0.2], [65, 0.3]].map(([x, h], i) => ({ ...animal('white'), x, y: k.slot.y + k.slot.h * h, hop: i }));
         const here = k.home && weekend(dayNumber()); if (here) Object.assign(herd[2], { kind: 'rare', id: here.id }); // the sheep of the weekend is there, too
@@ -462,7 +463,7 @@ export default {
           if (o.calm && !on('run')) v *= o.calm;
           if (o.scare && !(is('cloud') && woolly(o))) v += 130;
           const run = on('run') && o.kind !== 'bull' && !k.home;
-          if (run) { ax = wayX + Math.cos(o.a) * 0.25; ay = Math.sin(o.a) * 0.45; v *= Math.min(1.1 + n * 0.02, 1.4); if (wayX > 0 ? o.x > f.x1 + 34 : o.x < f.x0 - 34) { o.x = wayX > 0 ? f.x0 - 34 : f.x1 + 34; const t = twinOf(o); o.y = t && Math.abs(t.x - o.x) < 90 ? t.y + 28 : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40); } }
+          if (run) { ax = wayX + Math.cos(o.a) * 0.25; ay = Math.sin(o.a) * 0.45; v *= Math.min(1.1 + n * 0.02, 1.4); if (wayX > 0 ? o.x > f.x1 + 34 : o.x < f.x0 - 34) { o.x = wayX > 0 ? f.x0 - 34 : f.x1 + 34; const t = twinOf(o); o.y = t && Math.abs(t.x - o.x) < 90 ? below(t) : f.y0 + 20 + k.rand() * (f.y1 - f.y0 - 40); } }
           for (const h of hedges) aside(o, h, dt);
           { // the closer to the edge, the stronger the way back
             const room = huge(o) && !k.home ? ROOM + 18 : ROOM, wall = (gap) => Math.max(0, 1 - gap / room) * 3.2;

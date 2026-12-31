@@ -41,7 +41,7 @@ test('loop the sheep: every weekend goes together with every kind of day', () =>
   each((w, i, id) => KINDS.forEach((what, j) => {
     let caught = 0;
     for (const seed of [40 + i * 31 + j, 940 + i * 31 + j]) { if (caught) break; // a second try, because even a good player may loop the wolf three times in a row
-      const run = start('loopsheep', seed, { weekend: i }), { k, g } = run; g.jump(6, [what]); const { d, fest } = g.info;
+      const run = start('loopsheep', seed, { weekend: i }), { k, g } = run; g.jump(6, [what]); watch(run, id); const { d, fest } = g.info;
       assert.equal(fest, sheep.RESTS[id].includes(what) ? null : id, `${id} on ${what}`);
       if (id === 'cloud' && fest) assert.equal(d.shy, 0);
       bots.loopsheep(run, 0.8, 9); caught += k.run.sheep || k.score;
@@ -50,14 +50,19 @@ test('loop the sheep: every weekend goes together with every kind of day', () =>
     assert.ok(caught > 0, `${id} on ${what}: nobody could be caught`);
   }));
 });
-test('loop the sheep: whoever comes in on the ice slides onto the meadow, also next to a twin', () => {
-  let far = 0, who = '';
-  each((w, i, id) => { for (let s = 0; s < 24 && ['twins', 'giant', 'spring'].includes(id); s++) {
-    const run = start('loopsheep', 700 + s, { weekend: i }), { g, k } = run, since = new Map(), up = g.update; g.jump(6, ['ice']); k.over = () => {};
-    g.update = (dt, st) => { up.call(g, dt, st); const { herd, field: f, n } = g.info; if (n !== 6) return; for (const o of herd) { since.set(o, (since.get(o) || 0) + dt); const out = Math.max(f.x0 - o.x, o.x - f.x1, f.y0 - o.y, o.y - f.y1); if (since.get(o) > 3 && out > far) { far = out; who = `${id}, seed ${700 + s}, ${o.kind}`; } } };
-    g.info.d.need = 1e9; bots.loopsheep(run, 0.5, 12);
-  } });
-  assert.ok(far < 20, `${Math.round(far)} outside: ${who}`);
+// Nobody walks about outside. Whoever comes in starts 40 beyond the edge, a few points more when others push, is in after four seconds and stays in. On a stampede everybody runs out and in again.
+function watch(run, who) {
+  const { g } = run, since = new Map(), up = g.update; let day = 0;
+  g.update = (dt, st) => { up.call(g, dt, st); const { herd, field: f, n, d } = g.info; if (n !== day) { day = n; since.clear(); }
+    for (const o of herd) { const out = Math.max(f.x0 - o.x, o.x - f.x1, f.y0 - o.y, o.y - f.y1), age = d.rules.includes('run') ? 0 : out < 0 ? 9 : (since.get(o) || 0) + dt; since.set(o, Math.max(age, since.get(o) || 0)); if (out > (since.get(o) > 4 ? 20 : 65)) assert.fail(`${who}, day ${n} ${d.rules.join('+')}: a ${o.kind} is ${Math.round(out)} outside`); } };
+}
+test('loop the sheep: pairs come in from the edge and stay on the meadow, also on the ice', () => {
+  for (const weekend of [1, 9]) {
+    for (let s = 0; s < 6; s++) { const run = start('loopsheep', 700 + s, { weekend }); run.g.jump(6, [s % 2 ? 'ice' : 'flash']); run.k.over = () => {}; watch(run, `weekend ${weekend}, seed ${700 + s}`); run.g.info.d.need = 1e9; bots.loopsheep(run, 0.8, 9); }
+    // One is still outside, its twin already slides about: sliding along with it would mean staying outside for good.
+    const { g, step } = start('loopsheep', 5, { weekend }); g.jump(6, ['ice']); step(); const f = g.info.field, o = g.info.herd.find((x) => wool(x) && g.info.twinOf(x)), t = g.info.twinOf(o);
+    Object.assign(o, { x: f.x0 - 40, y: 500, slid: 0 }); Object.assign(t, { x: 200, y: 500, vx: 0, vy: 40 }); for (let i = 0; i < 240; i++) step(); assert.ok(o.x > f.x0 - 20, `weekend ${weekend}: still ${Math.round(f.x0 - o.x)} outside`);
+  }
 });
 test('loop the sheep: the title says the weekend once, and an ordinary round or today’s run says nothing', () => {
   const titles = (o) => { const { k, step } = start('loopsheep', 3, o), said = []; k.title = (...x) => said.push(x.join(': ')); for (let i = 0; i < 240; i++) step(); return said; };
@@ -102,12 +107,12 @@ test('loop the sheep: on the Lunar New Year there are twice as many golden sheep
   const now = gold(5) / gold(); assert.ok(now > 1.6 && now < 2.4, `${now.toFixed(2)} times as many`);
   assert.ok(start('loopsheep', 3, { weekend: 5 }).g.info.herd.filter((o) => o.kind === 'gold').length >= 2, 'seen at once');
 });
-test('loop the sheep: on Valentine’s a loop of exactly two gives one heart back a day, never more than three', () => {
+test('loop the sheep: on Valentine’s a loop of exactly two gives one heart back, never more than three', () => {
   const hearts = (n, had) => ring('love', Array(n).fill({}), (g) => { while (g.info.hearts < had) g.boosted('heart'); });
   assert.equal(hearts(2, 5).info.hearts, 5, 'a heart from a boost stays'); assert.ok(!hearts(2, 3).said.includes('Heart back!'));
   const hurt = (n) => { const { k, g, step } = start('loopsheep', 7, { weekend: 6 }); g.jump(6, []); k.over = () => {}; const loop = (list) => { for (let i = 0; i < 6; i++) step(); g.info.herd.forEach((o) => Object.assign(o, { x: 20, y: 210 })); list.forEach((o, i) => Object.assign(o, { x: 185 + i * 9, y: 450 })); g.down(265, 450); for (let i = 1; i <= 20; i++) g.move(195 + Math.cos(i * 0.32) * 70, 450 + Math.sin(i * 0.32) * 70); g.up(265, 450); };
     const some = (m) => g.info.herd.filter((o) => o.kind === 'white').slice(0, m); loop([g.info.herd.find((o) => o.kind === 'wolf')]); loop([g.info.herd.find((o) => o.kind === 'wolf')]); const had = g.info.hearts; loop(some(n)); const one = g.info.hearts; loop(some(2)); return [had, one, g.info.hearts]; };
-  const [two, three] = [hurt(2), hurt(3)], had = two[0]; assert.ok(had < 3, `${had} hearts left`); assert.deepEqual(two, [had, had + 1, had + 1], 'once a day'); assert.deepEqual(three, [had, had, had + 1], 'three are not two');
+  const [two, three] = [hurt(2), hurt(3)], had = two[0]; assert.ok(had < 3, `${had} hearts left`); assert.deepEqual(two, [had, had + 1, had + 1], 'once a round'); assert.deepEqual(three, [had, had, had + 1], 'three are not two');
 });
 test('loop the sheep: on the rainbow weekend three of one color count double, and nobody needs to see colors for it', () => {
   const t = (...x) => x.map((tint) => ({ tint })), same = ring('rainbow', t('red', 'red', 'red')), mixed = ring('rainbow', t('red', 'red', 'blue'));
@@ -140,7 +145,7 @@ test('loop the sheep: the sheep of the weekend comes in every round and an ordin
   each((w, i, id) => {
     const R = kit.rng(90 + i); let came = 0, got = 0, soon = 0; const N = 24;
     for (let s = 0; s < N; s++) {
-      const run = start('loopsheep', s * 13 + 4, { weekend: i }), { k, g, step } = run; let tries = 0, here = 0, on = 0; k.collect = (x) => { if (x === id) here = tries || 1; };
+      const run = start('loopsheep', s * 13 + 4, { weekend: i }), { k, g, step } = run; watch(run, id); let tries = 0, here = 0, on = 0; k.collect = (x) => { if (x === id) here = tries || 1; };
       while (!k.ended && k.time < 150 && !here && g.info.n < 6) {
         const o = special(g, id); if (o) on ||= g.info.n; g.info.hearts = 3;
         if (!o || o.x < 30 || o.x > 360) { bots.loopsheep(run, 0.4, k.time + 0.2); continue; }
