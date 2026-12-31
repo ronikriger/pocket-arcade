@@ -205,16 +205,28 @@ export function changeChoice(yes) {
   if (isNative) plugin('Ads').choose({ personal: yes }).catch(() => {});
 }
 
-// One reminder a day for the next week, from tomorrow. Whoever stays away longer isn't bothered any more.
-export async function remind(on, name, news) {
+// The reminders: a list of { at, title, body }, or null for none. Whatever was planned before is gone. Says whether they will come.
+// Apple's own question only comes with `ask`, so only after somebody has said yes in the game. One job after the other, or switching off could be overtaken.
+let job = Promise.resolve();
+export async function remind(list, ask = false) {
   if (!isNative) return false;
-  const n = plugin('LocalNotifications'), ids = [1, 2, 3, 4, 5, 6, 7];
-  try {
-    await n.cancel({ notifications: ids.map((id) => ({ id })) });
-    if (!on) return true;
-    if ((await n.requestPermissions()).display !== 'granted') return false;
-    const at = (days) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(18, 20, 0, 0); return d; };
-    await n.schedule({ notifications: ids.map((id) => ({ id, title: name, body: `${news[0].toUpperCase()}${news.slice(1)}, the same for everyone.`, schedule: { at: at(id) } })) });
-    return true;
-  } catch { return false; }
+  const n = plugin('LocalNotifications');
+  // A finger that reaches the game later on proves that no question of Apple's lies over it.
+  if (list && ask) await Promise.race([n.requestPermissions(), touched({ at: 0 })]).catch(() => {});
+  return (job = job.then(() => within(8000, plan(n, list), 'reminders').catch(() => false)));
+}
+async function plan(n, list) {
+  await n.cancel({ notifications: [1, 2, 3, 4, 5, 6, 7].map((id) => ({ id })) });
+  if (!list) return true;
+  if ((await n.checkPermissions()).display !== 'granted') return false;
+  const book = (some, when) => n.schedule({ notifications: some.map(({ id, at, title, body }) => ({ id, title, body, foreground: false, schedule: when(at) })) }); // foreground: nothing over a running game
+  const all = list.map((m, i) => ({ ...m, id: i + 1 })), moment = (at) => ({ at });
+  // By the calendar on the wall and not as a number of seconds from now: in another time zone today's message still comes today, at the same hour.
+  const date = (at) => ({ on: { year: at.getFullYear(), month: at.getMonth() + 1, day: at.getDate(), hour: at.getHours(), minute: at.getMinutes() } });
+  if (new Intl.DateTimeFormat().resolvedOptions().calendar !== 'gregory') { await book(all, moment); return true; }
+  await book(all, date);
+  // A phone may count its years in another way (Japan, Thailand), and then such a date never comes. iOS doesn't keep it, so whatever is missing gets a plain moment.
+  const kept = (await n.getPending()).notifications.map((x) => x.id), lost = all.filter((m) => !kept.includes(m.id));
+  if (lost.length) await book(lost, moment);
+  return true;
 }
