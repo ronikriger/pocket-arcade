@@ -54,7 +54,7 @@ for (const real of games) {
       const p = begin(game); points(p, 500); p.do((a) => { a.k.count('x', 3); a.k.stage('Stage 2', '', true); }); pick(p, 1); const { boosts, stageNo } = (p.run(0.1), p.get('saved'));
       assert.equal(Object.keys(boosts).length, 1, `${way}: a new stage is kept at once`); if (p.state === 'play') points(p, 7); const score = p.score; leave(p);
       if (p.state === 'over') continue; // the battery took too long: nobody was playing
-      const q = again(p, game, { day: 23 }); assert.equal(q.buttons()[0], 'Continue', way); q.tap('Continue');
+      const q = again(p, game, { day: 23 }); assert.match(q.buttons()[0], /^Continue/, way); q.tap('Continue');
       assert.ok(q.score >= score, `${way}: ${q.score} of ${score}`); assert.equal(q.state, 'play'); q.away(); const s = q.get('saved');
       assert.deepEqual([s.boosts, s.stageNo, s.run.x], [boosts, stageNo, 3], way); assert.equal(q.get('games'), 9, `${way}: it has not ended`);
     }
@@ -105,7 +105,7 @@ for (const real of games) {
   });
   test(`${id}: today’s run leaves the round that waits alone, and is never kept itself`, async () => {
     const p = begin(game); points(p, 500); p.corner('back'); const was = p.get('saved'), today = game.modes?.find((m) => m.daily)?.id || 'daily';
-    p.do((a) => a.play(today)); p.run(0.2); points(p, 30); p.away(); assert.deepEqual(p.get('saved'), was); p.back(); p.do((a) => a.home()); assert.equal(p.buttons()[0], 'Continue');
+    p.do((a) => a.play(today)); p.run(0.2); points(p, 30); p.away(); assert.deepEqual(p.get('saved'), was); p.back(); p.do((a) => a.home()); assert.match(p.buttons()[0], /^Continue/);
     p.do((a) => a.play(today)); p.run(0.2); points(p, 30); p.do((a) => a.k.over({ share: 'x' })); assert.deepEqual(p.get('saved'), was); p.run(2); p.corner('back'); p.tap('Continue'); assert.equal(p.score, 500);
     if (id === 'cleancut') return;
     p.corner('back'); p.do((a) => { a.k.store.set('tries', { day: 20, used: 2 }); a.play('daily'); a.k.add(5); a.k.over({}); }); p.run(2); await p.ad('Continue'); assert.equal(p.score, 500, 'after the last try the button goes on with it');
@@ -115,7 +115,7 @@ for (const real of games) {
     const dice = () => p.do((a) => a.k.dice('x')()), was = dice(); p.away(); p.sleep(1); p.back(); assert.equal(p.state, 'paused'); assert.equal(dice(), was, 'the rest of the run comes from another day'); assert.equal(p.do((a) => a.k.day), 20);
     p.tap('Continue'); points(p, 11); p.do((a) => a.k.over({ share: 'x' })); p.run(2); const kept = p.get(id === 'cleancut' ? 'daily' : 'today'); assert.deepEqual([kept.day, kept.score], [20, p.score]);
     if (id !== 'cleancut') { assert.match(p.text(), /yesterday’s run/); assert.ok(p.buttons().includes('Again (3 left today)')); }
-    p.corner('back'); const b = p.buttons().find((x) => x.startsWith('Today')); assert.ok(!/\d/.test(b), `the new day begins with "${b}"`); assert.equal(p.do((a) => a.k.day), 21);
+    p.corner('back'); const b = p.buttons().find((x) => x.startsWith('Today')); assert.match(b, /(3 tries|one try)$/, `the new day begins with "${b}"`); assert.equal(p.do((a) => a.k.day), 21);
   });
   test(`${id}: opened yesterday by mistake: gives today no extra try`, () => {
     if (id === 'cleancut') return; const p = open(id, { game, prefs: VETERAN }); p.do((a) => a.play('daily')); p.away(); p.sleep(1); p.back(); p.do((a) => a.k.store.set('tries', { day: 21, used: 2 })); p.tap('Home'); assert.equal(p.get('tries').used, 2);
@@ -178,7 +178,7 @@ test('cuddle pile: leaving saves nobody from the cold, and a round from version 
 });
 test('clean cut: today’s five begun before midnight never becomes tomorrow’s', () => {
   const p = open('cleancut', { prefs: VETERAN }), cut = () => { p.run(1.3); p.do((a) => a.g.cutAt(...a.g.aim(0.6))); }; p.tap('Today’s'.replace('’', "'")); cut(); cut(); assert.equal(p.get('five').marks.length, 2); p.away(); p.sleep(1); p.back(); p.tap('Continue'); cut(); assert.equal(p.get('five').day, 20);
-  p.corner('back'); assert.ok(p.buttons().includes("Today's five"), `${p.buttons()}`); p.tap("Today's five"); assert.equal(p.score, 0);
+  p.corner('back'); assert.match(p.buttons()[0], /^Today's five .*one try$/); p.tap("Today's five"); assert.equal(p.score, 0);
 });
 for (const real of games) {
   const game = keeping(real), id = real.id, ids = Object.keys(real.surprises).slice(0, 3);

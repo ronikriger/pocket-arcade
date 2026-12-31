@@ -61,6 +61,9 @@ export function rng(seed) { // mulberry32: the same seed gives everyone the same
 }
 
 export const seedOf = (words) => [...words].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+export const diceOf = (game, day) => (what) => rng(seedOf(`${game.id} ${day} ${what}`)); // the dice of a day's run, the same for everyone
+// The first two surprises a day's run brings, for one line on the first screen: [{ icon, name }, …].
+export const brings = (game, day) => (game.preview?.(diceOf(game, day)) || []).slice(0, 2);
 
 // Days in the player's own time zone, counted from 20 December 2026 = 1.
 export function dayNumber(d = new Date()) {
@@ -109,6 +112,12 @@ const days = (s) => ({ last: Number.isFinite(s?.last) ? s.last : -1e9, count: Nu
 export function streakOf(was, today) {
   const { last, count } = days(was), next = nextStreak(was, today), played = last === today, missed = !played && next.saved === today;
   return { days: last >= today - 1 || missed ? count : 0, played, missed, saved: played && next.saved === today };
+}
+// The last seven days as dots, today at the end. on: played. skip: missed, but forgiven. now: today, still open. Empty: before the streak.
+export function weekOf(was, today) {
+  const { days: row, played, missed } = streakOf(was, today), { saved } = days(was), gap = missed ? today - 1 : saved === null ? null : saved - 1, week = [];
+  for (let d = today, left = row; d > today - 7; d--) week.unshift(d === today && !played ? 'now' : left > 0 && d === gap ? 'skip' : left-- > 0 ? 'on' : '');
+  return week;
 }
 
 let ac;
@@ -210,6 +219,14 @@ const CSS = `
 .pa .btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--edge)}
 .pa .btn.go{background:var(--ink);color:var(--bg);box-shadow:none;font-size:20px;min-height:52px;margin-top:10px}.pa .btn.go::before{content:'';display:inline-block;border:solid transparent;border-width:.36em 0 .36em .6em;border-left-color:currentColor;margin-right:.5em}
 .pa .btn.alt{background:var(--soft);color:var(--ink);box-shadow:none;font-size:17px;min-height:46px;margin-top:9px}
+.pa .btn small{display:block;font:600 14px/1.35 ui-rounded,system-ui,sans-serif;white-space:normal;text-wrap:balance;margin-top:2px}.pa .btn.alt small{font-size:13px;margin-top:0;opacity:.85}
+.pa .known{padding-top:calc(env(safe-area-inset-top,0px) + 6.5vh)}.pa .known h1{width:100%;font-size:min(62px,calc(var(--w)*.14))}
+.pa .known .btn{max-width:330px;padding:7px 12px}.pa .known .two{max-width:330px}.pa .known .two .btn{padding:6px 4px}
+.pa .fest{font-size:16px;margin-top:8px}.pa .fest b{display:block;font-size:19px;font-weight:inherit}
+.pa .top b{white-space:nowrap}.pa .goal.top{gap:8px}.pa .goal .week{flex:none;display:flex;gap:3px;align-items:center}.pa .week i{width:8px;height:8px;border-radius:50%;background:var(--soft)}
+.pa .week .on{background:var(--accent)}.pa .week .skip{background:none;box-shadow:inset 0 0 0 2px var(--accent);opacity:.55}.pa .week .now{background:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.pa .icon{font-style:normal;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))} /* a yellow moon on a yellow button */
+.pa .soon{font:600 14px/1.35 ui-rounded,system-ui,sans-serif;margin-top:10px;text-wrap:balance}.pa .keep{color:var(--good);padding-bottom:4px;text-wrap:balance}
 .pa .toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:3;transform:translateX(-50%);background:var(--ink);color:var(--bg);font:600 14px system-ui;padding:10px 14px;border-radius:12px;width:max-content;max-width:92%;text-align:center;pointer-events:none}
 .pa .toast.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
 .pa [hidden]{display:none!important}
@@ -218,11 +235,13 @@ const CSS = `
 .pa .flock canvas{position:static;width:64px;height:52px}.pa .flock span{display:grid;place-items:center;min-height:2.3em}.pa .flock .no canvas{filter:brightness(0) opacity(.26)}.pa .flock .no span{opacity:.6}
 .pa .page .tag.two-lines{min-height:2.6em}.pa .page h2{font-size:27px;line-height:1;font-weight:inherit;margin-top:26px}
 .pa .flock button{scroll-margin-bottom:140px}.pa .foot{--under:calc(env(safe-area-inset-bottom,0px) + 20px);flex:none;position:sticky;bottom:calc(-1*var(--under));z-index:1;display:flex;justify-content:center;width:100%;margin-bottom:calc(-1*var(--under));padding-bottom:var(--under);background:var(--bg)}
-@media (max-height:700px){.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
-@media (max-height:620px),(max-width:340px){.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
+@media (max-height:900px){.pa .packed .top~.goal~.goal{display:none}}
+@media (max-height:700px){.pa .full .top~.goal~.goal,.pa .packed .goal:not(.top){display:none}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 5vh)}.pa .home h1{font-size:min(58px,calc(var(--w)*.134))}.pa .home.known h1{width:calc(100% - 40px);font-size:calc(var(--w)*.12)}.pa .tiles button{min-height:44px;padding:4px}.pa .tiles .pic{display:inline;font-size:16px;margin-right:5px}}
+@media (max-height:620px),(max-width:340px){.pa .week{display:none!important}.pa .home h1{font-size:calc(var(--w)*.118)}.pa .panel{padding-top:calc(env(safe-area-inset-top,0px) + 12px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .btn{min-height:46px;font-size:20px;margin-top:8px}.pa .btn.go{min-height:44px;font-size:18px;margin-top:8px}.pa .btn.alt{min-height:42px;font-size:16px;margin-top:8px}
  .pa .big{font-size:min(60px,calc(var(--w)*1.1/var(--n)))}.pa .cause{font-size:20px;margin-top:2px}.pa .note{font-size:15px;margin-top:3px}.pa .over .goal:not(.done){display:none}.pa .card{padding:7px 12px}.pa .tag{font-size:16px;margin-top:6px}
  .pa .foot{--under:calc(env(safe-area-inset-bottom,0px) + 10px)}.pa .flock{gap:6px;margin-top:6px}.pa .flock canvas{width:52px;height:42px}.pa .flock button{font-size:10.5px;letter-spacing:-.03em;padding:3px 0 4px}
  .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,calc(var(--w)*.11))}}
+@media (max-height:620px){.pa .home .top~.goal~.goal~.goal{display:none}}
 @media (max-height:560px){.pa .home .goal:not(.top){display:none}}
 .pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 48px)}
 @keyframes pa-in{from{opacity:0;transform:translateY(14px)}}
@@ -276,7 +295,7 @@ export function mount(game, { onExit, web } = {}) {
   const k = {
     W, H: 780, top: 100, rand: Math.random, store: { get: (n, f) => store.get(key(n), f), set: (n, v) => store.set(key(n), v) },
     // In today's run everyone gets the same, in every other round it's new. One die for each thing: what a player does with one never changes another.
-    dice: (what) => (fixed() ? rng(seedOf(`${game.id} ${day} ${what}`)) : Math.random),
+    dice: (what) => (fixed() ? diceOf(game, day)(what) : Math.random),
     sfx, calm, get newbie() { return number(store.get(key('games'), 0)) < 3; }, get playing() { return state === 'play'; }, get home() { return state === 'home'; },
     // On the home screen: the free space between the title and the buttons, for the picture.
     get slot() {
@@ -456,9 +475,28 @@ export function mount(game, { onExit, web } = {}) {
     $('.halt').hidden = state !== 'play' || !!name;
     if (!name || name === 'paused') $('.mute').hidden = !name; // the sound can be switched off in the pause, too
     if (!page) return;
-    page.querySelectorAll('.btn').forEach(snug);
+    page.querySelectorAll('.btn,.known h1').forEach(snug);
     if (fresh) page.scrollTop = 0;
     page.classList.remove('tight'); if (name === 'over' && page.scrollHeight > page.clientHeight + 1) page.classList.add('tight'); // too little room for everything: only the goals that are done
+  }
+
+  // The ways into a round, the best one first: a round that waits, today's run, a new game. Whoever is still learning plays normal rounds first, and a run that is over moves to the end.
+  function ways(fest) {
+    const saved = waiting(), [normal, special] = modes, from = headStart();
+    const icon = (x) => text('icon', x.icon, 'i'), names = (list) => list.flatMap((x, i) => [i ? ' and ' : '', icon(x), ` ${x.name}`]);
+    const say = (b, ...lines) => { for (const l of lines) if (l) { const t = text('', ' ', 'small'); t.append(...[l].flat()); b.append(t); } return b; }; // the space is for those who have it read to them
+    const done = special.daily && today('daily'), mine = special.seeded && today('today'), left = triesLeft(), over = !!done || (!!special.seeded && !left), on = special.daily && g.halfway?.(), two = brings(game, dayNumber());
+    const first = !k.newbie && !over && !saved;
+    const tries = !special.seeded ? 'one try' : `${left} ${left === 1 ? 'try' : 'tries'}${left < TRIES ? ' left' : ''}`, about = mine?.score ? `Best today ${mine.score}, ${tries}` : on ? '' : `The same for everyone, ${tries}`;
+    const result = done || (mine?.score ? mine : null), send = (b) => share(resultLine(game, done ? { ...done, of: special.of } : mine), b);
+    const daily = over ? (result ? say(button(`Today: ${result.score}`, send, true), 'Share it') : button(`${special.label}: back tomorrow`, () => toast('All three tries are used. A new run comes tomorrow'), true))
+      : say(button(on ? `${special.label}: ${on}` : special.label, () => play(special.id), !first), saved ? [...two.flatMap((x) => [icon(x), ' ']), on ? '' : tries] : names(two), first && about);
+    const fresh = saved ? say(button('New game', () => play(normal.id), true), fest ? fest.name : `From ${game.unit} ${from}`)
+      : say(button(from > 1 ? `Play from ${game.unit} ${from}` : normal.label, () => play(normal.id), first), fest && fest.name);
+    const list = !saved ? (first ? [daily, fresh] : [fresh, daily]) : [say(button('Continue', () => play(normal.id, true)), `From ${game.unit} ${saved.stageNo}, with ${saved.score} points`), text('two', '', 'div')];
+    if (saved) list[1].append(...(over ? [fresh, daily] : [daily, fresh]));
+    if (over && two.length) { const soon = text('soon', 'Tomorrow: '); soon.append(...names(brings(game, dayNumber() + 1))); list.push(soon); }
+    return list;
   }
 
   let shownDay = 0, ranking = null;
@@ -476,24 +514,20 @@ export function mount(game, { onExit, web } = {}) {
     $('.back').hidden = !onExit;
     $('.mute').hidden = false;
     const p = $('.home');
+    const knows = played() > 0 || !!waiting(), fest = knows && game.weekend?.(dayNumber()), { days, missed } = streak(), late = missed && days > 1;
+    p.classList.toggle('known', knows); p.classList.toggle('full', !!fest || late); p.classList.toggle('packed', !!fest && late); // more to say than usual: a small screen shows fewer goals, so that the picture keeps its place
     p.replaceChildren(text('', game.name, 'h1'));
-    if (!played()) p.append(text('tag', game.tag), gap());
+    if (!knows) p.append(text('tag', game.tag), gap(), button(modes[0].label, () => play(modes[0].id))); // somebody new sees only the game and one big button
     else {
-      p.append(gap()); // somebody new sees only the game and one big button
-      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div'), { days } = streak();
+      if (fest) { const line = text('tag fest', ''); line.append(text('', `${fest.name}${new Date().getDay() ? ', until Sunday' : ''}`, 'b'), fest.how); p.append(line); }
+      p.append(gap());
+      const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div');
       top.append(text('', `Best ${best()}`, 'b'), text('', '', 'span'), text('', days > 1 ? `${days} day streak` : '', 'b'));
+      if (days > 1) { const week = text('week', '', 'span'); week.append(...weekOf(k.store.get('streak', null), dayNumber()).map((how) => text(how, '', 'i'))); top.append(week); }
+      if (late) card.prepend(text('keep', `You missed yesterday. Play today and your ${days} days go on`, 'div'));
       card.prepend(top);
-      p.append(card);
+      p.append(card, ...ways(fest));
     }
-    const saved = waiting();
-    if (saved) p.append(button('Continue', () => play(modes[0].id, true)));
-    modes.forEach((m, i) => {
-      const done = m.daily && today('daily'), mine = m.seeded && today('today'), left = triesLeft(), over = m.seeded && !left, on = m.daily && g.halfway?.();
-      const label = over ? (mine?.score ? `Today: ${mine.score}. Share it` : `${m.label}: back tomorrow`) : m.seeded ? (mine ? `${m.label}: ${mine.score} (${left} ${left === 1 ? 'try' : 'tries'} left)` : m.label)
-        : m.daily ? (on ? `${m.label}: ${on}` : m.label) : saved ? 'New game' : headStart() > 1 ? `Play from ${game.unit} ${headStart()}` : m.label;
-      if (done) p.append(button(`Today: ${done.score}. Share it`, (b) => share(resultLine(game, { ...done, of: m.of }), b), true));
-      else p.append(button(label, (b) => (!over ? play(m.id) : mine?.score ? share(resultLine(game, mine), b) : toast('All three tries are used. A new run comes tomorrow')), i > 0 || !!saved));
-    });
     const row = text('small', '', 'div');
     const link = (label, go) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { wakeAudio(); sfx.tick(); go(b); }; row.append(b); return b; };
     const tiles = text('tiles', '', 'div');
@@ -508,7 +542,7 @@ export function mount(game, { onExit, web } = {}) {
       p.append(tiles);
     }
     if (headStart() > 1) link(`From ${game.unit} 1`, () => play('main', null, true));
-    bell = native.isNative ? link('', () => remindMe(!reminding())) : null; paintBell();
+    bell = native.isNative && knows ? link('', () => remindMe(!reminding())) : null; paintBell();
     if (web?.store) link('iPhone app', () => { location.href = web.store; });
     link('Privacy', privacyPage);
     p.append(row);
@@ -524,7 +558,7 @@ export function mount(game, { onExit, web } = {}) {
   const begun = () => triesLeft() < TRIES || !!today('today') || !!today('daily') || !!g.halfway?.(); // today's run is no news any more
   function letters() {
     const t = clock(), told = came(k.store.get('told', []), t);
-    const list = messages(game, { ...t, times: k.store.get('times', []), played: begun(), told: told.length > 0, preview: (day) => game.preview((what) => rng(seedOf(`${game.id} ${day} ${what}`))), row: (day) => { const was = k.store.get('streak', null); return was?.last === day ? 0 : nextStreak(was, day).count; } });
+    const list = messages(game, { ...t, times: k.store.get('times', []), played: begun(), told: told.length > 0, preview: (day) => game.preview(diceOf(game, day)), row: (day) => { const was = k.store.get('streak', null); return was?.last === day ? 0 : nextStreak(was, day).count; } });
     return { list, told: [...told, ...list.map((m) => [m.day, m.at.getHours() * 60 + m.at.getMinutes(), m.at.getTime()])] };
   }
   async function plan() {

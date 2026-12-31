@@ -53,6 +53,7 @@ function iphone(set) {
 }
 
 const browser = await chromium.launch();
+const NORMAL = '.home .btn:text-matches("^(Continue|Play|New game)")'; // a normal round: the first button is mostly today's run
 async function open(id, set = {}, saved = {}, { time, ...more } = {}) { // time: what the clock on the wall says at the start
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, ...more }), page = await context.newPage(); if ((page.timed = !!time)) await page.clock.install({ time });
   page.setDefaultTimeout(4000);
@@ -73,7 +74,7 @@ const today = async (p, points) => { await p.evaluate((n) => { const a = globalT
 
 const tests = {
   async 'in Europe people are asked about ads, but never during a round'(id) {
-    const p = await open(id, { country: 'GB', regionAfter: 900 }); await wait(300); await p.click('.home .btn'); await wait(1700);
+    const p = await open(id, { country: 'GB', regionAfter: 900 }); await wait(300); await p.click(NORMAL); await wait(1700);
     if (await asks(p)) return 'asked while somebody was playing';
     if ((await phone(p, 'log')).some((x) => x.startsWith('start'))) return 'the ads started before anybody had answered';
     await p.evaluate(() => { globalThis.app.k.add(5); globalThis.app.k.over({ cause: 'Test' }); }); await wait(3300);
@@ -108,35 +109,35 @@ const tests = {
     const p = await open(id, { storage: 'silent' }); await wait(4600); if (!(await p.evaluate(() => !!globalThis.app))) return 'black screen for ever';
   },
   async 'scores survive when iOS empties the web storage'(id) {
-    const p = await open(id, {}); await wait(300); await p.click('.home .btn'); await lose(p, 321); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(500);
+    const p = await open(id, {}); await wait(300); await p.click(NORMAL); await lose(p, 321); await p.evaluate(() => localStorage.clear()); await p.reload(); await wait(500);
     const t = await p.locator('.home').textContent(); if (!t.includes('Best 321')) return `the first screen says ${t.slice(0, 80)}`;
   },
   async 'a watched ad gives the second chance'(id) {
-    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Keep going")'); await wait(900);
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click(NORMAL); await lose(p); await p.click('.over .btn:has-text("Keep going")'); await wait(900);
     if ((await state(p)) !== 'play' || (await score(p)) < 50) return `state ${await state(p)}, score ${await score(p)}`;
   },
   async 'closing an ad early is not blamed on the ad'(id) {
-    const p = await open(id, { ad: 'closed' }, VETERAN); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Keep going")'); await wait(650);
+    const p = await open(id, { ad: 'closed' }, VETERAN); await wait(400); await p.click(NORMAL); await lose(p); await p.click('.over .btn:has-text("Keep going")'); await wait(650);
     const t = await p.locator('.toast').textContent().catch(() => ''); if ((await state(p)) !== 'over') return 'went on without the ad'; if (/no ad/i.test(t) || !t) return `it says "${t}"`;
   },
   async 'nothing runs behind an ad'(id) {
-    const p = await open(id, { adLasts: 900 }, VETERAN); await wait(400); await p.click('.home .btn'); await lose(p, 900); const b = p.locator('.over button:has-text("Double")'); if (!(await b.count())) return 'no Double button to test with';
+    const p = await open(id, { adLasts: 900 }, VETERAN); await wait(400); await p.click(NORMAL); await lose(p, 900); const b = p.locator('.over button:has-text("Double")'); if (!(await b.count())) return 'no Double button to test with';
     await p.evaluate(() => { const q = (t) => [...document.querySelectorAll('.over button')].find((x) => x.textContent.startsWith(t)); q('Double').click(); q('Again').click(); }); await wait(1500);
     if ((await phone(p, 'during')).includes('play')) return 'Double, then Again: the round ran while the ad covered it';
   },
   async 'a broken ad doesn’t stop anybody from playing'(id) {
-    const p = await open(id, { ad: 'broken' }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(500); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
+    const p = await open(id, { ad: 'broken' }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click(NORMAL); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(500); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
   },
   async 'an ad that never reports back doesn’t lock the game'(id) {
-    const p = await open(id, { ad: 'silent', adLasts: 300 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(1700);
+    const p = await open(id, { ad: 'silent', adLasts: 300 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click(NORMAL); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(1700);
     await p.mouse.click(195, 500); await wait(300); if (!['play', 'choose'].includes(await state(p))) return `after touching the screen: state ${await state(p)}`;
   },
   async 'no ad right after an ad'(id) {
-    const p = await open(id, { adLasts: 200 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); await p.click('.over button:has-text("Double")'); await wait(600); await p.click('.over .btn:has-text("Again")'); await wait(700);
+    const p = await open(id, { adLasts: 200 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click(NORMAL); await lose(p, 900); await p.click('.over button:has-text("Double")'); await wait(600); await p.click('.over .btn:has-text("Again")'); await wait(700);
     if ((await phone(p, 'ads')) > 1) return 'watched one by choice, and the next came at once';
   },
   async 'after a long ad the break is longer, and whoever quits out of one isn’t met by the next'(id) {
-    const before = (took) => ({ ...VETERAN, ads: { games: 9, at: Date.now() - 200000, played: 200, took } }), round = async (p) => { await wait(400); await p.click('.home .btn'); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(500); return phone(p, 'ads'); };
+    const before = (took) => ({ ...VETERAN, ads: { games: 9, at: Date.now() - 200000, played: 200, took } }), round = async (p) => { await wait(400); await p.click(NORMAL); await lose(p); await p.click('.over .btn:has-text("Again")'); await wait(500); return phone(p, 'ads'); };
     const long = await open(id, {}, before(97)); if (await round(long)) return 'one came three minutes after an ad of 97 seconds';
     const p = await open(id, { adLasts: 1700 }, before(30)); if ((await round(p)) !== 1) return 'none came three minutes after an ad of 30 seconds';
     await wait(1700); const took = await p.evaluate(() => JSON.parse(localStorage.getItem('ads')).took); if (took !== 2) return `an ad of 1.7 seconds counts as ${took}`;
@@ -144,21 +145,21 @@ const tests = {
   },
   async 'every round counts towards the next ad, whichever way people leave it'(id) {
     const p = await open(id, { adLasts: 150 }, { ...VETERAN, ads: { games: 0, at: 1, played: 999 } }); await wait(400); const ads = () => phone(p, 'ads');
-    await p.click('.home .btn'); await lose(p); await p.click('.back'); await wait(150); await p.click('.home .btn'); await lose(p); if (await ads()) return 'one came after two rounds';
+    await p.click(NORMAL); await lose(p); await p.click('.back'); await wait(150); await p.click(NORMAL); await lose(p); if (await ads()) return 'one came after two rounds';
     await p.click('.over .two .btn'); await wait(150); await p.click('.page .btn'); await wait(500); if (await ads()) return 'one came after two rounds, by way of the upgrades'; await lose(p);
     await p.click('.over .two .btn'); await wait(150); await p.click('.page .btn'); await wait(700); if ((await ads()) !== 1) return `${await ads()} ads after three rounds`; if (!['play', 'choose'].includes(await state(p))) return `then the state is ${await state(p)}`;
   },
   async 'no ad in the first five rounds, second chances or not'(id) {
-    const p = await open(id, { adLasts: 100 }, { ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn');
+    const p = await open(id, { adLasts: 100 }, { ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click(NORMAL);
     for (let i = 1; i <= 4; i++) { await lose(p, 20); if (i < 3) { await p.click('.over .btn:has-text("Keep going")'); await wait(450); await p.evaluate(() => { globalThis.app.k.over({ cause: 'Test' }); }); await wait(2000); } const n = await phone(p, 'ads'); await p.click('.over .btn:has-text("Again")'); await wait(350); if ((await phone(p, 'ads')) > n) return `one came after round ${i}`; }
   },
   async 'Apple’s question for stars never pops up in a round'(id) {
-    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); }); await wait(1950); await p.click('.over .btn:has-text("Again")'); await wait(1500);
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click(NORMAL); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); }); await wait(1950); await p.click('.over .btn:has-text("Again")'); await wait(1500);
     const l = (await phone(p, 'log')).filter((x) => x.startsWith('review')); if (l.some((x) => !x.endsWith('over'))) return l.join(', ');
   },
   async 'a question for stars that iOS still sees after it is gone holds nobody up'(id) {
     const found = await Promise.all(['Again', 'Keep going'].map(async (which) => {
-      const p = await open(id, { starsAfter: 600, starsStay: true, adLasts: 700 }, { ...VETERAN, ads: { games: 0, at: Date.now(), played: 0 } }); await wait(400); await p.click('.home .btn');
+      const p = await open(id, { starsAfter: 600, starsStay: true, adLasts: 700 }, { ...VETERAN, ads: { games: 0, at: Date.now(), played: 0 } }); await wait(400); await p.click(NORMAL);
       await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); });
       for (let i = 0; i < 40 && !(await phone(p, 'log')).some((x) => x.startsWith('review')); i++) await wait(100);
       await p.evaluate((w) => [...document.querySelectorAll('.over button')].find((x) => x.textContent.startsWith(w)).click(), which); await wait(2300);
@@ -171,7 +172,7 @@ const tests = {
   async 'Apple’s question for stars and an ad never meet, and no round gets lost under it'(id) {
     // It comes a while after it was asked for. Whoever is faster than that must not get an ad under it.
     const found = await Promise.all([['Keep going', 1200], ['Double', 1200], ['Again', 1200], ['Keep going', 0]].map(async ([which, starsAfter]) => {
-      const p = await open(id, { starsAfter, adLasts: 1600 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn');
+      const p = await open(id, { starsAfter, adLasts: 1600 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click(NORMAL);
       await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(2000); a.k.over({ cause: 'Test' }); });
       for (let i = 0; i < 40 && !(await phone(p, 'log')).some((x) => x.startsWith('review')); i++) await wait(100);
       await p.evaluate((w) => [...document.querySelectorAll('.over button')].find((x) => x.textContent.startsWith(w)).click(), which);
@@ -184,28 +185,28 @@ const tests = {
     return found.filter(Boolean).join('; ');
   },
   async 'a glance at the notifications pauses the round'(id) {
-    const p = await open(id, {}, VETERAN); await wait(400); await p.click('.home .btn'); await wait(100); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(7); (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({})); }); await wait(50); if ((await state(p)) !== 'paused') return `state ${await state(p)}`;
+    const p = await open(id, {}, VETERAN); await wait(400); await p.click(NORMAL); await wait(100); await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } a.k.add(7); (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({})); }); await wait(50); if ((await state(p)) !== 'paused') return `state ${await state(p)}`;
     await p.click('.paused .btn'); await wait(700); if ((await state(p)) !== 'play' || (await score(p)) < 7) return 'does not go on';
   },
   async 'a swipe from the edge belongs to the game only while a round is running'(id) {
     const p = await open(id, {}, VETERAN), edges = () => phone(p, 'edges'); await wait(400); if (await edges()) return 'in the menu nobody could leave with one swipe';
-    await p.click('.home .btn'); await wait(120); if (await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } return a.state !== 'play'; })) return 'no round to test with'; await wait(120); if (!(await edges())) return 'a loop or cut from the bottom of the screen would throw people out of the round';
+    await p.click(NORMAL); await wait(120); if (await p.evaluate(() => { const a = globalThis.app; if (a.state === 'choose') { a.home(); a.play('main', null, true); } return a.state !== 'play'; })) return 'no round to test with'; await wait(120); if (!(await edges())) return 'a loop or cut from the bottom of the screen would throw people out of the round';
     await p.evaluate(() => (globalThis.PHONE.listeners.away || []).forEach((l) => l.cb({}))); await wait(120); if (await edges()) return 'still held while the game is paused'; await p.click('.paused .btn'); await wait(900); if (!(await edges())) return 'not held after the pause';
     await lose(p); if (await edges()) return 'still held on the result screen';
   },
   async 'on an iPad nothing lies under the window’s own buttons'(id) {
     const p = await open(id, { pad: true }, VETERAN); await p.setViewportSize({ width: 375, height: 667 }); await wait(600); // as iPadOS 27 draws them below the status bar, with some room around
     const under = () => p.evaluate(() => { const b = { l: 12, r: 64, t: 6, b: 42 }, out = []; for (const e of document.querySelectorAll('.pa button, .pa h1, .pa p, .pa .score, .pa .sub, .pa .card, .pa .big')) { const q = document.createRange(); q.selectNodeContents(e); const r = (e.tagName === 'BUTTON' ? e : q).getBoundingClientRect(); if (r.width && r.height && r.left < b.r && r.right > b.l && r.top + (e.tagName === 'BUTTON' ? 0 : r.height * 0.2) < b.b && r.bottom > b.t) out.push(e.className || e.textContent); if (e.tagName === 'BUTTON' && r.height && r.bottom > innerHeight - 20) out.push(`cut off at the bottom: ${e.textContent}`); } return out.join(', '); }); // 20 less than here is what the status bar takes
-    let u = await under(); if (u) return `first screen: ${u}`; await p.click('.home .btn'); await wait(300); u = await under(); if (u) return `in a round: ${u}`; const apart = (a, b) => p.evaluate((l) => { const [x, y] = l.map((q) => document.querySelector(q).getBoundingClientRect()); return x.width > 40 && y.width > 40 && (x.right <= y.left || y.right <= x.left); }, [a, b]);
+    let u = await under(); if (u) return `first screen: ${u}`; await p.click(NORMAL); await wait(300); u = await under(); if (u) return `in a round: ${u}`; const apart = (a, b) => p.evaluate((l) => { const [x, y] = l.map((q) => document.querySelector(q).getBoundingClientRect()); return x.width > 40 && y.width > 40 && (x.right <= y.left || y.right <= x.left); }, [a, b]);
     if ((await state(p)) === 'choose') { await wait(800); await p.click('.picks button'); await wait(100); } if (!(await apart('.back', '.halt'))) return 'the way out and the pause lie on each other'; await p.click('.halt'); await wait(400); u = await under(); if (u) return `in the pause: ${u}`; if (!(await apart('.back', '.mute'))) return 'the way out and the speaker lie on each other'; await p.click('.paused .btn');
     await lose(p, 12345); u = await under(); if (u) return `result: ${u}`; await p.click('.back'); await wait(200); if ((await state(p)) !== 'home') return 'no way back to the menu';
   },
   async 'a sheet of Apple’s pauses the round under it'(id) {
-    const p = await open(id, { signInAfter: 60000, sheetAfter: 2500 }); await p.click('.home .btn'); if ((await state(p)) !== 'play') return 'no round to test with'; // first the round, then the sheet, however slow this computer is
+    const p = await open(id, { signInAfter: 60000, sheetAfter: 2500 }); await p.click(NORMAL); if ((await state(p)) !== 'play') return 'no round to test with'; // first the round, then the sheet, however slow this computer is
     await p.waitForSelector('.fake-sheet', { state: 'attached' }); await wait(700); if ((await state(p)) !== 'paused') return `Game Center asked for the password, and the round went on: ${await state(p)}`;
   },
   async 'without the internet everything but the ads is there'(id) {
-    const p = await open(id, { ad: 'none', signIn: false, regionAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click('.home .btn'); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
+    const p = await open(id, { ad: 'none', signIn: false, regionAfter: 100000 }, { ...VETERAN, ads: { games: 9, at: 1, played: 999 } }); await wait(400); await p.click(NORMAL); await lose(p, 900); const t = await p.locator('.over').textContent(); if (/\(ad\)/.test(t)) return `offers an ad: ${t.slice(0, 90)}`; await p.click('.over .btn:has-text("Again")'); await wait(200); if (!['play', 'choose'].includes(await state(p))) return `state ${await state(p)}`;
   },
   async 'the ranking opens'(id) {
     const p = await open(id, {}, VETERAN); await wait(400); await p.click('.tiles button:has-text("Ranking")'); await wait(80); if (!(await phone(p, 'log')).includes('rankings')) return 'the ranking does not open';
