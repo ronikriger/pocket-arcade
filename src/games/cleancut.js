@@ -1,6 +1,6 @@
 // Clean Cut: one swipe, exactly the right size. Every five cuts bring another surprise; five shapes a day are the same for everyone.
 import font from '@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2';
-import { TAU, W, clamp } from '../kit.js';
+import { TAU, W, clamp, fine, must } from '../kit.js';
 import { deck, listed, mix } from '../deck.js';
 
 const DAILY = 5;
@@ -163,6 +163,7 @@ export default {
     const turned = (p = shape) => p.map(spot());
     const sheets = () => [{ p: turned(), plus: plus && turned(plus) }, ...(other ? [{ p: turned(other) }] : [])]; // what is to be cut: one piece of paper, or two
     const aim = (a) => (other ? both(turned(), turned(other)) : solve(turned(), a, share, plus && turned(plus))); // a perfect cut
+    const label = () => k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `, ${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
     function fresh(quiet) {
       const s = Math.floor(n / SPAN), whole = !rest;
       if (k.mode === 'daily') r = k.dice(`shape ${n}`);
@@ -189,7 +190,7 @@ export default {
       if (!k.playing) return;
       if (k.mode === 'daily') { const [a] = twist.map((x) => TWISTS[x]); k.sub(`${n + 1} of ${DAILY}${a ? `: ${a.line}` : ''}`); if (a && !quiet) k.pop(W / 2, cy() + 200, a.line, '#ffd23f', 26); }
       else {
-        k.sub(`${n ? `Safe: ${Math.ceil(share - allowed(n))} to ${Math.floor(share + allowed(n))}` : 'Swipe across the shape'}${tries > 0 ? `, ${tries} free miss${tries > 1 ? 'es' : ''}` : ''}`);
+        label();
         if (n === 12 && !quiet && !has('quick')) k.pop(W / 2, cy() + 205, 'Now against the clock', '#ffd23f', 24);
         k.peak('stage', s + 1); if (n) k.meet(...twist);
         const [a, b] = twist.map((x) => TWISTS[x]);
@@ -238,6 +239,20 @@ export default {
         r = k.rand; n = streak = kind = 0; tries = 1; marks = []; dead = false; rest = null; color = ''; plan = deal(); // every round forgives one bad cut
         if (k.mode === 'daily') { marks = kept(); for (; n < marks.length; n++) fresh(true); k.setScore(marks.reduce((s, v) => s + v, 0)); }
         fresh();
+      },
+      // The very same paper, with the clock where it was. After a cut only what comes next counts: the paper is gone, and update() deals the next one. null: the last cut was the end.
+      save() {
+        if (dead) return null; const flat = (p) => p && p.map((q) => q.map(fine)), s = Math.floor(n / SPAN), next = { n, tries, streak, kind, color, plan: plan.slice(s), t: fine(t), st };
+        return st === 'cut' ? { ...next, rest: flat(rest) } : { ...next, shape: flat(shape), other: flat(other), plus: flat(plus), nails: flat(nails), card: card && [card.x, card.y, card.a].map(fine), share: fine(share), spin: fine(spin), angle: fine(angle), dx: fine(dx), clock: fine(clock), left: fine(left) };
+      },
+      load(d) {
+        const flat = (p, least = 3) => { if (!p) return null; if (p.length < least) throw new Error('no paper'); return p.map(([x, y]) => [must(x), must(y)]); };
+        n = Math.max(0, Math.floor(must(d.n))); tries = must(d.tries); streak = must(d.streak); kind = Math.max(0, Math.floor(must(d.kind))); if (!/^#[0-9a-f]{3,6}$/i.test(d.color)) throw new Error('no such colour'); color = d.color; t = must(d.t); st = ['in', 'aim', 'cut'].includes(d.st) ? d.st : must();
+        const s = Math.floor(n / SPAN); plan = [...Array.from({ length: s }, () => []), ...d.plan.map((x) => x.filter((q) => TWISTS[q]))]; line = ideal = slash = null; dead = false;
+        if (st === 'cut') { rest = flat(d.rest); halves = []; twist = []; return; }
+        twist = n ? stage(s) : [];
+        halves = rest = null; shape = flat(d.shape) || must(); other = flat(d.other); plus = flat(d.plus); nails = flat(d.nails, 0) || []; card = d.card ? { x: must(d.card[0]), y: must(d.card[1]), a: must(d.card[2]) } : null;
+        share = must(d.share); if (share < 1 || share > 99) throw new Error('no such share'); spin = must(d.spin); angle = must(d.angle); dx = must(d.dx); clock = must(d.clock); left = must(d.left); label();
       },
       halfway: () => (kept().length ? `${kept().length + 1} of ${DAILY}` : ''),
       revive() { dead = false; rest = null; n = Math.max(0, n - 1); tries = Math.max(tries, 1); fresh(true); }, // a second chance has to be one: with a free miss
