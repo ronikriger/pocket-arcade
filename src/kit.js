@@ -9,7 +9,8 @@
 //   references between objects). Also what works against the player: clocks that run down, who is about to be lost, what is coming next.
 //   It is called about every eight seconds, on every new stage and whenever somebody leaves, never with a finger down and never in the middle of update().
 //   It changes nothing. null means: this round is already lost, only its ending is still playing. Then it counts and can't be taken up again.
-// - load(data) comes right after reset('main') and brings that moment back. k.has, k.up, k.score, k.look and k.weekend are right by then.
+// - load(data) comes right after reset('main') and brings that moment back. Time stands still afterwards, so what usually fades in (a night sky) has to be there at once.
+//   k.has, k.up, k.score, k.look and k.weekend are right by then.
 //   It throws when something doesn't fit (another version, broken data): then the round counts as it was. Right after load(), save() gives the same data again.
 //   While it runs, k.add, count, peak, stage, meet, collect and over do nothing: all that has been counted already.
 // - The engine keeps the rest by itself: score, boosts, stage number, this round's counts, the surprises met, the second chance, what has been paid out, the weekend, an open choice of boosts.

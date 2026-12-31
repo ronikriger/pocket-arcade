@@ -169,7 +169,7 @@ export default {
         held = animal(d.held); next = animal(d.next); heldIce = !!d.heldIce; nextIce = !!d.nextIce; nightNo = Math.max(1, Math.floor(n(d.nightNo))); got = n(d.got); shots = n(d.shots); star = null;
         if (Array.isArray(d.plan)) d.plan.forEach((x, i) => { plan[nightNo + i] = [].concat(x).filter((q) => NIGHTS[q]); });
         tune(); calm = d.calm > 0 ? n(d.calm) : now.calm; heat = clamp(n(d.heat, 1), 0, 1); ring = n(d.ring, now.ring); gustT = n(d.gustT, now.gust); starT = n(d.starT, 3); time = n(d.time, 0); [fx, fy] = (d.fire || [0, 0]).map((v) => n(v)); cool = n(d.cool, 0); chain = n(d.chain, 0); chainT = n(d.chainT, 0); aimed = n(d.aimed, 0); tracks = (d.tracks || []).map((v) => n(v)); aim = n(d.aim, aim);
-        label(); k.tone(dark() ? '#ffffff' : '');
+        for (const x of ORDER) mood[x] = has(x) ? 1 : 0; label(); k.tone(dark() ? '#ffffff' : ''); // time stands still at first: nothing could fade in
       },
       boosted(id) {
         tune();
