@@ -19,7 +19,7 @@ await new Promise((done) => server.listen(+process.env.SERVE || 0, done));
 if (process.env.SERVE) { console.log(`http://127.0.0.1:${process.env.SERVE}/site?v=test`); await new Promise(() => {}); } // SERVE=4177 in front: only the page, to look at in the simulator's Safari
 const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }); let wrong = 0;
 const check = (name, good, more = '') => { if (!good) wrong++; console.log(`${good ? 'ok   ' : 'WRONG'} ${name}${good ? '' : `  ${more}`}`); };
-const SIZES = [[907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607], [390, 700]];
+const SIZES = [[907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607], [390, 700], [496, 279], [667, 331]];
 async function visit(version, [width, height], ads = 'seen', kit = true) {
   const page = await (await browser.newContext({ viewport: { width, height } })).newPage(), seen = [];
   await page.route('**/crazygames-sdk-v3.js', (r) => (kit ? r.fulfill({ contentType: 'text/javascript', body: KIT }) : r.abort()));
@@ -29,7 +29,7 @@ async function visit(version, [width, height], ads = 'seen', kit = true) {
   await frame.waitForFunction(() => globalThis.app, null, { timeout: 15000 });
   return { page, frame, seen, lose: async (n = 60) => { await frame.evaluate((x) => { const k = globalThis.app.k; k.add(x); k.over({ cause: 'The wolf got you' }); }, n); await page.waitForTimeout(1250); }, words: () => frame.locator('.panel:not([hidden])').allInnerTexts().then((t) => t.join(' ')) };
 }
-const small = (frame) => frame.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]) *, .hud *')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().height).map((e) => { const z = (document.querySelector('.pa').getBoundingClientRect().width / document.querySelector('.pa').offsetWidth) || 1; return [parseFloat(getComputedStyle(e).fontSize) * z, e.textContent.trim().slice(0, 20)]; }).filter(([s]) => s < 11));
+const small = (frame) => frame.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]) *, .hud *')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().height).map((e) => { const z = (document.querySelector('.pa').getBoundingClientRect().width / document.querySelector('.pa').offsetWidth) || 1; return [parseFloat(getComputedStyle(e).fontSize) * z, e.textContent.trim().slice(0, 20)]; }).filter(([s]) => s < (innerHeight < 400 ? 8 : 11)));
 const cut = (frame) => frame.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]) :is(h1,p,button,.card,.big)')].filter((e) => { const r = e.getBoundingClientRect(); return e.textContent.trim() && r.height && !e.closest('.looks,.flock,.list') && (r.bottom > innerHeight + 1 || r.top < -1); }).map((e) => e.textContent.trim().slice(0, 24)));
 await Promise.all([
   ...SIZES.map(async (size) => {
@@ -60,7 +60,7 @@ await Promise.all([
         if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push(`round ${i}: no new round`);
       }
       const log = await frame.evaluate(() => globalThis.LOG), ads = log.filter((x) => /midgame|rewarded/.test(x)); bad.push(...log.filter((x) => /WRONG/.test(x)));
-      if (log.slice(0, 2).join() !== 'loading,loaded') bad.push(`begins with ${log.slice(0, 3)}`); if (log.some((x, i) => x === 'play' && log.slice(0, i).reverse().find((y) => y === 'play' || y === 'stop') === 'play')) bad.push('two starts without a stop');
+      if (log.slice(0, 2).join() !== 'loading,loaded') bad.push(`begins with ${log.slice(0, 3)}`); if (log.find((x) => x === 'play' || x === 'stop') === 'stop') bad.push('a stop before the first start'); if (log.some((x, i) => x === 'play' && log.slice(0, i).reverse().find((y) => y === 'play' || y === 'stop') === 'play')) bad.push('two starts without a stop');
       check(`twelve rounds, ${takes ? 'every second chance taken' : 'no offer taken'}: ${offers} offers, ${ads.length} ads`, !bad.length && !seen.length && offers && ads.length && (takes || ads.filter((x) => x === 'midgame').length === 3), [...new Set([...bad, ...seen])].join('; '));
     }
   }),

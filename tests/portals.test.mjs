@@ -45,4 +45,4 @@ test('no value of the engine is forgotten when somebody else signs in', async ()
   const { readFile } = await import('node:fs/promises'), names = [...(await readFile('src/kit.js', 'utf8')).matchAll(/(?<![.\w])store\.(?:get|set)\('([a-zA-Z]+)'/g)].map((m) => m[1]); assert.ok(names.length > 5);
   for (const n of names) assert.match(n, OURS);
 });
-test('their kit hears when a round runs', () => { const sdk = sdkOf(seen), site = bridge(sdk); site.playing(true); site.playing(false); assert.deepEqual(sdk.told, ['start', 'stop']); });
+test('their kit hears when a round runs', () => { const sdk = sdkOf(seen), site = bridge(sdk); site.playing(false); site.playing(true); site.playing(false); assert.deepEqual(sdk.told, ['start', 'stop']); });

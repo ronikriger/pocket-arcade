@@ -10,7 +10,7 @@ const minutes = (n) => n * 60000;
 
 // `sdk` is CrazyGames.SDK, or nothing when it didn't come: then everything works but the ads and the account.
 export function bridge(sdk, { ads = true, shelf = globalThis.localStorage, now = Date.now, patience = 90000 } = {}) {
-  let blocked = !sdk || !ads, missed = -Infinity, known = new Set(), store = sdk?.data, silent = false, running = false;
+  let blocked = !sdk || !ads, missed = -Infinity, known = new Set(), store = sdk?.data, silent = false, running = false, playing = false;
   const tell = (what) => { try { sdk?.game?.[what]?.()?.catch?.(() => {}); } catch { /* only for their numbers */ } };
   const quiet = () => hush(running || silent);
   try { // the site's own sound switch
@@ -44,7 +44,7 @@ export function bridge(sdk, { ads = true, shelf = globalThis.localStorage, now =
     },
     midgame: async (up) => (await site.show('midgame', up)) === 'seen',
     rewarded: async (up) => ((await site.show('rewarded', up)) === 'seen' ? 'earned' : 'failed'),
-    playing: (on) => tell(on ? 'gameplayStart' : 'gameplayStop'),
+    playing(on) { if (on !== playing) tell((playing = on) ? 'gameplayStart' : 'gameplayStop'); }, // no stop before the first start
     loading: (on) => tell(on ? 'loadingStart' : 'loadingStop'),
     keep(key, value) {
       try {

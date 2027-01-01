@@ -412,7 +412,7 @@ export function mount(game, { onExit, web, site } = {}) {
   const g = game.create(k);
 
   function resize() {
-    if (site) { const wide = innerWidth, tall = innerHeight; zoom = wide > 600 && tall > 760 ? tall / 760 : 1; root.style.cssText += `;width:${wide / zoom}px;height:${tall / zoom}px;right:auto;bottom:auto;transform-origin:0 0;transform:${zoom > 1 ? `scale(${zoom})` : 'none'}`; }
+    if (site) { const wide = innerWidth, tall = innerHeight; zoom = wide > 600 && tall > 760 ? tall / 760 : wide > tall && tall < 400 ? tall / 400 : 1; root.style.cssText += `;width:${wide / zoom}px;height:${tall / zoom}px;right:auto;bottom:auto;transform-origin:0 0;transform:${zoom !== 1 ? `scale(${zoom})` : 'none'}`; }
     const vw = root.clientWidth, vh = root.clientHeight;
     if (!vw || !vh) return;
     const w = Math.min(vw, vh * 0.62), dpr = Math.min((devicePixelRatio || 1) * zoom, 3);
