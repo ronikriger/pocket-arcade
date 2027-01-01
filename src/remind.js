@@ -16,7 +16,7 @@ const dot = (s) => (/[.!?]$/.test(s) ? s : `${s}.`);
 export function words(game, { day, preview, weekend, row = 0 }) {
   const run = ((game.modes || []).find((m) => m.id === 'daily')?.label || "Today's run").replace("'", '’'), ours = run[0].toLowerCase() + run.slice(1);
   const news = game.news || 'a new run is ready', [a, b, c] = preview.map((x) => `${x.icon}\u00a0${x.name}`), first = game.surprises[preview[0].id];
-  const text = weekend ? `${weekend.name}, until Sunday: ${dot(weekend.how)} ${weekend.sheep} is visiting, too.` : [
+  const text = weekend ? `${weekend.name}, ${weekend.until || 'until Sunday'}: ${dot(weekend.how)} ${weekend.sheep} is visiting, too.` : [
     `${run}: ${a}, then ${b}.`,
     `Waiting in ${ours}: ${a}. ${dot(first.how || first.line)}`,
     `On the menu in ${ours}: ${a}, ${b} and ${c}.`,
@@ -32,7 +32,7 @@ export const came = (told, { day, minute, now }) => rows(told).filter(([d, m, ms
 export function messages(game, { day, minute, times, played, told, preview, row }) {
   const at = usual(times), from = played || told || at < minute + 60 ? day + 1 : day;
   return Array.from({ length: WEEK }, (_, i) => {
-    const d = from + i, weekend = !game.weekend?.(d - 1) && game.weekend?.(d);
+    const d = from + i, special = game.weekend?.(d), weekend = special && special.id !== game.weekend(d - 1)?.id && special; // also when one feast follows another
     return { day: d, at: new Date(2026, 11, 19 + d, 0, at), title: game.name, body: words(game, { day: d, preview: preview(d), weekend, row: i ? 0 : row(d) }) }; // later days don't know yet what the streak will be
   });
 }

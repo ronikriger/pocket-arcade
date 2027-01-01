@@ -76,9 +76,19 @@ for (const game of games) {
 }
 test('loopsheep: the real weekends stand on the first screen from Friday to Sunday, and only then', () => {
   const game = games.find((x) => x.id === 'loopsheep'); let n = 0;
-  for (let day = 13; day < 95; day++) { const p = at('loopsheep', FAN, { day }), here = game.weekend(day), date = (day - 13) % 7; assert.equal(!!here, date < 3); n += !!here;
-    if (here) { assert.ok(p.text().includes(`${here.name}${date < 2 ? ', until Sunday' : ''}${here.how}`), p.text()); assert.ok(p.buttons()[1].endsWith(here.name)); assert.ok(!p.buttons()[0].includes(here.name)); } else assert.ok(!/weekend|until Sunday/i.test(p.text()), p.text()); }
-  assert.equal(n, 36);
+  for (let day = 13; day < 95; day++) { const p = at('loopsheep', FAN, { day }), here = game.weekend(day), date = (day - 13) % 7, fest = day >= 48 && day <= 63; assert.equal(!!here, date < 3 || fest); n += !!here;
+    if (here) { assert.ok(p.text().includes(here.until ? `${here.name}, until February 200/5 lanterns. Play on 5 days to keep the Jade meadow` : `${here.name}${date < 2 ? ', until Sunday' : ''}${here.how}`), p.text()); assert.ok(p.buttons()[1].endsWith(here.name)); assert.ok(!p.buttons()[0].includes(here.name)); } else assert.ok(!/weekend|until Sunday/i.test(p.text()), p.text()); }
+  assert.equal(n, 44);
+});
+test('loopsheep: every day of the festival lights one lantern, and five of them bring the Jade meadow for good', () => {
+  const store = new Map(), play = (day, mode = 'main') => { const p = open('loopsheep', { store, day, prefs: FAN }); p.do((a) => { a.play(mode, null, true); a.k.add(5); a.k.over({ cause: 'x' }); }); p.run(3); return p; };
+  play(47); assert.equal(open('loopsheep', { store, day: 47 }).get('feast'), null, 'not before it begins');
+  const said = [48, 48, 50, 55, 56].map((day, i) => play(day, i === 2 ? 'daily' : 'main').text());
+  assert.match(said[0], /Lantern 1 of 5 lit/); assert.doesNotMatch(said[1], /Lantern \d of/); assert.match(said[2], /Lantern 2 of 5/); assert.match(said[4], /Lantern 4 of 5/);
+  const looks = (day) => { const p = open('loopsheep', { store, day }); p.tap('🎨'); return p.text(); }; assert.match(looks(57), /JadeFrom the lanterns/);
+  assert.match(play(62).text(), /All 5 lit! The Jade meadow is yours/); assert.match(looks(63), /Jade(?!From)/); assert.match(looks(300), /Jade(?!From)/); assert.doesNotMatch(play(63).text(), /of 5|Jade/);
+  assert.doesNotMatch((() => { const p = open('loopsheep', { day: 90, prefs: FAN }); p.tap('🎨'); return p.text(); })(), /Jade/, 'nobody sees what can’t be had');
+  assert.equal(JSON.parse(store.get('loopsheep.feast')).days, 5); store.set('loopsheep.own', '7'); store.set('loopsheep.feast', '"x"'); assert.match(open('loopsheep', { store, day: 60 }).text(), /0\/5 lanterns/, 'a broken note breaks nothing');
 });
 test("clean cut: today's five that was left in the middle says where it goes on", () => {
   const p = at('cleancut', FAN), cut = () => { p.run(1.3); p.do((a) => a.g.cutAt(...a.g.aim(0.6))); }; p.tap("Today's"); cut(); cut(); p.corner('back'); assert.ok(p.buttons()[0].startsWith("Today's five: 3 of 5 "), p.buttons()[0]); p.tap("Today's"); assert.ok(p.score > 0);

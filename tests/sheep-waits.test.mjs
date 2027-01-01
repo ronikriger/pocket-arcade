@@ -18,7 +18,7 @@ const again = (run, data, weekend, seed) => { const other = start('loopsheep', s
 test('loop the sheep: a round that waits goes on as if nobody had left, on every kind of day and every weekend', () => {
   const seen = {}, note = (x, yes) => { seen[x] = (seen[x] || 0) + !!yes; };
   for (const weekend of [undefined, ...calendar.WEEKENDS.keys()]) KINDS.forEach((what, j) => {
-    const seed = 300 + j * 7 + (weekend ?? 10) * 41, secs = 0.4 + roll() * 9, more = { dog: j % 5 === 1, back: j % 6 === 2, guest: j % 4 === 3, first: !what.length && secs < 5 }, who = `weekend ${weekend}, ${what.join('+') || 'plain'}, seed ${seed}, ${secs.toFixed(1)} s`;
+    const seed = 300 + j * 7 + (weekend ?? 10) * 41, secs = what[0] === 'storm' && weekend % 2 ? 1.3 + roll() * 0.5 : 0.4 + roll() * 9, /* some right after the lightning */ more = { dog: j % 5 === 1, back: j % 6 === 2, guest: j % 4 === 3, first: !what.length && secs < 5 }, who = `weekend ${weekend}, ${what.join('+') || 'plain'}, seed ${seed}, ${secs.toFixed(1)} s`;
     const run = played(weekend, what, seed, secs, more), data = run.g.save(); if (run.k.ended || !data) { note('lost', 1); return; }
     const a = again(run, data, weekend, seed), b = again(run, data, weekend, seed + 1), c = again(run, data, weekend, seed + 2); assert.deepEqual(a.g.save(), JSON.parse(JSON.stringify(data)), who);
     for (const [x, yes] of Object.entries({ beam: data.saucer?.[5] >= 0, light: data.bolt[1] > 0, dog: data.dog, guest: data.guest, rockets: data.rockets.length, late: data.clock[6] > 0, away: data.away.length, air: data.herd.some((o) => o[4][13] > 0), asleep: data.herd.some((o) => o[5][1]), big: data.herd.some((o) => o[5][2]), clear: data.st === 'clear', gift: run.g.info.d.gift })) note(x, yes);

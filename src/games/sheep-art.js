@@ -160,12 +160,14 @@ export function umbrella(c, col) {
   c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(0, -65); c.quadraticCurveTo(-12, -56, -8.3, -40); c.quadraticCurveTo(-4, -46, 0, -40); c.fill();
 }
 
-// A paper lantern. x,y: where it hangs, size: how wide it is.
-export function lantern(c, x, y, size, time) {
+// A paper lantern. x,y: where it hangs, size: how wide it is. Without light its paper is pale.
+export function lantern(c, x, y, size, time, lit = true) {
+  const [dark, red, bright, gold, brown] = lit ? ['#d90f2f', '#f0293f', '#ff5a4d', '#ffc21f', '#b86a00'] : ['#b58d8d', '#c9a5a3', '#dabfbb', '#cdbb8f', '#8f7d5a'];
   const sway = Math.sin(time * 1.3 + x) * 0.09; c.save(); c.translate(x, y); c.scale(size / 20, size / 20); c.rotate(sway);
   line(c, '#8a4b08', 1.4, [0, 0], [0, 5]);
-  c.save(); c.translate(0, 22); c.rotate(Math.sin(time * 1.3 + x - 0.7) * 0.16); for (const [u, col] of [[-3.6, '#b86a00'], [3.6, '#b86a00'], [-1.8, '#ffc21f'], [1.8, '#ffc21f'], [0, '#b86a00']]) line(c, col, 1.7, [u, 0], [u * 1.2, 11 - Math.abs(u) * 0.5]); c.restore(); // the fringe follows a little later
-  oval(c, 0, 14, 10, 8.6, '#d90f2f'); oval(c, 0, 14, 6.4, 8.6, '#f0293f'); oval(c, 0, 14, 2.6, 8.6, '#ff5a4d'); // lit from inside
-  for (const y of [4, 20.6]) for (const [h, col] of [[3.8, '#b86a00'], [2.6, '#ffc21f']]) { c.fillStyle = col; c.beginPath(); c.roundRect(-5, y, 10, h, 1.2); c.fill(); }
+  c.save(); c.translate(0, 22); c.rotate(Math.sin(time * 1.3 + x - 0.7) * 0.16); for (const [u, col] of [[-3.6, brown], [3.6, brown], [-1.8, gold], [1.8, gold], [0, brown]]) line(c, col, 1.7, [u, 0], [u * 1.2, 11 - Math.abs(u) * 0.5]); c.restore(); // the fringe follows a little later
+  if (lit) for (const [r, a] of [[19, 0.16], [14.5, 0.24]]) oval(c, 0, 13, r, r, `rgba(255,214,90,${a})`); // its glow
+  oval(c, 0, 14, 10, 8.6, dark); oval(c, 0, 14, 6.4, 8.6, red); oval(c, 0, 14, 2.6, 8.6, bright); // lit from inside
+  for (const y of [4, 20.6]) for (const [h, col] of [[3.8, brown], [2.6, gold]]) { c.fillStyle = col; c.beginPath(); c.roundRect(-5, y, 10, h, 1.2); c.fill(); }
   c.restore();
 }

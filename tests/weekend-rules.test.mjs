@@ -12,7 +12,7 @@ test('loop the sheep: a weekend goes from Friday to Sunday', () => {
   for (const d of [-5, 0, 1, 12]) assert.equal(weekend(d), null);
 });
 test('loop the sheep: there is a weekend for years, New Year comes back in time, and nobody comes twice in a row', () => {
-  const ids = Array.from({ length: 150 }, (_, n) => { const d = 13 + n * 7; assert.equal(weekendOf(d), n); assert.equal(weekend(d), weekend(d + 2)); return weekend(d).id; });
+  const ids = Array.from({ length: 150 }, (_, n) => { const d = 13 + n * 7; assert.equal(weekendOf(d), n); assert.equal(weekend(d).id, weekend(d + 2).id); return weekend(d).id; });
   for (let n = 1; n < 150; n++) assert.notEqual(ids[n], ids[n - 1], `weekend ${n}`);
   for (const n of [9, 10, 11]) assert.ok(!['party', 'lucky', 'love'].includes(ids[n]), `weekend ${n} is a feast`);
   assert.equal(weekend(day(2028, 0, 1)).id, 'party'); assert.equal(weekend(day(2029, 0, 1) - 2)?.id ?? weekend(day(2028, 11, 30)).id, 'party');
@@ -102,10 +102,31 @@ const ring = (id, who, before = () => {}, what = []) => {
   const loop = (r = 70) => { g.down(195 + r, 450); for (let i = 1; i <= 20; i++) g.move(195 + Math.cos(i * 0.32) * r, 450 + Math.sin(i * 0.32) * r); g.up(195 + r, 450); };
   loop(); return { k, g, said, info: g.info, loop };
 };
-test('loop the sheep: on the Lunar New Year there are twice as many golden sheep', () => {
-  const gold = (weekend) => { let n = 0, all = 0; for (let s = 0; s < 150; s++) { const { g, step } = start('loopsheep', s, { weekend }); step(); for (const d of [2, 3, 5]) { g.jump(d, []); for (const o of g.info.herd) { n += o.kind === 'gold'; all += wool(o); } } } return n / all; };
-  const now = gold(5) / gold(); assert.ok(now > 1.6 && now < 2.4, `${now.toFixed(2)} times as many`);
-  assert.ok(start('loopsheep', 3, { weekend: 5 }).g.info.herd.filter((o) => o.kind === 'gold').length >= 2, 'seen at once');
+const FEB = (d) => day(2027, 1, d), lamps = (weekend, sizes, what = []) => { // loops of these sizes, one after the other
+  const { k, g, step } = start('loopsheep', 7, { weekend }), said = []; k.pop = (x, y, t) => said.push(t); g.jump(6, what); g.info.d.need = 1e9; const had = [g.info.lit];
+  for (const m of sizes) { for (let i = 0; i < 5; i++) step(); g.info.d.need = 1e9; while (g.info.herd.length < m) g.invite('plain'), step(); g.info.herd.forEach((o, i) => Object.assign(o, i < m ? { kind: what[0] === 'pay' ? 'wolf' : 'white', x: 180 + i * 6, y: 450, lift: 0, air: 0 } : { x: 20, y: 210 })); g.down(265, 450); for (let i = 1; i <= 20; i++) g.move(195 + Math.cos(i * 0.32) * 70, 450 + Math.sin(i * 0.32) * 70); g.up(265, 450); had.push(g.info.lit); step(); }
+  return { had, said, g, k, step, gold: g.info.herd.filter((o) => o.kind === 'gold').length };
+};
+test('loop the sheep: the festival goes from the Friday before Lunar New Year to the Lantern Festival, in every year that has one', () => {
+  for (const [y, from, to] of [[2027, [1, 5], [1, 20]], [2028, [0, 28], [1, 9]], [2029, [1, 9], [1, 27]]]) {
+    const a = day(y, ...from), b = day(y, ...to); assert.equal(calendar.festival(a - 1), null); assert.equal(calendar.festival(b + 1), null);
+    for (let d = a; d <= b; d++) { assert.ok(calendar.festival(d), `${y}, ${d}`); assert.ok(weekend(d).lanterns); assert.equal(visit('lucky', d).soon, true); if (weekendOf(d) < 0) assert.equal(weekend(d).id, 'lucky'); }
+  }
+  assert.deepEqual([4, 5, 9, 12, 15, 19, 20, 21, 22].map((d) => [weekend(FEB(d))?.id, !!weekend(FEB(d))?.lanterns]), [[undefined, false], ['lucky', true], ['lucky', true], ['love', true], ['lucky', true], ['rainbow', true], ['rainbow', true], ['rainbow', false], [undefined, false]]);
+  assert.equal(weekend(FEB(9)).until, 'until February 20'); assert.equal(visit('lucky', FEB(13)).tag, 'Until Feb 20'); assert.equal(visit('lucky', day(2027, 0, 20)).line, 'Comes February 5 to 20'); assert.equal(visit('lucky', FEB(22)).soon, false);
+});
+test('loop the sheep: in the festival a loop of four lights a lantern, and when all are lit gold comes running', () => {
+  assert.deepEqual(lamps(5, [3, 4, 2, 6]).had, [4, 4, 5, 5, 6]); assert.deepEqual(lamps(undefined, [4, 5]).had, [0, 0, 0], 'only in the festival');
+  const all = lamps(5, [4, 4, 4, 4]); assert.ok(all.said.includes('Good fortune!')); assert.equal(all.g.info.lit, 0); assert.ok(all.gold >= sheep.GIFTS);
+  assert.ok(lamps(6, [4, 4, 4, 4]).said.includes('Good fortune!'), 'also on Valentine’s'); assert.deepEqual(lamps(5, [4], ['pay']).had, [4, 4], 'wolves light nothing');
+  const { k, g } = start('loopsheep', 7, { weekend: 5, mode: 'daily' }); assert.equal(g.info.lit, 0); assert.equal(k.weekend, null, 'today’s run is the same as ever');
+});
+test('loop the sheep: on the other weekends of the festival Lucky looks in, too', () => {
+  for (const w of [6, 7]) { let met = 0; for (let s = 0; s < 8; s++) { const run = start('loopsheep', s, { weekend: w }), { g, k } = run; k.over = () => {}; for (let n = 2; n < 9 && !special(g, 'lucky'); n++) { g.jump(n, []); for (let i = 0; i < 240 && !special(g, 'lucky'); i++) { g.info.hearts = 3; run.step(); } } met += !!special(g, 'lucky'); } assert.equal(met, 8, `weekend ${w}`); }
+});
+test('loop the sheep: a round from before the festival version can still be opened', () => {
+  const run = start('loopsheep', 9, { weekend: 5 }); bots.loopsheep(run, 0.8, 6); const old = JSON.parse(JSON.stringify(run.g.save())); delete old.lamps;
+  const next = start('loopsheep', 9, { weekend: 5 }); next.g.load(old); assert.equal(next.g.info.lit, 0); assert.equal(next.g.info.got, run.g.info.got);
 });
 test('loop the sheep: on Valentine’s a loop of exactly two gives one heart back, never more than three', () => {
   const hearts = (n, had) => ring('love', Array(n).fill({}), (g) => { while (g.info.hearts < had) g.boosted('heart'); });

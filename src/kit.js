@@ -312,7 +312,8 @@ export function mount(game, { onExit, web } = {}) {
     // What happened, for the goals: count adds up, peak keeps the highest.
     count(stat, n = 1) { if (loading) return; run[stat] = (run[stat] || 0) + n; goalCheck(); },
     peak(stat, n) { if (!loading && n > (run[stat] || 0)) { run[stat] = n; goalCheck(); } },
-    get look() { return looks.find((l) => l.name === chosen && l.at <= prog.level) || looks[0]; },
+    get look() { return looks.find((l) => l.name === chosen && mine(l)) || looks[0]; },
+    get feast() { return feast(); }, // for the first screen: { days, of, last } while a festival lasts
     has: (id) => boosts[id] || 0,
     up: (id) => (state === 'home' || fixed() ? 0 : upgrades[id] || 0), // the daily run is equal for everyone
     // A new stage. With `pick`, the player chooses a boost first and the game waits.
@@ -458,6 +459,7 @@ export function mount(game, { onExit, web } = {}) {
   function markDay(paid = false) {
     const was = k.store.get('streak', null), t = dayNumber(), gift = Number.isFinite(was?.gift) ? was.gift : was?.last, next = { ...nextStreak(was, t), gift: paid ? t : gift ?? 0 };
     if (JSON.stringify(next) !== JSON.stringify(was)) k.store.set('streak', next);
+    lightUp(t);
     return gift !== t;
   }
   // A round that was left in the middle and can go on, or null. For the first screen: { score, stageNo, boosts, weekend, … }, so "Continue from day 7" is `${game.unit} ${waiting().stageNo}`.
@@ -514,12 +516,12 @@ export function mount(game, { onExit, web } = {}) {
     $('.back').hidden = !onExit;
     $('.mute').hidden = false;
     const p = $('.home');
-    const knows = played() > 0 || !!waiting(), fest = knows && game.weekend?.(dayNumber()), { days, missed } = streak(), late = missed && days > 1;
+    const knows = played() > 0 || !!waiting(), fest = knows && game.weekend?.(dayNumber()), { days, missed } = streak(), late = missed && days > 1, lights = knows && fest?.until && !owned().includes(game.feast?.look) ? feast() : null;
     p.classList.toggle('known', knows); p.classList.toggle('full', !!fest || late); p.classList.toggle('packed', !!fest && late); // more to say than usual: a small screen shows fewer goals, so that the picture keeps its place
     p.replaceChildren(text('', game.name, 'h1'));
     if (!knows) p.append(text('tag', game.tag), gap(), button(modes[0].label, () => play(modes[0].id))); // somebody new sees only the game and one big button
     else {
-      if (fest) { const line = text('tag fest', ''); line.append(text('', `${fest.name}${new Date().getDay() ? ', until Sunday' : ''}`, 'b'), fest.how); p.append(line); }
+      if (fest) { const line = text('tag fest', ''); line.append(text('', `${fest.name}${fest.until ? `, ${fest.until}` : new Date().getDay() ? ', until Sunday' : ''}`, 'b'), lights && lights.days < lights.of ? `${lights.days}/${lights.of} lanterns. Play on ${lights.of} days to keep the ${lights.look} meadow` : fest.how); p.append(line); }
       p.append(gap());
       const card = goalCard(goalsNow(prog, game.goals)), top = text('goal top', '', 'div');
       top.append(text('', `Best ${best()}`, 'b'), text('', '', 'span'), text('', days > 1 ? `${days} day streak` : '', 'b'));
@@ -604,6 +606,16 @@ export function mount(game, { onExit, web } = {}) {
   }
 
   const canBuy = () => game.upgrades.some((u) => PRICES[upgrades[u.id] || 0] <= coins);
+  // A feast that lasts longer than a weekend (`feast` in the game: { on(day), days, look }): every day on which somebody plays counts, and after `days` of them a look is theirs for good.
+  const owned = () => { const list = k.store.get('own', null); return Array.isArray(list) ? list : []; }, mine = (l) => (l.gift ? owned().includes(l.name) : l.at <= prog.level);
+  function feast(day = dayNumber()) {
+    const now = game.feast?.on(day); if (!now) return null;
+    const was = k.store.get('feast', null), same = was?.from === now.from; return { days: same ? Math.min(number(was.days), game.feast.days) : 0, last: same ? number(was.last) : 0, of: game.feast.days, look: game.feast.look, from: now.from };
+  }
+  function lightUp(day) {
+    const f = feast(day); if (!f || f.last === day || f.days >= f.of) return;
+    k.store.set('feast', { from: f.from, days: f.days + 1, last: day }); if (f.days + 1 >= f.of && !owned().includes(f.look)) k.store.set('own', [...owned(), f.look]);
+  }
   const newLooks = () => looks.filter((l) => l.at > 1 && l.at <= prog.level && l.at > number(k.store.get('seenLooks', 1)));
   // What the next ranks bring: something to look forward to.
   function ahead() {
@@ -636,11 +648,12 @@ export function mount(game, { onExit, web } = {}) {
     k.store.set('seenLooks', prog.level);
     const list = text('looks', '', 'div');
     for (const l of looks) {
-      const b = document.createElement('button'), dot = document.createElement('i'), open = l.at <= prog.level;
+      if (l.gift && !mine(l) && !feast()) continue; // nobody has to look at what can't be had
+      const b = document.createElement('button'), dot = document.createElement('i'), open = mine(l);
       dot.style.background = l.dot;
       b.disabled = !open;
       b.setAttribute('aria-pressed', k.look === l);
-      b.append(dot, text('', l.name, 'span'), text('', open ? (k.look === l ? 'On' : '') : `Rank ${l.at}`, 'small'));
+      b.append(dot, text('', l.name, 'span'), text('', open ? (k.look === l ? 'On' : '') : l.hint || `Rank ${l.at}`, 'small'));
       b.onclick = () => { chosen = l.name; k.store.set('look', chosen); wear(); sfx.note(4); looksPage(); };
       list.append(b);
     }
@@ -771,7 +784,7 @@ export function mount(game, { onExit, web } = {}) {
     k.peak('score', score);
     // Paid out at once: whoever leaves before the result screen has earned it too.
     const firstToday = !guest && markDay(true), row = streak(), r = credit({ score, run, revived, stageNo, paid }, { deep: !isDaily, bonus: firstToday ? 20 * Math.min(row.days, 5) : 0, gift: firstToday ? streakCoins(row.days) : 0 });
-    r.row = row; paid = score;
+    r.row = row; paid = score; r.lamp = firstToday && feast()?.last === dayNumber(); // today's lantern, told with the first result of the day
     if (guest) r.guest = true;
     else if (fixed() && day !== dayNumber()) r.late = true; // begun before midnight: it counts for yesterday, and yesterday's ranking is closed
     else native.submitScore(isDaily || seeded ? 'daily' : 'best', score);
@@ -802,10 +815,11 @@ export function mount(game, { onExit, web } = {}) {
       purse.append(b);
     }
     card.append(purse);
-    const soon = ahead(), news = [...opened.map((b) => `${b.icon} ${b.name}`), ...unlocked.map((l) => `🎨 ${l.name}`)];
+    const lights = r.lamp && feast(), soon = ahead(), news = [...opened.map((b) => `${b.icon} ${b.name}`), ...unlocked.map((l) => `🎨 ${l.name}`)];
+    if (lights) card.append(text('next up', lights.days < lights.of ? `🏮 Lantern ${lights.days} of ${lights.of} lit. The next one tomorrow` : `🏮 All ${lights.of} lit! The ${lights.look} meadow is yours, under Looks`, 'div'));
     if (r.levels) card.append(text('next up', `Rank ${prog.level}!${news.length ? ` New: ${news.join(', ')}` : ''}`, 'div')); // stays there to be read, and covers nothing
     else if (found.length) card.append(text('next up', `New in your flock: ${found.join(', ')}`, 'div'));
-    else if (soon) card.append(text('next', soon, 'div'));
+    else if (soon && !lights) card.append(text('next', soon, 'div'));
     if (!asking && record && old && played() >= 8 && !store.get('asked', false)) setTimeout(() => { if (state === 'over' && !gone && !root.classList.contains('busy')) { store.set('asked', true); stars = native.askForReview(); } }, 1500); // never into the next round
     const line = isDaily || r.guest ? '' : r.late ? 'That was yesterday’s run. A new one is ready' : record ? (old ? `${seeded ? "Best run today" : 'New best'}! You beat ${old}` : seeded ? 'Your first run today' : 'Your first best score') : score > 0 && old - score <= Math.max(3, old * 0.15) ? `So close! ${old - score + 1} more for ${seeded ? "today's best" : 'a new best'}` : `${seeded ? "Today's best" : 'Best'} ${old}`;
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
