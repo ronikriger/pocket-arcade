@@ -23,7 +23,7 @@ export const bot = (pilots, id) => {
     const button = (words) => [...root.querySelectorAll('.over:not([hidden]) button')].find((b) => words.test(b.textContent) && !b.disabled);
     const press = async (b) => { seen = ''; b.click(); await sleep(400); while (root.classList.contains('busy')) await sleep(200); const toast = root.querySelector('.toast')?.textContent ?? ''; await sleep(500); return { ad: seen, took: seen ? Math.round((Date.now() - at) / 1000) : 0, toast }; };
     const after = async () => {
-      if (stars && !read('asked', false)) { for (let i = 0; i < 60 && !read('asked', false); i++) await sleep(50); await sleep(50 + Math.random() * 400); } // right after the game asked: Apple's question is still on its way
+      if (stars && !read('asked', false)) { for (let i = 0; i < 120 && !read('asked', false); i++) await sleep(50); await sleep(50 + Math.random() * 400); } // right after the game asked: Apple's question is still on its way. The game asks up to 3 s after the end: a bot that left after 3 s was often never asked
       else await sleep(1200 + Math.random() * 2400);
       if (a.state !== 'over') return;
       const score = a.k.score, coins = read(`${id}.coins`, 0), double = button(/^Double \(ad\)/), keep = button(/^Keep going \(ad\)/);

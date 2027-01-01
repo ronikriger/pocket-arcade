@@ -21,7 +21,8 @@ device() { # one device: what it is called here, and its number
   touch "$out/$1/started"; wait $finger
   xcrun simctl terminate "$2" $app 2> /dev/null; wait $game 2> /dev/null
   # what iOS told the game itself: the question came and was gone before the first ad was asked for (the bot looks too rarely to see a short gap)
-  [ -z "$STARS" ] || awk '/GameCenter askForReview/ { asked = 1 } asked && /"covered":true/ { came = 1 } came && /"covered":false/ { gone = 1; exit } asked && /Ads show/ { exit } END { exit !gone }' "$out/$1.log" || echo "bot: WRONG: the game didn't wait until Apple's question for stars was gone" >> "$out/$1.log"
+  if [ -n "$STARS" ] && ! grep -q "GameCenter askForReview" "$out/$1.log"; then echo "bot: the game never asked for stars, so this run says nothing about the question" >> "$out/$1.log"
+  elif [ -n "$STARS" ]; then awk '/GameCenter askForReview/ { asked = 1 } asked && /"covered":true/ { came = 1 } came && /"covered":false/ { gone = 1; exit } asked && /Ads show/ { exit } END { exit !gone }' "$out/$1.log" || echo "bot: WRONG: the game didn't wait until Apple's question for stars was gone" >> "$out/$1.log"; fi
 }
 number() { xcrun simctl list devices available | grep -E "^ +$1 \(" | tail -1 | grep -oE '[0-9A-F-]{36}'; }
 devices=${DEVICES:-$'iphone:iPhone 17 Pro\nipad:iPad Air 11-inch \\(M3\\)'}
