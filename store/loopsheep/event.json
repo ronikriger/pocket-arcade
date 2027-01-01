@@ -1,0 +1,54 @@
+{
+  "referenceName": "Lantern Festival 2027",
+  "badge": "SPECIAL_EVENT",
+  "deepLink": "loopsheep://",
+  "purchaseRequirement": "NO_COST_ASSOCIATED",
+  "primaryLocale": "en-US",
+  "priority": "HIGH",
+  "purpose": "APPROPRIATE_FOR_ALL_USERS",
+  "publishStart": "2027-01-23T12:00:00Z",
+  "eventStart": "2027-02-06T00:00:00Z",
+  "eventEnd": "2027-02-20T12:00:00Z",
+  "pages": {
+    "en-US": {
+      "name": "The Lantern Meadow",
+      "shortDescription": "Light the lanterns and loop the lucky sheep",
+      "longDescription": "Big loops light the lanterns. Light all eight, and golden sheep come running. Loop Lucky, and it stays in your album."
+    },
+    "ja": {
+      "name": "ランタンの牧場",
+      "shortDescription": "ランタンを灯して、幸運のひつじLuckyを囲もう",
+      "longDescription": "大きな輪で囲むとランタンが灯ります。8つ全部灯すと、金色のひつじが駆けてきます。Luckyを囲めば、ずっと図鑑に残ります。"
+    },
+    "pt-BR": {
+      "name": "O Pasto das Lanternas",
+      "shortDescription": "Acenda as lanternas e lace a ovelha Lucky",
+      "longDescription": "Laços grandes acendem as lanternas. Com as oito acesas, vêm ovelhas douradas. Lace a Lucky, e ela fica no seu álbum."
+    },
+    "es-MX": {
+      "name": "La Pradera de los Faroles",
+      "shortDescription": "Enciende los faroles y enlaza a la oveja Lucky",
+      "longDescription": "Los lazos grandes encienden faroles. Con los ocho llegan ovejas doradas. Enlaza a Lucky y se queda en tu álbum."
+    },
+    "ko": {
+      "name": "등불 목장",
+      "shortDescription": "등불을 켜고 행운의 양 Lucky를 만나요",
+      "longDescription": "양을 크게 둘러싸면 등불이 켜져요. 여덟 개를 모두 켜면 황금 양이 달려와요. Lucky를 잡으면 도감에 계속 남아요."
+    },
+    "zh-Hant": {
+      "name": "羊年點燈牧場",
+      "shortDescription": "圈羊點燈籠，遇見幸運羊 Lucky",
+      "longDescription": "一次圈住四隻以上，就點亮一盞燈籠。八盞全亮，金羊就會跑出來。圈到 Lucky，牠就永遠留在圖鑑裡。"
+    },
+    "vi": {
+      "name": "Đồng Cỏ Đèn Lồng",
+      "shortDescription": "Thắp đèn lồng và bắt chú cừu may mắn Lucky",
+      "longDescription": "Vòng lớn thắp sáng đèn lồng. Đủ tám chiếc, cừu vàng sẽ chạy tới. Bắt được Lucky là giữ mãi trong album."
+    },
+    "he": {
+      "name": "אחו הפנסים",
+      "shortDescription": "הדליקו פנסים ותפסו את Lucky, כבשת המזל",
+      "longDescription": "לולאות גדולות מדליקות פנסים. כשכל השמונה דולקים, כבשים מוזהבות באות בריצה. תפסו את Lucky, והיא נשארת באלבום."
+    }
+  }
+}
