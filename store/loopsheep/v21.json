@@ -1,4 +1,22 @@
 {
+  "en-US": {
+    "whatsNew": "• Special weekends: from Friday to Sunday the meadow has a rule of its own, and a sheep that only comes then\n• Have to go? Your round waits until you come back\n• One missed day no longer ends your streak\n• Today’s run comes first and shows what’s ahead\n• Send your result to friends: they play the same run in their browser, with nothing to install\n• If you like, a reminder tells you what tomorrow brings",
+    "promotionalText": "From Friday to Sunday, a sheep that only comes on weekends. Send your result, and friends play the very same run in their browser, with nothing to install.",
+    "adds": [
+      "• Special weekends: from Friday to Sunday the meadow has a rule of its own, and a sheep that only comes then",
+      "• Send your result, and friends play the same run in their browser, with nothing to install",
+      "• Have to go? Your round waits. And one missed day doesn’t end your streak"
+    ]
+  },
+  "ja": {
+    "whatsNew": "・金曜から日曜は特別な週末。いつもとちがうルールと、そのときだけ現れるひつじが登場します\n・途中でやめても大丈夫。ラウンドは戻ってくるまで待っています\n・1日休んでも、連続記録は途切れません\n・Today's runがいちばん上に。今日なにが起きるか、先にわかります\n・結果を友だちに送ると、友だちもブラウザで同じラウンドに挑戦できます。インストールは不要です\n・お好みで、次になにが待っているかをお知らせします",
+    "promotionalText": "金曜から日曜だけ現れるひつじがいます。結果を友だちに送れば、友だちもインストールなしで、ブラウザから同じラウンドに挑戦できます。2027年はひつじ年!",
+    "adds": [
+      "・特別な週末:金曜から日曜は、いつもとちがうルールと、そのときだけ現れるひつじ",
+      "・結果を送れば、友だちもブラウザで同じラウンドに挑戦。インストール不要",
+      "・途中でやめてもラウンドは待っています。1日休んでも連続記録は途切れません"
+    ]
+  },
   "pt-BR": {
     "whatsNew": "• O desafio do dia (Today’s run) agora fica lá em cima e já mostra o que vem por aí\n• Precisou sair? A partida espera você voltar\n• Faltar um dia não quebra mais a sua sequência\n• Fim de semana especial: de sexta a domingo aparece uma ovelha que só vem nesses dias\n• Mande seu resultado pros amigos: eles jogam o mesmo desafio no navegador, sem instalar nada\n• Se você quiser, um lembrete avisa o que vai rolar",
     "promotionalText": "De sexta a domingo, uma ovelha que só vem no fim de semana. E dá pra chamar os amigos pro mesmo desafio: eles jogam no navegador, sem instalar nada.",
