@@ -29,6 +29,10 @@ if (app.web) html = html.replace('<body>', () => `<body><script>globalThis.PA_WE
 if (europe) html = html.replace('<body>', () => '<body><script>globalThis.PA_EEA=1</script>');
 if (process.env.PA_DEBUG) html = html.replace('<body>', () => '<body><script>globalThis.PA_DEBUG=1</script>'); // shows on the screen what the ads are doing
 if (process.env.PA_SEED) html = html.replace('<body>', () => `<body><script>if (!sessionStorage.seeded) { sessionStorage.seeded = 1; for (const [k, v] of Object.entries(${process.env.PA_SEED})) localStorage.setItem(k, JSON.stringify(v)); }</script>`); // starts as somebody who has played before
+if (process.env.PA_WHEN) { // PA_WHEN=2027-02-13: the game believes it is that day, to look at a festival before it comes. Only ever in test builds
+  const ms = new Date(`${process.env.PA_WHEN}T12:00`) - Date.now(); if (!trial || !Number.isFinite(ms)) throw new Error('PA_WHEN needs PA_TESTADS=1 and a day like 2027-02-13');
+  html = html.replace('<body>', () => `<body><script>{ const D = Date; globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + ${ms}); } static now() { return D.now() + ${ms}; } }; }</script>`);
+}
 if (process.env.PA_TOUCHES) html = html.replace('<body>', () => `<body><script>for (const t of ['pointerdown','pointerup','pointercancel','click','blur','focus','visibilitychange']) addEventListener(t, (e) => console.log('touch', t, e.target?.className ?? 'window', document.hidden, globalThis.app?.state), true)</script>`); // writes every touch into the log
 // Plays by itself and walks through the screens, so that pictures can be taken where nobody can tap: on GitHub's Macs.
 const demo = () => {
@@ -41,7 +45,7 @@ const demo = () => {
     const p = () => (line ? [x + (i / 8 - 1) * 110, y + (i / 8 - 1) * 80] : [x + Math.cos(i * 0.4) * r, y + Math.sin(i * 0.4) * r]);
     send('pointerdown', ...p()); const t = setInterval(() => { i++; if (i <= 16) send('pointermove', ...p()); else { clearInterval(t); send('pointerup', ...p()); } }, 40);
   };
-  at(14, function plays() { tap('.home .btn'); setInterval(finger, 1100); });
+  at(14, function plays() { const b = [...document.querySelectorAll('.home .btn')].find((x) => /^(Continue|Play|New game)/.test(x.textContent)); if (!b) throw new Error('no normal round'); b.click(); setInterval(finger, 1100); });
   at(24, function further() { globalThis.app.g.jump(6); }); // something of the later stages, too
   at(34, function loses() { if (globalThis.app.state === 'choose') tap('.picks button'); globalThis.app.k.add(40); globalThis.app.k.over({ cause: 'The demo ends here', canRevive: true }); });
   at(48, function upgrades() { tap('.over .two .btn'); });
