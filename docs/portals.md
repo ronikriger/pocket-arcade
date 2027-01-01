@@ -1,11 +1,11 @@
 # Loop the Sheep on websites for games
 
-Checked on January 1, 2027, in CrazyGames' own documents (docs.crazygames.com) and in its developer terms of August 18, 2025.
+Checked on January 1, 2027, in CrazyGames' own documents (docs.crazygames.com) and in its developer terms of April 14, 2026 (the ones its sign-up page links to; the company behind it is called Maxflow).
 
 ## CrazyGames first
 - **Not exclusive.** The game may stay in the App Store and on our own page. Whoever gives them a game for two months as the only *website* earns 50 % more in that time (terms, 5.5). Our page /sheep/ would be in the way, so we leave that off for now.
 - **Two steps.** First a test for 7 to 21 days, with a limited audience and **without any ads or income**. If people play long enough and come back, they invite the game to the full launch, with ads and a share for us. What share isn't written anywhere we could read. They call good: 10 minutes of play, 10 to 15 % back the next day, 80 % of visitors who play at least a minute.
-- **Paid** from 100 euros on, monthly, by bank transfer or PayPal (terms, 5.6).
+- **Paid** from 100 euros on, monthly, by bank transfer or PayPal (terms, 5.6). Money nobody collects for about two years is lost. Disputes go to the courts of Leuven, Belgium.
 - The terms run for a year after the full launch and then renew themselves. After the end they may keep the game online for up to one more year (terms, 9).
 - Links to the App Store are forbidden inside the game. The form has its own field for them.
 
