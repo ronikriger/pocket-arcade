@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import { mkdir, readFile } from 'node:fs/promises';
-const { chromium } = createRequire('/')('playwright');
+const { chromium, devices } = createRequire('/')('playwright');
 await mkdir('shots', { recursive: true });
 const KIT = `(() => { const log = globalThis.LOG = [], plan = new URLSearchParams(location.search).get('ads') || 'seen'; let ready = false; const must = () => { if (!ready) log.push('WRONG: used before init'); };
   const say = (w) => () => { must(); log.push(w); };
@@ -13,9 +13,10 @@ const KIT = `(() => { const log = globalThis.LOG = [], plan = new URLSearchParam
 const server = http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://x'); r.setHeader('content-type', 'text/html; charset=utf-8');
   if (u.pathname === '/site') return r.end(`<body style="margin:0;background:#222"><iframe allow="autoplay; fullscreen" style="border:0;width:100vw;height:100vh;display:block" src="http://localhost:${server.address().port}/${u.searchParams.get('v')}/?ads=${u.searchParams.get('ads') || 'seen'}"></iframe>`);
-  try { r.end(await readFile(`dist/portals/crazygames/${u.pathname.split('/')[1]}/index.html`)); } catch { r.statusCode = 404; r.end(); }
+  try { const page = await readFile(`dist/portals/crazygames/${u.pathname.split('/')[1]}/index.html`, 'utf8'); r.end(process.env.SERVE ? page.replace(/<script src="https:[^>]*><\/script>/, () => `<script>${KIT}</script>`) : page); } catch { r.statusCode = 404; r.end(); }
 });
-await new Promise((done) => server.listen(0, done));
+await new Promise((done) => server.listen(+process.env.SERVE || 0, done));
+if (process.env.SERVE) { console.log(`http://127.0.0.1:${process.env.SERVE}/site?v=test`); await new Promise(() => {}); } // SERVE=4177 in front: only the page, to look at in the simulator's Safari
 const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }); let wrong = 0;
 const check = (name, good, more = '') => { if (!good) wrong++; console.log(`${good ? 'ok   ' : 'WRONG'} ${name}${good ? '' : `  ${more}`}`); };
 const SIZES = [[907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607], [390, 700]];
@@ -66,6 +67,20 @@ await Promise.all([
   ...['adsDisabled', 'adblock', 'unfilled'].map(async (plan) => { { const v = await visit('full', [907, 510], plan), { page, frame } = v, bad = []; await frame.evaluate(() => { localStorage.setItem('loopsheep.games', '5'); globalThis.app.play('main', null, true); }); await v.lose(); const b = frame.locator('.over button:has-text("(ad)")'); if (!(await b.count())) bad.push('no offer to try'); else { const coins = () => frame.evaluate(() => localStorage.getItem('loopsheep.coins')), was = await coins(); await b.first().click(); await page.waitForTimeout(400); if (await frame.evaluate(() => globalThis.app.state) !== 'over' || await coins() !== was) bad.push('rewarded without an ad'); } await frame.click('.over .btn:has-text("Again")'); await page.waitForTimeout(500); await v.lose(); if (/\(ad\)/.test(await v.words())) bad.push('still offers ads'); check(`ads fail (${plan}): nothing given, no dead buttons, the game goes on`, !bad.length, bad.join('; ')); } }),
   (async () => { const v = await visit('test', [907, 510]), { page, frame } = v, bad = []; let free = 0; await frame.evaluate(() => globalThis.app.play('main', null, true)); for (let i = 1; i <= 8; i++) { await v.lose(); const t = await v.words(); if (/\(ad\)/.test(t)) bad.push('offers an ad'); if (/Keep going/.test(t)) { free++; await frame.click('.over .btn:has-text("Keep going")'); await page.waitForTimeout(500); if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push('the free chance does nothing'); await v.lose(5); } await frame.click('.over .btn:has-text("Again")'); await page.waitForTimeout(300); } if ((await frame.evaluate(() => globalThis.LOG)).some((x) => /midgame|rewarded|WRONG/.test(x))) bad.push('asked for an ad'); if (free < 3) bad.push(`only ${free} free chances`);
     await page.reload(); await page.waitForTimeout(900); const f = page.frames()[1]; await f.waitForFunction(() => globalThis.app); if (!(await f.evaluate(() => +localStorage.getItem('loopsheep.games'))) ) bad.push('forgets everything'); await f.locator('button:has-text("Privacy")').click(); const t = await f.locator('.page').innerText(); if (!/CrazyGames/.test(t) || /Unity|full policy/.test(t)) bad.push(`privacy says ${t.slice(0, 80)}`); check(`the test weeks: no ad, ${free} free chances in 8 rounds, remembers, right privacy text`, !bad.length, bad.join('; ')); })(),
+  ...['Pixel 7', 'Pixel 7 landscape', 'iPhone 13', 'iPhone SE'].map(async (device) => { // a phone: fingers instead of a mouse
+    const context = await browser.newContext({ ...devices[device] }), page = await context.newPage(), bad = []; page.on('pageerror', (e) => bad.push(e.message));
+    await page.route('**/crazygames-sdk-v3.js', (q) => q.fulfill({ contentType: 'text/javascript', body: KIT })); await page.goto(`http://127.0.0.1:${server.address().port}/site?v=test`); await page.waitForTimeout(600);
+    const frame = page.frames()[1]; await frame.waitForFunction(() => globalThis.app); for (const t of await cut(frame)) bad.push(`cut off "${t}"`);
+    await frame.locator('.home .btn').first().tap(); await page.waitForTimeout(700); if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push('no round after the tap');
+    const cdp = await context.newCDPSession(page), finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); let hit = false;
+    for (let i = 0; i < 30 && !hit; i++) {
+      const spot = await frame.evaluate(() => { const a = globalThis.app, r = document.querySelector('.stage canvas').getBoundingClientRect(), z = r.width / 390; if (a.g.info.st !== 'play') return null; const o = a.g.info.herd.filter((x) => a.g.info.wanted(x) && x.x > 70 && x.x < 320 && x.y > 190 && x.y < a.k.H - 80)[0]; return o && { x: r.left + o.x * z, y: r.top + o.y * z, r: 52 * z, was: a.k.score }; });
+      if (spot) { await finger('touchStart', spot.x + spot.r, spot.y); for (let j = 1; j <= 15; j++) await finger('touchMove', spot.x + spot.r * Math.cos(j / 15 * 6.5), spot.y + spot.r * Math.sin(j / 15 * 6.5)); await finger('touchEnd'); await page.waitForTimeout(250); hit = await frame.evaluate(() => globalThis.app.k.score) > spot.was; } else await page.waitForTimeout(150);
+    }
+    if (!hit) bad.push('the finger catches nothing'); if (await page.evaluate(() => scrollY)) bad.push('the page scrolls along');
+    await page.screenshot({ path: `shots/portal-${device.replaceAll(' ', '-')}.png` }); if (await frame.evaluate(() => globalThis.app.state) === 'play') { await frame.evaluate(() => { globalThis.app.k.add(40); globalThis.app.k.over({ cause: 'The wolf got you' }); }); await page.waitForTimeout(1500); for (const t of await cut(frame)) bad.push(`result: cut off "${t}"`); await frame.locator('.over .btn:has-text("Again")').tap(); await page.waitForTimeout(400); if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push('Again does nothing'); }
+    check(`${device}: taps and loops with a finger`, !bad.length, bad.join('; '));
+  }),
   (async () => { const v = await visit('full', [907, 510], 'seen', false); await v.frame.evaluate(() => globalThis.app.play('main', null, true)); await v.lose(); const t = await v.words(); check('their kit is blocked: the game runs, without offers', !/\(ad\)/.test(t) && /Again/.test(t) && !v.seen.length, v.seen.join('; ') || t.slice(0, 80)); })(),
 ]);
 await browser.close(); server.close(); console.log(wrong ? `${wrong} wrong` : 'all fine'); process.exit(wrong ? 1 : 0);
