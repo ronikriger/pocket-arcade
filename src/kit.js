@@ -76,7 +76,7 @@ export function resultLine(game, { score, day = 0, stage = 0, seen = [], marks =
   const pics = [].concat(seen).map((id) => game.surprises[id]?.icon).filter(Boolean), more = pics.length - 24, rows = [], n = score.toLocaleString('en-US');
   for (let i = 0; i < Math.min(pics.length, 24); i += 8) rows.push(pics.slice(i, i + 8).join(''));
   const date = day && new Date(2026, 11, 19 + day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-  return [`${game.name}${date ? `, ${date}` : best ? ', my new best' : ''}`, `${game.icon} ${n}${of ? ` of ${of}` : ''} points${stage ? `, ${game.unit} ${stage}` : ''}`, ...rows, more > 0 && `and ${more} more`, marks,
+  return [`${game.name}${date ? `, ${date}` : best ? ', my new best' : ''}`, `${game.icon} ${n}${of ? ` of ${of} points` : +n === 1 ? ' point' : ' points'}${stage ? `, ${game.unit} ${stage}` : ''}`, ...rows, more > 0 && `and ${more} more`, marks,
     found.length && `New sheep: ${found.join(', ')}`, !web ? 'Beat that.' : day ? 'Beat that. Same run here:' : 'Beat that. No download:', web && (day ? `${web}?d=${day}${score > 0 ? `&s=${score}` : ''}` : web)].filter(Boolean).join('\n');
 }
 
@@ -493,7 +493,7 @@ export function mount(game, { onExit, web } = {}) {
       : say(button(on ? `${special.label}: ${on}` : special.label, () => play(special.id), !first), saved ? [...two.flatMap((x) => [icon(x), ' ']), on ? '' : tries] : names(two), first && about);
     const fresh = saved ? say(button('New game', () => play(normal.id), true), fest ? fest.name : `From ${game.unit} ${from}`)
       : say(button(from > 1 ? `Play from ${game.unit} ${from}` : normal.label, () => play(normal.id), first), fest && fest.name);
-    const list = !saved ? (first ? [daily, fresh] : [fresh, daily]) : [say(button('Continue', () => play(normal.id, true)), `From ${game.unit} ${saved.stageNo}, with ${saved.score} points`), text('two', '', 'div')];
+    const list = !saved ? (first ? [daily, fresh] : [fresh, daily]) : [say(button('Continue', () => play(normal.id, true)), `From ${game.unit} ${saved.stageNo}, with ${saved.score} point${saved.score === 1 ? '' : 's'}`), text('two', '', 'div')];
     if (saved) list[1].append(...(over ? [fresh, daily] : [daily, fresh]));
     if (over && two.length) { const soon = text('soon', 'Tomorrow: '); soon.append(...names(brings(game, dayNumber() + 1))); list.push(soon); }
     return list;
@@ -737,7 +737,7 @@ export function mount(game, { onExit, web } = {}) {
     const id = modes[0].id; k.store.set(`best.${id}`, Math.max(best(id), o.score)); native.submitScore('best', o.score);
     credit(o); return o;
   }
-  const settled = (o) => (o ? `The round that waited counts: ${o.score} points` : '');
+  const settled = (o) => (o ? `The round that waited counts: ${o.score} point${o.score === 1 ? '' : 's'}` : '');
 
   // Good players don't have to sit through the easy beginning again: they start at a third of their deepest stage.
   const headStart = () => { const d = number(k.store.get('deepest', 0)), at = Math.min(Math.ceil(d / 3), 8); return d < 5 ? 1 : game.startAt?.(at) ?? at; };

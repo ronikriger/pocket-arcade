@@ -221,7 +221,7 @@ export default {
       if (great) { k.freeze(0.09); k.shake(9); k.burst(W / 2, cy() - 190, [color, '#fff', '#ffd23f'], 26, 460, 6); k.buzz('success'); } else k.buzz('medium');
       const nearest = (v) => (Math.abs(v - share) < Math.abs(100 - v - share) ? v : 100 - v).toFixed(1), worth = has('quick') ? 2 : 1;
       const gain = ((great ? 5 + k.has('perfect') * 5 : close ? 3 : 1) + Math.min(Math.max(0, (close ? streak + 1 : 0) - 1), 6)) * worth;
-      k.pop(W / 2, cy() + 205, `Wanted ${+share.toFixed(1)}, got ${done.map((x) => nearest(x.pc)).join(' and ')}${k.mode === 'daily' ? `: ${points(off)} points` : `: +${gain}`}`, '#fff', 21);
+      k.pop(W / 2, cy() + 205, `Wanted ${+share.toFixed(1)}, got ${done.map((x) => nearest(x.pc)).join(' and ')}${k.mode === 'daily' ? `: ${points(off)} point${points(off) === 1 ? '' : 's'}` : `: +${gain}`}`, '#fff', 21);
       const top = Math.max(cy() - 212, k.top + 60); // on a small phone below the numbers
       k.pop(W / 2, top, great ? 'Perfect!' : close ? 'So close' : off < 4 ? 'Nice' : 'Phew', '#fff', great ? 44 : 32);
       streak = close ? streak + 1 : 0;
