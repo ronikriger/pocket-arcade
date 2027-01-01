@@ -7,7 +7,7 @@ Morning of January 1, 2027. Update this with every release.
 
 | Game (Apple's number) | People have | Waits for Apple's review | Ready: uploaded, not submitted |
 |---|---|---|---|
-| Loop the Sheep (6851389749) | [2.0.4, build 13](https://apps.apple.com/app/id6851389749), with store pages in eight languages, since December 31 | nothing | 2.1, build 14, with texts and build on its page: only the step `submit` is missing |
+| Loop the Sheep (6851389749) | [2.0.4, build 13](https://apps.apple.com/app/id6851389749), with store pages in eight languages, since December 31 | 2.1, build 14, since January 1 | nothing |
 | Dangle (6851418035) | nothing yet | 1.0, build 4, since December 26 | 1.0.1, build 10 |
 | Gum Panic (6851417726) | nothing yet | 1.0, build 5, since December 26 | 1.0.1, build 10 |
 | Cuddle Pile (6851417794) | nothing yet | not submitted; build 4 is on its page | 1.0, build 8 |
