@@ -6,7 +6,7 @@ export const isNative = Capacitor.isNativePlatform();
 const plugins = isNative ? Object.fromEntries(['Ads', 'Haptics', 'Share', 'LocalNotifications', 'GameCenter', 'Preferences'].map((name) => [name, registerPlugin(name)])) : {};
 const plugin = (name) => plugins[name];
 
-// Unity's public demo app, which only gets test ads. The real keys replace it per game (`ads` in apps.json).
+// Unity's public demo app. Its test ads ended with the year 2026, test builds bring their own (scripts/ad-bot/StandIn.swift). The real keys replace it per game (`ads` in apps.json).
 const ADS = globalThis.PA_ADS || { key: '8545d445', interstitial: 'wmgt0712uuux8ju4', rewarded: 'qwouvdrkuwivay5q', test: true };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const said = [];

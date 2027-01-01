@@ -7,10 +7,19 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 const id = process.argv[2], apps = JSON.parse(readFileSync('apps.json', 'utf8')), app = apps.games[id];
 if (!app) throw new Error(`Which game? ${Object.keys(apps.games).join(', ')}`);
 const europe = process.env.PA_EEA; // the simulator pretends to be in Europe, where people are asked about ads first
-const trial = process.env.PA_TESTADS; // the test ads of Unity's demo app, to watch some in the simulator. They come only to an app with its name
+const trial = process.env.PA_TESTADS; // pretended ads (scripts/ad-bot/StandIn.swift), to watch some in the simulator. The app takes the name of Unity's demo app, so it never gets real ones
 if (trial) delete app.ads;
 const root = `build/${id}`, bundle = trial ? 'com.unity3d.levelPlayDemo' : `${apps.bundlePrefix}.${id}`;
 for (const own of ['game-center', 'ads']) { rmSync(`node_modules/pa-${own}`, { recursive: true, force: true }); cpSync(`native/${own}`, `node_modules/pa-${own}`, { recursive: true }); } // npm keeps a copy: an old one once hid a repair
+if (trial) standIn('node_modules/pa-ads/ios/Sources/AdsPlugin');
+// Test builds get ads of our own in the copy of our plugin. native/ads itself, which every real build takes, never knows about them.
+function standIn(folder) {
+  const file = `${folder}/AdsPlugin.swift`, names = { LPMInterstitialAdDelegate: 'StandInDelegate', ', LPMRewardedAdDelegate': '', LPMInterstitialAd: 'StandInAd', LPMRewardedAd: 'StandInRewardedAd', LPMAdInfo: 'StandInInfo', 'LPMReward)': 'StandInReward)' };
+  let code = readFileSync(file, 'utf8');
+  for (const [theirs, ours] of Object.entries(names)) { if (!code.includes(theirs)) throw new Error(`The stand-in ads don't fit the plugin any more: ${theirs}`); code = code.replaceAll(theirs, ours); }
+  writeFileSync(file, code);
+  cpSync('scripts/ad-bot/StandIn.swift', `${folder}/StandIn.swift`);
+}
 rmSync(root, { recursive: true, force: true });
 mkdirSync(`${root}/www`, { recursive: true });
 let html = readFileSync(`dist/${id}/index.html`, 'utf8');
