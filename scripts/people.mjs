@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 const { chromium } = createRequire('/')('playwright');
+const shift = process.env.WHEN ? new Date(`${process.env.WHEN}T12:00`) - Date.now() : 0, other = (ms) => { const D = Date; globalThis.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + ms); } static now() { return D.now() + ms; } }; }; // WHEN=2027-02-13 in front: everything on another day, also of the festival
+if (shift) other(shift);
 const ids = process.argv[2] ? [process.argv[2]] : ['loopsheep', 'cuddlepile', 'gumpanic', 'dangle', 'cleancut'];
 const problems = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
 await mkdir('shots/fit', { recursive: true });
@@ -11,6 +13,7 @@ const browser = await chromium.launch();
 async function open(id, saved = {}, size = { width: 390, height: 844 }) {
   const p = await (await browser.newContext({ viewport: size, hasTouch: true })).newPage(); p.setDefaultTimeout(4000);
   p.on('pageerror', (e) => problems.push(`${id}: ${e.message}`));
+  if (shift) await p.addInitScript(`(${other})(${shift})`);
   await p.addInitScript(([i, s]) => {
     Object.defineProperty(navigator, 'share', { value: async (d) => { globalThis.SHARED = d.text; }, configurable: true });
     if (!sessionStorage.getItem('begun')) { sessionStorage.setItem('begun', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k.startsWith('.') ? i + k : k, JSON.stringify(v)); }
