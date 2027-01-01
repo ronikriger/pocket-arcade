@@ -23,7 +23,7 @@ export function bridge(sdk, { ads = true, shelf = globalThis.localStorage, now =
     // One kind of ad per result, and taking turns, so that no offer comes after every loss.
     offers(what, round, due) {
       if (!ads) return what === 'again' && round % 2 === 0;
-      if (blocked || now() - missed < minutes(3) || due) return false;
+      if (blocked || sdk.ad.offers === false || now() - missed < minutes(3) || due) return false;
       return what === (round % 2 ? 'double' : 'again');
     },
     // 'seen' to the end, or 'failed'. Their kit calls back exactly once, but if it never does, nobody may be stuck.

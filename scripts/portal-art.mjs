@@ -3,7 +3,7 @@
 import { build } from 'esbuild';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -36,6 +36,7 @@ const COVERS = {
   landscape: [1920, 1080, { z: 1.95, x: 900, y: 690, size: 235, lines: [['Loop the Sheep', 960, 165]], wolf: [1712, 880, 4.1], saucer: [225, 440] }],
   portrait: [800, 1200, { z: 1.27, x: 400, y: 740, size: 190, lines: [['Loop the', 400, 130], ['Sheep', 400, 305]], wolf: [655, 1070, 4.6] }],
   square: [800, 800, { z: 1.2, x: 400, y: 530, size: 118, lines: [['Loop the Sheep', 400, 100]], wolf: [690, 262, 3.5] }],
+  tall: [1080, 1920, { z: 1.74, x: 540, y: 1130, size: 262, lines: [['Loop the', 540, 210], ['Sheep', 540, 452]], wolf: [875, 1690, 4.6], saucer: null }], // Playgama
   film: [1080, 1620, { z: 1.72, x: 540, y: 1000, size: 256, lines: [['Loop the', 540, 175], ['Sheep', 540, 412]], wolf: [885, 1445, 4.6] }], // the first picture of the tall film
 };
 const js = (await build({ stdin: { contents: PAGE, resolveDir: 'src' }, bundle: true, format: 'iife', loader: { '.woff2': 'dataurl' }, write: false })).outputFiles[0].text, browser = await chromium.launch();
@@ -43,6 +44,8 @@ await Promise.all(Object.entries(COVERS).map(async ([name, [width, height, how]]
   const p = await browser.newPage({ viewport: { width, height } }); await p.setContent('<style>body{margin:0}canvas{display:block}</style>'); await p.addScriptTag({ content: js }); await p.evaluate(([w, h, o]) => globalThis.paint(w, h, o), [width, height, how]);
   await p.screenshot({ path: `${OUT}/art/${name}.png` }); await p.close();
 }));
+
+await mkdir('dist/portals/playgama/art', { recursive: true }); for (const [from, to] of [['square', 'square-800x800'], ['tall', 'portrait-1080x1920'], ['landscape', 'landscape-1920x1080']]) await copyFile(`${OUT}/art/${from}.png`, `dist/portals/playgama/art/${to}.png`);
 
 // The films: the finished game, played by the autopilot. The clock only moves from picture to picture, so that nothing stutters however slow this computer is.
 const FPS = 30, PARTS = [[2, [], 64], [6, ['ufo'], 460], [7, ['night'], 1290]], SECONDS = 17.4; // the wide film shows the three side by side, the tall one after another
