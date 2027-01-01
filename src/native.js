@@ -22,11 +22,20 @@ let started = false, canAsk = false, signedIn = false, choices = false;
 const ready = { interstitial: false, rewarded: false }, loadedAt = {};
 export const stale = (at, now = Date.now()) => now - at > 50 * 60000; // most networks' ads expire after an hour
 
+// On a website for games (src/portal.js) the site's own ads and storage take the place of the iPhone's.
+let site = null;
+export const join = (s) => { site = s; };
+// Which ads this result offers: on the iPhone whatever is loaded, a site has rules of its own. `due`: an ad comes before the next round anyway.
+export const offers = (what, round, due) => (site ? site.offers(what, round, due) : rewardedReady());
+export const free = () => !!site?.free; // the second chance costs no ad there
+
 // iOS may empty a web view's storage when the phone is full. So everything is also kept in the app's own settings.
 export function keep(key, value) {
+  site?.keep(key, value);
   if (isNative) plugin('Preferences').set({ key, value: JSON.stringify(value) }).catch(() => {});
 }
 export async function restore() {
+  if (site) return site.restore();
   if (!isNative) return;
   const bring = async () => {
     const { keys } = await plugin('Preferences').keys();
@@ -119,7 +128,7 @@ const touched = (seen) => new Promise((done) => {
 
 // How many seconds the last ad was in the way. Whoever left the game from it for longer gets no endless peace.
 let took = 0;
-export const adTook = () => took;
+export const adTook = () => (site ? site.took : took);
 
 // Shows the ad that is waiting. Says whether one was seen, and whether it was watched to the end. `up` is called as soon as it is on the screen.
 async function present(kind, up) {
@@ -135,6 +144,7 @@ async function present(kind, up) {
 }
 
 export async function interstitial(toast, up) {
+  if (site) return site.midgame(up);
   if (!isNative) { toast('An ad would play here'); await wait(900); return true; }
   return (await present('interstitial', up)).seen;
 }
@@ -143,6 +153,7 @@ export const rewardedReady = () => !isNative || ready.rewarded;
 
 // 'earned', 'closed' before the end, or 'failed' when there was none to see.
 export async function rewarded(toast, up) {
+  if (site) return site.rewarded(up);
   if (!isNative) { toast('An ad would play here'); await wait(900); return 'earned'; }
   const { seen, earned } = await present('rewarded', up);
   return earned ? 'earned' : seen ? 'closed' : 'failed';
@@ -178,6 +189,7 @@ export function submitScore(board, score) {
 export const onPad = () => (isNative ? plugin('GameCenter').device().then((r) => !!r.pad, () => false) : Promise.resolve(false));
 // While a round is running, a swipe that starts at the edge of the screen belongs to the game, not to the phone.
 export function playing(on) {
+  site?.playing(on);
   if (isNative) plugin('GameCenter').playing({ on }).catch(() => {});
 }
 // Asks for stars. Apple decides whether its question comes, and when: a moment later it lies over whatever is there by then.

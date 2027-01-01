@@ -121,7 +121,10 @@ export function weekOf(was, today) {
 }
 
 let ac;
+let hushed = false; // a website's ad is running, or its own sound switch is off
+export const hush = (on) => { hushed = on; restAudio(on); };
 export const wakeAudio = () => {
+  if (hushed) return;
   try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume()?.catch?.(() => {}); } catch { /* no sound here */ }
 };
 // After a call or another app, iOS sometimes says the sound is running and plays nothing. Stopping and starting it ourselves prevents that.
@@ -243,6 +246,9 @@ const CSS = `
  .pa .looks{gap:7px;margin-top:10px}.pa .looks button{min-height:50px;padding:7px 12px}.pa .long{margin-top:10px}.pa .picks{gap:8px;margin-top:8px}.pa .picks button{min-height:62px;padding:7px 14px;grid-template-columns:36px 1fr}.pa .picks i{font-size:28px}.pa .picks b{font-size:18px}.pa .picks span{font-size:14px;margin-top:1px}.pa .page h1,.pa .choose h1{font-size:min(40px,calc(var(--w)*.11))}}
 @media (max-height:620px){.pa .home .top~.goal~.goal~.goal,.pa .full .goal:not(.top){display:none}.pa .fest{font-size:14px;line-height:1.2;margin-top:4px}.pa .fest b{font-size:17px}}
 @media (max-height:560px){.pa .home .goal:not(.top){display:none}}
+@media (max-height:520px){.pa .home .card{display:none}}
+.pa.site::before{content:"";position:absolute;inset:0;opacity:.13;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='150' fill='none' stroke='%23123' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 30l7 11 7-11M118 64l7 11 7-11M62 112l7 11 7-11M150 132l6 9 6-9'/%3E%3Ccircle cx='84' cy='34' r='3'/%3E%3Ccircle cx='20' cy='92' r='3'/%3E%3C/svg%3E")}
+.pa.site .stage{box-shadow:0 0 44px rgba(0,0,0,.28)}
 .pa.pad .panel{padding-top:calc(env(safe-area-inset-top,0px) + 48px)}
 @keyframes pa-in{from{opacity:0;transform:translateY(14px)}}
 .pa .in>*{animation:pa-in .28s backwards}.pa .in>:nth-child(2){animation-delay:.05s}.pa .in>:nth-child(3){animation-delay:.1s}
@@ -260,7 +266,8 @@ const ICON = {
 };
 
 // `web`: the version in the browser (src/web.js). It has no ads, says some things in its own words, and can play a friend's run of another day.
-export function mount(game, { onExit, web } = {}) {
+// `site`: on a website for games (src/portal.js), with that site's ads, no links that lead away, and everything larger on a large screen.
+export function mount(game, { onExit, web, site } = {}) {
   const key = (name) => `${game.id}.${name}`;
   const modes = game.modes || [{ id: 'main', label: 'Play' }, { id: 'daily', label: "Today's run", seeded: true }];
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -268,7 +275,7 @@ export function mount(game, { onExit, web } = {}) {
 
   if (!document.getElementById('pa-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'pa-css', textContent: CSS }));
   const root = document.createElement('div');
-  root.className = 'pa';
+  root.className = site ? 'pa site' : 'pa';
   const theme = { card: 'rgba(0,0,0,.28)', good: '#8df0a8', r: '18px', soft: 'rgba(255,255,255,.18)', veil: 'rgba(0,0,0,.45)', ...game.theme };
   for (const [name, value] of Object.entries(theme)) root.style.setProperty(`--${name}`, value);
   root.style.setProperty('--font', `"${game.font.name}"`);
@@ -283,7 +290,7 @@ export function mount(game, { onExit, web } = {}) {
   const $ = (q) => root.querySelector(q);
   const stage = $('.stage'), canvas = $('canvas'), ctx = canvas.getContext('2d'), fx = $('.fx'), fxc = fx.getContext('2d');
 
-  let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
+  let state = 'home', held = null, mode = modes[0].id, score = 0, scale = 1, zoom = 1, raf = 0, last = 0, revived = false, shake = 0, freeze = 0, ready = false, gone = false;
   let day = dayNumber(), guest = false, loading = false, returned = false, unsaved = 0; // day: whose run it is, also after midnight. guest: a friend's run of another day. returned: just taken up again
   let stars = null; // Apple's question for stars, as long as it may still come
   let asking = false; // the question about the reminder came in this break: no other question and no ad in it
@@ -303,7 +310,7 @@ export function mount(game, { onExit, web } = {}) {
       const hole = web?.hole(); if (hole) return (slot = { y: (hole.y + hole.h / 2) / scale, h: hole.h / scale });
       const above = ($('.home .tag') || $('.home h1'))?.getBoundingClientRect(), below = $('.home .gap')?.getBoundingClientRect();
       if (!above?.height || !below) return { y: k.H * 0.5, h: 340 };
-      const y0 = above.bottom / scale + 10, y1 = below.bottom / scale - 8;
+      const y0 = above.bottom / zoom / scale + 10, y1 = below.bottom / zoom / scale - 8;
       return (slot = { y: (y0 + y1) / 2, h: Math.max(60, y1 - y0) });
     }, get score() { return score; }, get mode() { return mode; },
     get day() { return state === 'home' ? dayNumber() : day; }, // whose run this is: after midnight still the one it began as
@@ -405,9 +412,10 @@ export function mount(game, { onExit, web } = {}) {
   const g = game.create(k);
 
   function resize() {
+    if (site) { const wide = innerWidth, tall = innerHeight; zoom = wide > 600 && tall > 760 ? tall / 760 : 1; root.style.cssText += `;width:${wide / zoom}px;height:${tall / zoom}px;right:auto;bottom:auto;transform-origin:0 0;transform:${zoom > 1 ? `scale(${zoom})` : 'none'}`; }
     const vw = root.clientWidth, vh = root.clientHeight;
     if (!vw || !vh) return;
-    const w = Math.min(vw, vh * 0.62), dpr = Math.min(devicePixelRatio || 1, 3);
+    const w = Math.min(vw, vh * 0.62), dpr = Math.min((devicePixelRatio || 1) * zoom, 3);
     stage.style.width = `${w}px`;
     scale = w / W;
     canvas.width = Math.round(w * dpr);
@@ -688,8 +696,8 @@ export function mount(game, { onExit, web } = {}) {
   }
 
   function privacyPage() {
-    const parts = [text('', 'Privacy', 'h1'), ...(web ? web.privacy.map((x) => text('long', x)) : [text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')])];
-    parts.push(gap(), button('Read the full policy', () => native.openLink('https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md'), true));
+    const parts = [text('', 'Privacy', 'h1'), ...(web || site ? (web || site).privacy.map((x) => text('long', x)) : [text('long', 'Your scores, goals and settings stay on this phone. There is no account and we collect nothing ourselves.'), text('long', 'Ads come from Unity LevelPlay and its ad networks, which use device data such as your IP address to show and count them. If you use Game Center, Apple receives your scores for the rankings.')])];
+    parts.push(gap()); if (!site) parts.push(button('Read the full policy', () => native.openLink('https://github.com/ronikriger/pocket-arcade/blob/HEAD/PRIVACY.md'), true));
     if (native.privacyChoices()) parts.push(button('Ad choices', () => askAboutAds((yes) => { native.changeChoice(yes); privacyPage(); }), true));
     $('.page').replaceChildren(...parts, button('Done', home));
     $('.back').hidden = true; $('.mute').hidden = true;
@@ -797,7 +805,7 @@ export function mount(game, { onExit, web } = {}) {
   function results(o) {
     if (native.isNative && fixed() && !guest && !o.quick && number(k.store.get('runs', 0)) > 1 && !k.store.get('reminded', false) && !k.store.get('remind', false)) return askReminder(o);
     const { r, note, cause, canRevive, isDaily, seeded, record, old, marks } = o;
-    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && canEarn();
+    const p = $('.over'), offer = canRevive && g.revive && !revived && !isDaily && score > 0 && canEarn('again');
     const unlocked = looks.filter((l) => l.at > prog.level - r.levels && l.at <= prog.level && l.at > 1);
     if (r.levels || (record && old)) setTimeout(() => { if (!gone && state === 'over') { sfx.win(); native.haptic('success'); rain(record && old ? 110 : 50); } }, 600);
     p.classList.toggle('best', !!(record && old));
@@ -806,7 +814,7 @@ export function mount(game, { onExit, web } = {}) {
     sum.append(coin(), `+${r.coins + r.gift}`, text('', r.gift ? r.row.saved ? `Streak saved: ${r.row.days} days` : `${r.gift} ${r.row.days > 1 ? `for day ${r.row.days} in a row` : 'as a daily gift'}` : total(), 'small'));
     purse.append(sum);
     setTimeout(() => { if (!gone && state === 'over') sfx.coin(); }, 420);
-    if (r.coins > 9 && canEarn()) {
+    if (r.coins > 9 && canEarn('double')) {
       const b = document.createElement('button');
       b.textContent = 'Double (ad)';
       b.onclick = async () => {
@@ -825,8 +833,8 @@ export function mount(game, { onExit, web } = {}) {
     const big = text('big', score, 'div'); big.style.setProperty('--n', Math.max(3, String(score).length)); countUp(big, score);
     p.replaceChildren(big, text('cause', cause), text('note', [web?.verdict({ score, old, record, seeded, day }) || line, note].filter(Boolean).join('\n')), gap(), card);
     if (offer) {
-      p.append(button('Keep going (ad)', async (b) => {
-        if (!(await watched()) || state !== 'over' || gone) return;
+      p.append(button(native.free() ? 'Keep going' : 'Keep going (ad)', async (b) => {
+        if (!(native.free() || await watched()) || state !== 'over' || gone) return;
         revived = true;
         run = Object.fromEntries(game.goals.filter((o) => !o.total && run[o.stat]).map((o) => [o.stat, run[o.stat]])); // records of this round stay, amounts are paid out
         told = 0; blamed = null; unsaved = 99;
@@ -846,7 +854,7 @@ export function mount(game, { onExit, web } = {}) {
       p.append(button(seeded && !guest ? (triesLeft() ? `Again (${triesLeft()} left today)` : waiting() ? 'Continue' : 'Play') : 'Again', async (b) => { b.disabled = true; await maybeAd(); if (!gone && state === 'over') play(mode, false, false, guest ? day : undefined); }));
       const two = text('two', '', 'div'), can = canBuy();
       const word = guest ? 'Share' : seeded ? (!triesLeft() ? 'Share today' : record ? 'Share' : `Share ${mine.score}`) : record && old ? 'Share best' : found.length ? 'Share my find' : 'Share'; // short: Gum Panic's letters are wide
-      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true), button(word, (b) => share(resultLine(game, sent), b), true));
+      two.append(button(can ? 'Upgrade!' : 'Upgrades', () => upgradesPage(() => { sum.replaceChildren(coin(), total()); $('.back').hidden = false; show('over'); }), true)); if (!site) two.append(button(word, (b) => share(resultLine(game, sent), b), true));
       p.append(two);
     }
     reveal(p);
@@ -859,7 +867,7 @@ export function mount(game, { onExit, web } = {}) {
     setTimeout(() => { p.style.pointerEvents = ''; }, 1000);
   }
 
-  const canEarn = () => !web && native.rewardedReady();
+  const canEarn = (what) => !web && native.offers(what, played(), due());
   // While an ad is on its way or on the screen, nothing else reacts.
   async function during(ad) { root.classList.add('busy'); try { await stars; return await ad(toast); } finally { root.classList.remove('busy'); } }
   // An ad by choice. Afterwards there's peace for a while, too.
@@ -872,10 +880,11 @@ export function mount(game, { onExit, web } = {}) {
   }
   const adBook = () => { const a = store.get('ads', null); return { games: number(a?.games), at: number(a?.at), played: number(a?.played), took: number(a?.took) }; }; // what has been played since the last ad, and how long that was
   const noteAd = (what) => store.set('ads', { ...adBook(), at: Date.now(), ...what }); // already when it comes up: whoever quits the game out of a long one isn't met by the next
+  const due = () => { const a = adBook(); return adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played, lastAd: a.took }); };
   async function maybeAd() {
     if (stars || asking || web) return; // whoever was just asked something gets the ad after the next round
-    const a = adBook(), begin = { games: 0, played: 0 };
-    if (adDue({ gamesEver: played(), gamesSinceAd: a.games, secondsSinceAd: (Date.now() - a.at) / 1000, playedSinceAd: a.played, lastAd: a.took }) && (await during((say) => native.interstitial(say, () => noteAd({ ...begin, took: 0 }))))) noteAd({ ...begin, took: native.adTook() });
+    const begin = { games: 0, played: 0 };
+    if (due() && (await during((say) => native.interstitial(say, () => noteAd({ ...begin, took: 0 }))))) noteAd({ ...begin, took: native.adTook() });
   }
 
   async function share(message, b) {
@@ -979,7 +988,7 @@ export function mount(game, { onExit, web } = {}) {
   root.addEventListener('click', (e) => { if (e.isTrusted && performance.now() - answered < 900) { e.stopPropagation(); e.preventDefault(); } }, true);
 
   let finger = null;
-  const at = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / zoom / scale, (e.clientY - r.top) / zoom / scale]; };
   canvas.addEventListener('pointerdown', (e) => {
     wakeAudio();
     if (state !== 'play') return;

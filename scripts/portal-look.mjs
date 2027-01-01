@@ -1,0 +1,71 @@
+// The packages of scripts/portals.mjs in a pretend CrazyGames page: a frame from another address, a pretend kit of theirs, every window size they test, a real mouse. node scripts/portals.mjs && node scripts/portal-look.mjs  ->  shots/portal-*.png
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import { mkdir, readFile } from 'node:fs/promises';
+const { chromium } = createRequire('/')('playwright');
+await mkdir('shots', { recursive: true });
+const KIT = `(() => { const log = globalThis.LOG = [], plan = new URLSearchParams(location.search).get('ads') || 'seen'; let ready = false; const must = () => { if (!ready) log.push('WRONG: used before init'); };
+  const say = (w) => () => { must(); log.push(w); };
+  globalThis.CrazyGames = { SDK: { async init() { await new Promise((r) => setTimeout(r, 120)); ready = true; },
+    game: { settings: { muteAudio: false }, addSettingsChangeListener() {}, loadingStart: say('loading'), loadingStop: say('loaded'), gameplayStart: say('play'), gameplayStop: say('stop') },
+    data: { setItem(k, v) { must(); if (typeof v !== 'string') log.push('WRONG: no string'); localStorage.setItem('SDK_' + k, v); }, getItem: (k) => localStorage.getItem('SDK_' + k), removeItem() {}, clear() {} },
+    ad: { requestAd(kind, c) { must(); log.push(kind); if (plan !== 'seen') return setTimeout(() => c.adError({ code: plan }), 30); setTimeout(() => { c.adStarted(); setTimeout(() => c.adFinished(), 400); }, 60); } } } }; })();`;
+const server = http.createServer(async (q, r) => {
+  const u = new URL(q.url, 'http://x'); r.setHeader('content-type', 'text/html; charset=utf-8');
+  if (u.pathname === '/site') return r.end(`<body style="margin:0;background:#222"><iframe allow="autoplay; fullscreen" style="border:0;width:100vw;height:100vh;display:block" src="http://localhost:${server.address().port}/${u.searchParams.get('v')}/?ads=${u.searchParams.get('ads') || 'seen'}"></iframe>`);
+  try { r.end(await readFile(`dist/portals/crazygames/${u.pathname.split('/')[1]}/index.html`)); } catch { r.statusCode = 404; r.end(); }
+});
+await new Promise((done) => server.listen(0, done));
+const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }); let wrong = 0;
+const check = (name, good, more = '') => { if (!good) wrong++; console.log(`${good ? 'ok   ' : 'WRONG'} ${name}${good ? '' : `  ${more}`}`); };
+const SIZES = [[907, 510], [1216, 684], [1077, 606], [821, 462], [1366, 768], [1920, 1080], [1536, 864], [1280, 720], [800, 450], [1080, 607], [390, 700]];
+async function visit(version, [width, height], ads = 'seen', kit = true) {
+  const page = await (await browser.newContext({ viewport: { width, height } })).newPage(), seen = [];
+  await page.route('**/crazygames-sdk-v3.js', (r) => (kit ? r.fulfill({ contentType: 'text/javascript', body: KIT }) : r.abort()));
+  page.on('pageerror', (e) => seen.push(e.message)); page.on('request', (r) => { if (!/^(data:|http:\/\/(127\.0\.0\.1|localhost)|https:\/\/sdk\.crazygames\.com\/crazygames-sdk-v3\.js)/.test(r.url())) seen.push(`asks ${r.url()}`); });
+  await page.goto(`http://127.0.0.1:${server.address().port}/site?v=${version}&ads=${ads}`);
+  const frame = page.frames().find((f) => f.url().includes('localhost')) || await page.waitForEvent('framenavigated').then(() => page.frames()[1]);
+  await frame.waitForFunction(() => globalThis.app, null, { timeout: 15000 });
+  return { page, frame, seen, lose: async (n = 60) => { await frame.evaluate((x) => { const k = globalThis.app.k; k.add(x); k.over({ cause: 'The wolf got you' }); }, n); await page.waitForTimeout(1250); }, words: () => frame.locator('.panel:not([hidden])').allInnerTexts().then((t) => t.join(' ')) };
+}
+const small = (frame) => frame.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]) *, .hud *')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().height).map((e) => { const z = (document.querySelector('.pa').getBoundingClientRect().width / document.querySelector('.pa').offsetWidth) || 1; return [parseFloat(getComputedStyle(e).fontSize) * z, e.textContent.trim().slice(0, 20)]; }).filter(([s]) => s < 11));
+const cut = (frame) => frame.evaluate(() => [...document.querySelectorAll('.panel:not([hidden]) :is(h1,p,button,.card,.big)')].filter((e) => { const r = e.getBoundingClientRect(); return e.textContent.trim() && r.height && !e.closest('.looks,.flock,.list') && (r.bottom > innerHeight + 1 || r.top < -1); }).map((e) => e.textContent.trim().slice(0, 24)));
+await Promise.all([
+  ...SIZES.map(async (size) => {
+    const name = size.join('x'), v = await visit('full', size), { page, frame, seen } = v, bad = [];
+    const look = async (what) => { await page.waitForTimeout(350); for (const [s, t] of await small(frame)) bad.push(`${what}: "${t}" only ${s.toFixed(1)} px`); for (const t of await cut(frame)) bad.push(`${what}: cut off "${t}"`); await page.screenshot({ path: `shots/portal-${name}-${what}.png` }); };
+    await look('first');
+    await frame.locator('.home .btn').first().click(); await page.waitForTimeout(700); if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push('no round after the click');
+    // A real loop with the mouse around the sheep with the most room: does the rope go where the mouse goes?
+    const hit = await (async () => { for (let i = 0; i < 30; i++) {
+      const spot = await frame.evaluate(() => { const a = globalThis.app, r = document.querySelector('.stage canvas').getBoundingClientRect(), z = r.width / 390; if (a.g.info.st !== 'play') return null; const o = a.g.info.herd.filter((x) => a.g.info.wanted(x) && x.x > 70 && x.x < 320 && x.y > 190 && x.y < a.k.H - 80)[0]; return o && { x: r.left + o.x * z, y: r.top + o.y * z, r: 52 * z, was: a.k.score }; });
+      if (spot) { await page.mouse.move(spot.x + spot.r, spot.y); await page.mouse.down(); for (let j = 1; j <= 15; j++) await page.mouse.move(spot.x + spot.r * Math.cos(j / 15 * 6.5), spot.y + spot.r * Math.sin(j / 15 * 6.5)); await page.mouse.up(); await page.waitForTimeout(250); if (await frame.evaluate(() => globalThis.app.k.score) > spot.was) return true; }
+      await page.waitForTimeout(150);
+    } return false; })(); if (!hit) bad.push('the mouse catches nothing');
+    await look('round'); if (await frame.evaluate(() => globalThis.app.state) === 'play') await v.lose(); await look('result');
+    check(`${name}: readable, nothing cut off, the mouse catches sheep`, !bad.length && !seen.length, [...new Set([...bad, ...seen])].slice(0, 6).join('; '));
+  }),
+  ...[true, false].map(async (takes) => { // twelve rounds with their ads: whoever takes every offer, and whoever takes none
+    {
+      const v = await visit('full', [907, 510]), { page, frame, seen } = v, bad = []; let offers = 0, before = '';
+      await frame.evaluate(() => globalThis.app.play('main', null, true));
+      for (let i = 1; i <= 12; i++) {
+        await frame.evaluate(() => { const b = JSON.parse(localStorage.getItem('ads') || '{}'); localStorage.setItem('ads', JSON.stringify({ ...b, at: Math.max(0, (b.at || 0) - 130000), played: (b.played || 0) + 100 })); });
+        await v.lose(); const t = await v.words(), n = (t.match(/\(ad\)/g) || []).length, kind = /Keep going/.test(t) ? 'again' : n ? 'double' : ''; if (n > 1) bad.push(`round ${i}: ${n} offers`); if (kind === 'again' && before === 'again') bad.push('a second chance twice in a row'); before = kind; if (n) offers++;
+        if (/Share|iPhone|App Store/.test(t)) bad.push(`round ${i}: leads away: ${t.slice(0, 90)}`);
+        if (takes && kind === 'again') { await frame.click('.over .btn:has-text("Keep going")'); await page.waitForTimeout(900); if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push(`round ${i}: the ad was seen, and no second chance`); await v.lose(5); if (/\(ad\)/.test(await v.words())) { /* doubling is allowed only in its own round */ bad.push('another offer right after an ad'); } }
+        const was = (await frame.evaluate(() => globalThis.LOG)).filter((x) => x === 'midgame').length; await frame.click('.over .btn:has-text("Again")'); await page.waitForTimeout(900);
+        if (n && (await frame.evaluate(() => globalThis.LOG)).filter((x) => x === 'midgame').length > was && !takes) bad.push(`round ${i}: an offer and a break ad at the same result`);
+        if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push(`round ${i}: no new round`);
+      }
+      const log = await frame.evaluate(() => globalThis.LOG), ads = log.filter((x) => /midgame|rewarded/.test(x)); bad.push(...log.filter((x) => /WRONG/.test(x)));
+      if (log.slice(0, 2).join() !== 'loading,loaded') bad.push(`begins with ${log.slice(0, 3)}`); if (log.some((x, i) => x === 'play' && log.slice(0, i).reverse().find((y) => y === 'play' || y === 'stop') === 'play')) bad.push('two starts without a stop');
+      check(`twelve rounds, ${takes ? 'every second chance taken' : 'no offer taken'}: ${offers} offers, ${ads.length} ads`, !bad.length && !seen.length && offers && ads.length && (takes || ads.filter((x) => x === 'midgame').length === 3), [...new Set([...bad, ...seen])].join('; '));
+    }
+  }),
+  ...['adsDisabled', 'adblock', 'unfilled'].map(async (plan) => { { const v = await visit('full', [907, 510], plan), { page, frame } = v, bad = []; await frame.evaluate(() => { localStorage.setItem('loopsheep.games', '5'); globalThis.app.play('main', null, true); }); await v.lose(); const b = frame.locator('.over button:has-text("(ad)")'); if (!(await b.count())) bad.push('no offer to try'); else { const coins = () => frame.evaluate(() => localStorage.getItem('loopsheep.coins')), was = await coins(); await b.first().click(); await page.waitForTimeout(400); if (await frame.evaluate(() => globalThis.app.state) !== 'over' || await coins() !== was) bad.push('rewarded without an ad'); } await frame.click('.over .btn:has-text("Again")'); await page.waitForTimeout(500); await v.lose(); if (/\(ad\)/.test(await v.words())) bad.push('still offers ads'); check(`ads fail (${plan}): nothing given, no dead buttons, the game goes on`, !bad.length, bad.join('; ')); } }),
+  (async () => { const v = await visit('test', [907, 510]), { page, frame } = v, bad = []; let free = 0; await frame.evaluate(() => globalThis.app.play('main', null, true)); for (let i = 1; i <= 8; i++) { await v.lose(); const t = await v.words(); if (/\(ad\)/.test(t)) bad.push('offers an ad'); if (/Keep going/.test(t)) { free++; await frame.click('.over .btn:has-text("Keep going")'); await page.waitForTimeout(500); if (await frame.evaluate(() => globalThis.app.state) !== 'play') bad.push('the free chance does nothing'); await v.lose(5); } await frame.click('.over .btn:has-text("Again")'); await page.waitForTimeout(300); } if ((await frame.evaluate(() => globalThis.LOG)).some((x) => /midgame|rewarded|WRONG/.test(x))) bad.push('asked for an ad'); if (free < 3) bad.push(`only ${free} free chances`);
+    await page.reload(); await page.waitForTimeout(900); const f = page.frames()[1]; await f.waitForFunction(() => globalThis.app); if (!(await f.evaluate(() => +localStorage.getItem('loopsheep.games'))) ) bad.push('forgets everything'); await f.locator('button:has-text("Privacy")').click(); const t = await f.locator('.page').innerText(); if (!/CrazyGames/.test(t) || /Unity|full policy/.test(t)) bad.push(`privacy says ${t.slice(0, 80)}`); check(`the test weeks: no ad, ${free} free chances in 8 rounds, remembers, right privacy text`, !bad.length, bad.join('; ')); })(),
+  (async () => { const v = await visit('full', [907, 510], 'seen', false); await v.frame.evaluate(() => globalThis.app.play('main', null, true)); await v.lose(); const t = await v.words(); check('their kit is blocked: the game runs, without offers', !/\(ad\)/.test(t) && /Again/.test(t) && !v.seen.length, v.seen.join('; ') || t.slice(0, 80)); })(),
+]);
+await browser.close(); server.close(); console.log(wrong ? `${wrong} wrong` : 'all fine'); process.exit(wrong ? 1 : 0);
